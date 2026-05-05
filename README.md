@@ -39,8 +39,11 @@ kubectl recon -n production --all --offline-only --verbose
 # CI/CD: SARIF output for GitHub/GitLab/Azure DevOps
 kubectl recon -n production --all --offline-only --sarif -o results.sarif
 
-# Both markdown and SARIF reports in one run
-kubectl recon -n production --all --offline-only --sarif-output results.sarif -o report.md
+# All outputs in one run (markdown + SARIF + JSON)
+kubectl recon -n production --all --offline-only --sarif-output results.sarif --json-output results.json -o report.md
+
+# CI/CD pipeline gate (exit 2 on CRITICAL findings)
+kubectl recon -n production --all --offline-only --fail-on CRITICAL -o report.md
 
 # Penetration testing recon
 kubectl recon -n production --recon -o recon.txt
@@ -329,7 +332,11 @@ Output:
   -o, --output FILE     Save markdown report to file
   --sarif               Enable SARIF output for CI/CD
   --sarif-output FILE   Save SARIF to a specific file (use with -o for both formats)
+  --json                Output structured JSON for programmatic/agentic consumption
+  --json-output FILE    Save JSON to a specific file (use with -o for both formats)
+  --fail-on SEVERITY    Exit code 2 if findings at or above SEVERITY (CRITICAL/HIGH/MEDIUM/LOW)
   --config FILE         Config file path (default: ~/.kubectl-recon.yaml)
+  --version             Show version and exit
 ```
 
 ## Configuration

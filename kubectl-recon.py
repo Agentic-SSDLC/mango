@@ -23,6 +23,7 @@ except ImportError:
     HAS_YAML = False
 
 # --- Configuration ---
+VERSION = "1.1.0"
 DEFAULT_CONFIG_PATH = "~/.kubectl-recon.yaml"
 DEFAULT_MODEL = "gemini-2.5-pro"
 ENV_API_KEY = "GEMINI_API_KEY"
@@ -140,6 +141,138 @@ FINDING_EXPLANATIONS = {
         "fix": "Never mount container runtime socket. Use Kubernetes API instead",
     },
 }
+
+# Compliance framework mapping for each SARIF rule
+COMPLIANCE_MAP = {
+    "K8S-SEC-001": {
+        "cis_benchmark": ["5.2.1 - Minimize the admission of privileged containers"],
+        "nist_800_190": ["CM-7 - Least Functionality", "SC-39 - Process Isolation"],
+        "nsa_cisa": ["Section 3 - Pod Security: Containers should not run as privileged"],
+    },
+    "K8S-SEC-002": {
+        "cis_benchmark": ["5.2.4 - Minimize the admission of containers with hostNetwork"],
+        "nist_800_190": ["SC-7 - Boundary Protection", "CM-7 - Least Functionality"],
+        "nsa_cisa": ["Section 3 - Pod Security: Restrict host network namespace sharing"],
+    },
+    "K8S-SEC-003": {
+        "cis_benchmark": ["5.2.2 - Minimize the admission of containers with hostPID"],
+        "nist_800_190": ["SC-39 - Process Isolation", "AC-3 - Access Enforcement"],
+        "nsa_cisa": ["Section 3 - Pod Security: Restrict host PID namespace sharing"],
+    },
+    "K8S-SEC-004": {
+        "cis_benchmark": ["5.2.6 - Minimize the admission of root containers"],
+        "nist_800_190": ["AC-6 - Least Privilege", "CM-7 - Least Functionality"],
+        "nsa_cisa": ["Section 3 - Pod Security: Containers should run as non-root user"],
+    },
+    "K8S-SEC-005": {
+        "cis_benchmark": ["5.2.5 - Minimize the admission of containers with allowPrivilegeEscalation"],
+        "nist_800_190": ["AC-6 - Least Privilege"],
+        "nsa_cisa": ["Section 3 - Pod Security: Prevent privilege escalation"],
+    },
+    "K8S-SEC-006": {
+        "cis_benchmark": ["5.2.13 - Minimize the admission of containers with host path volumes"],
+        "nist_800_190": ["SC-4 - Information in Shared System Resources", "SC-39 - Process Isolation"],
+        "nsa_cisa": ["Section 3 - Pod Security: Restrict hostPath volume mounts"],
+    },
+    "K8S-SEC-007": {
+        "cis_benchmark": ["5.5.1 - Configure Image Provenance using ImagePolicyWebhook"],
+        "nist_800_190": ["SI-7 - Software Integrity", "CM-2 - Baseline Configuration"],
+        "nsa_cisa": ["Section 4 - Image Security: Use image digests instead of tags"],
+    },
+    "K8S-SEC-008": {
+        "cis_benchmark": ["5.4.1 - Ensure resource requests and limits are set"],
+        "nist_800_190": ["SC-6 - Resource Availability", "AU-4 - Audit Log Storage Capacity"],
+        "nsa_cisa": ["Section 3 - Pod Security: Set resource requests and limits"],
+    },
+    "K8S-SEC-009": {
+        "cis_benchmark": ["5.4.1 - Prefer using secrets as files over environment variables"],
+        "nist_800_190": ["SC-28 - Protection of Information at Rest", "IA-5 - Authenticator Management"],
+        "nsa_cisa": ["Section 5 - Secrets Management: Mount secrets as volumes, not env vars"],
+    },
+    "K8S-SEC-010": {
+        "cis_benchmark": ["5.1.2 - Minimize access to secrets"],
+        "nist_800_190": ["AU-3 - Content of Audit Records", "SI-4 - System Monitoring"],
+        "nsa_cisa": ["Section 5 - Secrets Management: Prevent secret leakage in logs"],
+    },
+}
+
+SEVERITY_ORDER = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+
+
+def check_fail_on_policy(threshold, pod_security_findings, log_summary=None):
+    """Check if findings exceed the --fail-on threshold. Returns (should_fail, message)."""
+    threshold_idx = SEVERITY_ORDER.index(threshold)
+    qualifying_severities = SEVERITY_ORDER[threshold_idx:]
+
+    counts = {}
+    for severity in qualifying_severities:
+        count = len(pod_security_findings.get(severity, []))
+        if count > 0:
+            counts[severity] = count
+
+    if log_summary and "Pod '" in str(log_summary):
+        log_count = sum(1 for line in str(log_summary).split("\n") if line.startswith("- Pod"))
+        if log_count > 0:
+            counts["CRITICAL"] = counts.get("CRITICAL", 0) + log_count
+
+    if counts:
+        parts = [f"{c} {s}" for s, c in sorted(counts.items(), key=lambda x: SEVERITY_ORDER.index(x[0]), reverse=True)]
+        return True, f"Policy violation (--fail-on {threshold}): {', '.join(parts)} finding(s)"
+    return False, ""
+
+
+def collect_scan_metadata(args, scan_start):
+    """Collect cluster and scan metadata for audit evidence."""
+    metadata = {
+        "scanner": "kubectl-recon",
+        "scanner_version": VERSION,
+        "scan_start": scan_start,
+        "scan_end": datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "args": " ".join(sys.argv[1:]),
+    }
+
+    try:
+        out = subprocess.check_output(
+            ["kubectl", "version", "-o", "json"], stderr=subprocess.DEVNULL
+        )
+        version_info = json.loads(out)
+        sv = version_info.get("serverVersion", {})
+        metadata["cluster_version"] = f"{sv.get('major', '?')}.{sv.get('minor', '?')}"
+    except Exception:
+        metadata["cluster_version"] = "unknown"
+
+    try:
+        out = subprocess.check_output(
+            ["kubectl", "get", "nodes", "--no-headers"], stderr=subprocess.DEVNULL
+        )
+        metadata["node_count"] = len([l for l in out.decode().strip().splitlines() if l.strip()])
+    except Exception:
+        metadata["node_count"] = "unknown"
+
+    if args.all_namespaces:
+        metadata["scope"] = "cluster-wide"
+    else:
+        metadata["scope"] = f"namespace: {args.namespace}"
+
+    return metadata
+
+
+def format_metadata_header(metadata):
+    """Format scan metadata as a markdown header block."""
+    lines = [
+        "## Scan Metadata\n",
+        f"| Field | Value |",
+        f"|-------|-------|",
+        f"| Scanner | {metadata['scanner']} v{metadata['scanner_version']} |",
+        f"| Scan Start | {metadata['scan_start']} |",
+        f"| Scan End | {metadata['scan_end']} |",
+        f"| Cluster Version | {metadata['cluster_version']} |",
+        f"| Nodes | {metadata['node_count']} |",
+        f"| Scope | {metadata['scope']} |",
+        f"| Arguments | `{metadata['args']}` |",
+        "",
+    ]
+    return "\n".join(lines)
 
 
 def load_config(config_path):
@@ -1970,7 +2103,152 @@ These files represent the current state of the cluster's configuration."
     return "Error: Failed to query Gemini API after multiple retries."
 
 
-def convert_to_sarif(pod_security_findings, log_summary, namespace_info):
+def classify_finding(message):
+    """Classify a finding message into a rule ID."""
+    msg_upper = message.upper()
+    if "PRIVILEGED" in msg_upper:
+        return "K8S-SEC-001"
+    elif "HOST NETWORK" in msg_upper:
+        return "K8S-SEC-002"
+    elif "HOST PID" in msg_upper:
+        return "K8S-SEC-003"
+    elif "ROOT (UID 0)" in message:
+        return "K8S-SEC-004"
+    elif "PRIVILEGE ESCALATION" in msg_upper:
+        return "K8S-SEC-005"
+    elif "SENSITIVE HOST PATH" in msg_upper or "DOCKER.SOCK" in msg_upper:
+        return "K8S-SEC-006"
+    elif "LATEST" in msg_upper or "UNTAGGED" in msg_upper:
+        return "K8S-SEC-007"
+    elif "RESOURCE LIMIT" in msg_upper:
+        return "K8S-SEC-008"
+    elif "SECRET" in msg_upper and "ENV" in msg_upper:
+        return "K8S-SEC-009"
+    return "K8S-SEC-999"
+
+
+def parse_finding_location(finding):
+    """Parse a finding string into (namespace, pod, container, message) or None."""
+    match = re.match(r"^[🚨⚠️ℹ️]\s*([^:]+):\s*(.+)$", finding)
+    if not match:
+        return None
+
+    location_str = match.group(1).strip()
+    message = match.group(2).strip()
+
+    namespace = "unknown"
+    pod = "unknown"
+    container = None
+
+    if "/" in location_str:
+        parts = location_str.split("/", 1)
+        namespace = parts[0]
+        remainder = parts[1]
+
+        if "[" in remainder:
+            pod_match = re.match(r"([^\[]+)\[([^\]]+)\]", remainder)
+            if pod_match:
+                pod = pod_match.group(1)
+                container = pod_match.group(2)
+        else:
+            pod = remainder
+
+    return namespace, pod, container, message
+
+
+SARIF_RULE_NAMES = {
+    "K8S-SEC-001": "PrivilegedContainer",
+    "K8S-SEC-002": "HostNetworkAccess",
+    "K8S-SEC-003": "HostPIDAccess",
+    "K8S-SEC-004": "RunningAsRoot",
+    "K8S-SEC-005": "PrivilegeEscalation",
+    "K8S-SEC-006": "SensitiveHostPath",
+    "K8S-SEC-007": "LatestTag",
+    "K8S-SEC-008": "NoResourceLimits",
+    "K8S-SEC-009": "SecretInEnvVar",
+    "K8S-SEC-010": "LogSecretExposure",
+}
+
+
+def convert_to_json(pod_security_findings, log_summary, namespace_info, scan_metadata=None):
+    """Convert findings to a flat JSON structure for agentic consumption."""
+    findings = []
+
+    if pod_security_findings:
+        for severity, findings_list in pod_security_findings.items():
+            for finding in findings_list:
+                parsed = parse_finding_location(finding)
+                if not parsed:
+                    continue
+                namespace, pod, container, message = parsed
+                rule_id = classify_finding(message)
+                entry = {
+                    "severity": severity,
+                    "rule_id": rule_id,
+                    "check_type": SARIF_RULE_NAMES.get(rule_id, "Unknown"),
+                    "namespace": namespace,
+                    "pod": pod,
+                    "message": message,
+                }
+                if container:
+                    entry["container"] = container
+                if rule_id in COMPLIANCE_MAP:
+                    entry["compliance"] = COMPLIANCE_MAP[rule_id]
+                findings.append(entry)
+
+    if log_summary:
+        for line in log_summary.split("\n"):
+            match = re.match(r"- Pod '([^']+)':\s*Matches\s*\[(.+)\]", line)
+            if match:
+                pod_ref = match.group(1)
+                patterns = match.group(2)
+                namespace = "unknown"
+                pod = pod_ref
+                if "/" in pod_ref:
+                    namespace, pod = pod_ref.split("/", 1)
+                findings.append({
+                    "severity": "CRITICAL",
+                    "rule_id": "K8S-SEC-010",
+                    "check_type": "LogSecretExposure",
+                    "namespace": namespace,
+                    "pod": pod,
+                    "message": f"Sensitive patterns detected in logs: {patterns}",
+                    "compliance": COMPLIANCE_MAP.get("K8S-SEC-010", {}),
+                })
+
+    by_severity = {}
+    for f in findings:
+        by_severity[f["severity"]] = by_severity.get(f["severity"], 0) + 1
+
+    return {
+        "metadata": scan_metadata or {},
+        "namespace": namespace_info,
+        "summary": {
+            "total": len(findings),
+            "by_severity": by_severity,
+        },
+        "findings": findings,
+    }
+
+
+def write_json_output(args, pod_security_findings, log_summary, namespace_info, scan_metadata):
+    """Write JSON output to file or stdout."""
+    scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+    json_data = convert_to_json(pod_security_findings, log_summary, namespace_info, scan_metadata)
+
+    if args.json_output_file:
+        try:
+            with open(args.json_output_file, "w") as f:
+                json.dump(json_data, f, indent=2)
+            print(f"✅ JSON report saved to: {args.json_output_file}", file=sys.stderr)
+            print(f"   Total findings: {json_data['summary']['total']}", file=sys.stderr)
+        except IOError as e:
+            print(f"❌ Error saving JSON file: {e}", file=sys.stderr)
+    else:
+        print(json.dumps(json_data, indent=2))
+
+
+def convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_metadata=None):
     """
     Convert security findings to SARIF format for CI/CD integration.
 
@@ -2007,16 +2285,17 @@ def convert_to_sarif(pod_security_findings, log_summary, namespace_info):
                 "tool": {
                     "driver": {
                         "name": "kubectl-recon",
-                        "version": "1.0.0",
+                        "version": VERSION,
                         "informationUri": "https://github.com/anthropics/kubectl-recon",
-                        "semanticVersion": "1.0.0",
+                        "semanticVersion": VERSION,
                         "rules": []
                     }
                 },
                 "results": [],
                 "properties": {
                     "namespace": namespace_info,
-                    "scanDate": datetime.utcnow().isoformat() + "Z"
+                    "scanDate": datetime.utcnow().isoformat() + "Z",
+                    **({"scanMetadata": scan_metadata} if scan_metadata else {}),
                 }
             }
         ]
@@ -2116,59 +2395,22 @@ def convert_to_sarif(pod_security_findings, log_summary, namespace_info):
         },
     }
 
+    for rule_id, rule in rules.items():
+        if rule_id in COMPLIANCE_MAP:
+            rule["properties"]["compliance"] = COMPLIANCE_MAP[rule_id]
+
     sarif["runs"][0]["tool"]["driver"]["rules"] = list(rules.values())
 
     # Convert pod security findings to SARIF results
     if pod_security_findings:
         for severity, findings_list in pod_security_findings.items():
             for finding in findings_list:
-                # Parse finding string to extract details
-                # Format: "namespace/pod[container]: Issue description"
-                match = re.match(r"^[🚨⚠️ℹ️]\s*([^:]+):\s*(.+)$", finding)
-                if not match:
+                parsed = parse_finding_location(finding)
+                if not parsed:
                     continue
 
-                location_str = match.group(1).strip()
-                message = match.group(2).strip()
-
-                # Determine rule ID based on message content
-                rule_id = "K8S-SEC-999"  # Default/unknown
-                if "PRIVILEGED" in message.upper():
-                    rule_id = "K8S-SEC-001"
-                elif "HOST NETWORK" in message.upper():
-                    rule_id = "K8S-SEC-002"
-                elif "HOST PID" in message.upper():
-                    rule_id = "K8S-SEC-003"
-                elif "ROOT (UID 0)" in message:
-                    rule_id = "K8S-SEC-004"
-                elif "PRIVILEGE ESCALATION" in message.upper():
-                    rule_id = "K8S-SEC-005"
-                elif "SENSITIVE HOST PATH" in message.upper() or "DOCKER.SOCK" in message.upper():
-                    rule_id = "K8S-SEC-006"
-                elif "LATEST" in message.upper() or "UNTAGGED" in message.upper():
-                    rule_id = "K8S-SEC-007"
-                elif "RESOURCE LIMIT" in message.upper():
-                    rule_id = "K8S-SEC-008"
-                elif "SECRET" in message.upper() and "ENV" in message.upper():
-                    rule_id = "K8S-SEC-009"
-
-                # Parse namespace/pod[container] format
-                namespace = "unknown"
-                pod = "unknown"
-                container = None
-
-                if "/" in location_str:
-                    parts = location_str.split("/", 1)
-                    namespace = parts[0]
-                    remainder = parts[1]
-
-                    if "[" in remainder:
-                        pod_match = re.match(r"([^\[]+)\[([^\]]+)\]", remainder)
-                        if pod_match:
-                            pod = pod_match.group(1)
-                            container = pod_match.group(2)
-                    else:
-                        pod = remainder
+                namespace, pod, container, message = parsed
+                rule_id = classify_finding(message)
 
                 # Create SARIF result
                 result = {
@@ -2396,7 +2638,7 @@ def scan_namespace_batched(args, api_key, model):
     if args.sarif:
         namespace_info = "All namespaces (cluster-wide)"
         log_summary_combined = "\n".join(all_log_findings) if all_log_findings else ""
-        sarif_output = convert_to_sarif(all_pod_findings, log_summary_combined, namespace_info)
+        sarif_output = convert_to_sarif(all_pod_findings, log_summary_combined, namespace_info, scan_metadata)
 
         try:
             with open(args.sarif_output, "w") as f:
@@ -2406,12 +2648,17 @@ def scan_namespace_batched(args, api_key, model):
         except IOError as e:
             print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
 
+    if args.json_output:
+        log_summary_for_json = "\n".join(all_log_findings) if all_log_findings else ""
+        write_json_output(args, all_pod_findings, log_summary_for_json, "All namespaces (cluster-wide)", scan_metadata)
+
     # Save to file if requested
     if args.output:
         try:
             with open(args.output, "w") as f:
                 f.write(f"# CLUSTER-WIDE SECURITY SCAN RESULTS\n\n")
-                f.write(f"**Scan Date:** {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+                scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+                f.write(format_metadata_header(scan_metadata) + "\n")
                 f.write(f"**Namespaces Scanned:** {total_namespaces}\n")
                 f.write(f"**Total Pods:** {total_pods_scanned}\n")
                 f.write(f"**Total Issues:** {total_issues}\n\n")
@@ -2443,6 +2690,8 @@ def scan_namespace_batched(args, api_key, model):
     print("ℹ️  Namespace-batched mode: AI analysis was not performed (offline mode).")
     print("   To use AI analysis, run without --namespace-batch.")
     print("=" * 70)
+
+    return all_pod_findings, all_log_findings
 
 
 def main():
@@ -2533,6 +2782,17 @@ Examples:
         help="Save SARIF results to a specific file path. Implies --sarif. When used with -o, both markdown and SARIF reports are generated.",
     )
     parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="json_output",
+        help="Output findings as structured JSON for programmatic/agentic consumption.",
+    )
+    parser.add_argument(
+        "--json-output",
+        dest="json_output_file",
+        help="Save JSON results to a specific file path. Implies --json. When used with -o, both markdown and JSON are generated.",
+    )
+    parser.add_argument(
         "--batch-size",
         type=int,
         default=0,
@@ -2563,12 +2823,24 @@ Examples:
     parser.add_argument(
         "--config", help=f"Path to configuration file (default: {DEFAULT_CONFIG_PATH})", default=DEFAULT_CONFIG_PATH
     )
+    parser.add_argument(
+        "--fail-on",
+        choices=["CRITICAL", "HIGH", "MEDIUM", "LOW"],
+        help="Exit with code 2 if findings exist at or above this severity. Use in CI/CD pipelines to gate deployments.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
 
     args = parser.parse_args()
+
+    scan_start = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
 
     # Handle --sarif-output implying --sarif
     if args.sarif_output:
         args.sarif = True
+
+    # Handle --json-output implying --json
+    if args.json_output_file:
+        args.json_output = True
 
     # Validate SARIF mode
     if args.sarif:
@@ -2655,6 +2927,8 @@ Examples:
     else:
         api_key = None
 
+    scan_metadata = collect_scan_metadata(args, scan_start)
+
     # NAMESPACE-BATCHED MODE: Optimized for large cluster scans
     if args.namespace_batch:
         if not args.all_namespaces:
@@ -2669,7 +2943,14 @@ Examples:
         api_key = None
 
         # Run optimized namespace-batched scan
-        scan_namespace_batched(args, api_key, model)
+        batch_findings, batch_log_findings = scan_namespace_batched(args, api_key, model)
+
+        if args.fail_on:
+            log_text = "\n".join(batch_log_findings) if batch_log_findings else ""
+            should_fail, fail_msg = check_fail_on_policy(args.fail_on, batch_findings, log_text)
+            if should_fail:
+                print(f"\n{fail_msg}", file=sys.stderr)
+                sys.exit(2)
         sys.exit(0)
 
     # Track skipped resources and warnings
@@ -2734,7 +3015,7 @@ Examples:
 
         # Generate SARIF output if requested (pods-only mode)
         if args.sarif:
-            sarif_output = convert_to_sarif(pod_security_findings, "", namespace_info)
+            sarif_output = convert_to_sarif(pod_security_findings, "", namespace_info, scan_metadata)
             try:
                 with open(args.sarif_output, "w") as f:
                     json.dump(sarif_output, f, indent=2)
@@ -2743,13 +3024,16 @@ Examples:
             except IOError as e:
                 print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
 
+        if args.json_output:
+            write_json_output(args, pod_security_findings, "", namespace_info, scan_metadata)
+
         # Save to file if requested
         if args.output:
             try:
                 with open(args.output, "w") as f:
                     f.write(f"# Pod Security Analysis Report\n\n")
-                    f.write(f"**Scan Date:** {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
-                    f.write(f"**Scope:** {namespace_info}\n\n")
+                    scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+                    f.write(format_metadata_header(scan_metadata) + "\n")
                     f.write("---\n\n")
                     f.write(ai_report)
                     f.write("\n\n---\n\n")
@@ -2765,6 +3049,12 @@ Examples:
             for warning in audit_warnings:
                 print(f"   {warning}")
         print("=" * 70)
+
+        if args.fail_on:
+            should_fail, fail_msg = check_fail_on_policy(args.fail_on, pod_security_findings)
+            if should_fail:
+                print(f"\n{fail_msg}", file=sys.stderr)
+                sys.exit(2)
 
         sys.exit(0)
 
@@ -2810,7 +3100,7 @@ Examples:
             else:
                 namespace_info = f"Namespace: {args.namespace}"
 
-            sarif_output = convert_to_sarif(pod_security_findings, log_summary, namespace_info)
+            sarif_output = convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_metadata)
 
             try:
                 with open(args.sarif_output, "w") as f:
@@ -2821,7 +3111,27 @@ Examples:
                 print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
                 sys.exit(1)
 
+            if not args.output and not args.json_output:
+                if args.fail_on:
+                    should_fail, fail_msg = check_fail_on_policy(args.fail_on, pod_security_findings, log_summary)
+                    if should_fail:
+                        print(f"\n{fail_msg}", file=sys.stderr)
+                        sys.exit(2)
+                sys.exit(0)
+
+        if args.json_output:
+            if args.all_namespaces:
+                namespace_info = "All namespaces (cluster-wide)"
+            else:
+                namespace_info = f"Namespace: {args.namespace}"
+            write_json_output(args, pod_security_findings, log_summary, namespace_info, scan_metadata)
+
             if not args.output:
+                if args.fail_on:
+                    should_fail, fail_msg = check_fail_on_policy(args.fail_on, pod_security_findings, log_summary)
+                    if should_fail:
+                        print(f"\n{fail_msg}", file=sys.stderr)
+                        sys.exit(2)
                 sys.exit(0)
 
         # Normal offline output
@@ -2867,6 +3177,8 @@ Examples:
             try:
                 with open(args.output, "w") as f:
                     f.write("# OFFLINE SECURITY SCAN RESULTS\n\n")
+                    scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+                    f.write(format_metadata_header(scan_metadata) + "\n")
                     if args.scan_pods and pod_security_summary:
                         f.write(pod_security_summary + "\n\n")
                         if args.verbose and pod_security_findings:
@@ -2893,6 +3205,12 @@ Examples:
         if args.verbose:
             print("   ✅ Verbose mode enabled: Enhanced explanations included.")
         print("=" * 70)
+
+        if args.fail_on:
+            should_fail, fail_msg = check_fail_on_policy(args.fail_on, pod_security_findings, log_summary)
+            if should_fail:
+                print(f"\n{fail_msg}", file=sys.stderr)
+                sys.exit(2)
         sys.exit(0)
 
     # 2. Gather Resources
@@ -3019,7 +3337,7 @@ Examples:
         else:
             namespace_info = f"Namespace: {args.namespace}"
 
-        sarif_output = convert_to_sarif(pod_security_findings, log_summary, namespace_info)
+        sarif_output = convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_metadata)
 
         try:
             with open(args.sarif_output, "w") as f:
@@ -3029,9 +3347,18 @@ Examples:
         except IOError as e:
             print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
 
+    if args.json_output:
+        if args.all_namespaces:
+            ns_info = "All namespaces (cluster-wide)"
+        else:
+            ns_info = f"Namespace: {args.namespace}"
+        write_json_output(args, pod_security_findings, log_summary, ns_info, scan_metadata)
+
     if args.output:
         try:
+            scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
             with open(args.output, "w") as f:
+                f.write(format_metadata_header(scan_metadata) + "\n")
                 # Add completeness notice to the report itself
                 if all_skipped:
                     if args.full_output:
@@ -3066,6 +3393,12 @@ Inaccessible resources: {skipped_resources_text}
             print(f"⚠️  INCOMPLETE AUDIT: {len(all_skipped)} resource type(s) inaccessible\n")
 
         print(full_report)
+
+    if args.fail_on:
+        should_fail, fail_msg = check_fail_on_policy(args.fail_on, pod_security_findings, log_summary)
+        if should_fail:
+            print(f"\n{fail_msg}", file=sys.stderr)
+            sys.exit(2)
 
 
 if __name__ == "__main__":
