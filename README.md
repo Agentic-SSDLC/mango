@@ -39,6 +39,9 @@ kubectl recon -n production --all --offline-only --verbose
 # CI/CD: SARIF output for GitHub/GitLab/Azure DevOps
 kubectl recon -n production --all --offline-only --sarif -o results.sarif
 
+# Both markdown and SARIF reports in one run
+kubectl recon -n production --all --offline-only --sarif-output results.sarif -o report.md
+
 # Penetration testing recon
 kubectl recon -n production --recon -o recon.txt
 ```
@@ -323,8 +326,9 @@ Performance Options (for large clusters):
   --max-pods N          Limit pods scanned per namespace (0=unlimited, uses random sampling)
 
 Output:
-  -o, --output FILE     Save report to file
-  --sarif               Output in SARIF format for CI/CD (requires -o)
+  -o, --output FILE     Save markdown report to file
+  --sarif               Enable SARIF output for CI/CD
+  --sarif-output FILE   Save SARIF to a specific file (use with -o for both formats)
   --config FILE         Config file path (default: ~/.kubectl-recon.yaml)
 ```
 

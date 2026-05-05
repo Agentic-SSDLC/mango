@@ -17,13 +17,20 @@ SARIF (Static Analysis Results Interchange Format) is a standard JSON format for
 ### Basic SARIF Output
 
 ```bash
-# Generate SARIF report (requires -o flag)
+# Generate SARIF report
 kubectl recon -n production --scan-pods --offline-only --sarif -o results.sarif
+```
+
+### Both Markdown and SARIF
+
+```bash
+# Generate both reports in a single run
+kubectl recon -n production --all --offline-only --sarif-output results.sarif -o report.md
 ```
 
 **Important:** SARIF output requires:
 - `--offline-only` flag (works best with offline scans)
-- `-o` flag to specify output file
+- `--sarif -o` or `--sarif-output` to specify SARIF file
 - Recommended: `--all` to include pod and log scanning
 
 ### Comprehensive Scan

@@ -2392,6 +2392,20 @@ def scan_namespace_batched(args, api_key, model):
         if len(all_warnings) > 10:
             print(f"   ... and {len(all_warnings) - 10} more warnings")
 
+    # Generate SARIF output if requested (namespace-batch mode)
+    if args.sarif:
+        namespace_info = "All namespaces (cluster-wide)"
+        log_summary_combined = "\n".join(all_log_findings) if all_log_findings else ""
+        sarif_output = convert_to_sarif(all_pod_findings, log_summary_combined, namespace_info)
+
+        try:
+            with open(args.sarif_output, "w") as f:
+                json.dump(sarif_output, f, indent=2)
+            print(f"✅ SARIF report saved to: {args.sarif_output}", file=sys.stderr)
+            print(f"   Total findings: {len(sarif_output['runs'][0]['results'])}", file=sys.stderr)
+        except IOError as e:
+            print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
+
     # Save to file if requested
     if args.output:
         try:
@@ -2512,7 +2526,11 @@ Examples:
     parser.add_argument(
         "--sarif",
         action="store_true",
-        help="Output results in SARIF format (Static Analysis Results Interchange Format) for CI/CD integration. Requires -o flag.",
+        help="Enable SARIF output (Static Analysis Results Interchange Format) for CI/CD integration.",
+    )
+    parser.add_argument(
+        "--sarif-output",
+        help="Save SARIF results to a specific file path. Implies --sarif. When used with -o, both markdown and SARIF reports are generated.",
     )
     parser.add_argument(
         "--batch-size",
@@ -2548,11 +2566,17 @@ Examples:
 
     args = parser.parse_args()
 
+    # Handle --sarif-output implying --sarif
+    if args.sarif_output:
+        args.sarif = True
+
     # Validate SARIF mode
     if args.sarif:
-        if not args.output:
-            print("❌ Error: --sarif requires -o/--output flag to specify output file", file=sys.stderr)
+        if not args.sarif_output and not args.output:
+            print("❌ Error: --sarif requires --sarif-output or -o/--output to specify output file", file=sys.stderr)
             sys.exit(1)
+        if not args.sarif_output:
+            args.sarif_output = args.output
         if not args.offline_only:
             print("ℹ️  Note: --sarif works best with --offline-only mode", file=sys.stderr)
 
@@ -2708,6 +2732,17 @@ Examples:
         print("=" * 70 + "\n")
         print(ai_report)
 
+        # Generate SARIF output if requested (pods-only mode)
+        if args.sarif:
+            sarif_output = convert_to_sarif(pod_security_findings, "", namespace_info)
+            try:
+                with open(args.sarif_output, "w") as f:
+                    json.dump(sarif_output, f, indent=2)
+                print(f"✅ SARIF report saved to: {args.sarif_output}", file=sys.stderr)
+                print(f"   Total findings: {len(sarif_output['runs'][0]['results'])}", file=sys.stderr)
+            except IOError as e:
+                print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
+
         # Save to file if requested
         if args.output:
             try:
@@ -2768,30 +2803,28 @@ Examples:
 
     # OFFLINE-ONLY MODE: Print results and exit
     if args.offline_only:
-        # Handle SARIF output separately
+        # Generate SARIF output if requested
         if args.sarif:
-            # Determine namespace info
             if args.all_namespaces:
                 namespace_info = "All namespaces (cluster-wide)"
             else:
                 namespace_info = f"Namespace: {args.namespace}"
 
-            # Generate SARIF
             sarif_output = convert_to_sarif(pod_security_findings, log_summary, namespace_info)
 
-            # Save to file
             try:
-                with open(args.output, "w") as f:
+                with open(args.sarif_output, "w") as f:
                     json.dump(sarif_output, f, indent=2)
-                print(f"✅ SARIF report saved to: {args.output}", file=sys.stderr)
+                print(f"✅ SARIF report saved to: {args.sarif_output}", file=sys.stderr)
                 print(f"   Total findings: {len(sarif_output['runs'][0]['results'])}", file=sys.stderr)
             except IOError as e:
                 print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
                 sys.exit(1)
 
-            sys.exit(0)
+            if not args.output:
+                sys.exit(0)
 
-        # Normal (non-SARIF) offline output
+        # Normal offline output
         print("\n" + "=" * 70)
         print("OFFLINE SECURITY SCAN RESULTS")
         print("=" * 70 + "\n")
@@ -2978,6 +3011,23 @@ Examples:
             print(f"   {warning}", file=sys.stderr)
 
     print("=" * 70 + "\n", file=sys.stderr)
+
+    # Generate SARIF output if requested (AI mode)
+    if args.sarif:
+        if args.all_namespaces:
+            namespace_info = "All namespaces (cluster-wide)"
+        else:
+            namespace_info = f"Namespace: {args.namespace}"
+
+        sarif_output = convert_to_sarif(pod_security_findings, log_summary, namespace_info)
+
+        try:
+            with open(args.sarif_output, "w") as f:
+                json.dump(sarif_output, f, indent=2)
+            print(f"✅ SARIF report saved to: {args.sarif_output}", file=sys.stderr)
+            print(f"   Total findings: {len(sarif_output['runs'][0]['results'])}", file=sys.stderr)
+        except IOError as e:
+            print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
 
     if args.output:
         try:
