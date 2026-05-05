@@ -1,0 +1,3022 @@
+#!/usr/bin/env python3
+
+import argparse
+import concurrent.futures
+import json
+import os
+import random
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+import urllib.error
+from collections import Counter
+from datetime import datetime
+
+# Try to import PyYAML for YAML config support
+try:
+    import yaml
+
+    HAS_YAML = True
+except ImportError:
+    HAS_YAML = False
+
+# --- Configuration ---
+DEFAULT_CONFIG_PATH = "~/.kubectl-recon.yaml"
+DEFAULT_MODEL = "gemini-2.5-pro"
+ENV_API_KEY = "GEMINI_API_KEY"
+
+# Default regex patterns to scan logs for
+DEFAULT_LOG_PATTERNS = {
+    "AWS Access Key": r"AKIA[0-9A-Z]{16}",
+    "Google API Key": r"AIza[0-9A-Za-z-_]{35}",
+    "Private Key Header": r"-----BEGIN [A-Z]+ PRIVATE KEY-----",
+    "Generic Password/Token": r"(?i)(password|secret|token|api[_-]key|access[_-]key)\s*[:=]\s*[\w\-\.]+",
+}
+
+# Resources to explicitly ignore to save tokens (High volume, low security signal)
+IGNORED_RESOURCES = ["events", "endpoints", "endpointslices", "componentstatuses", "apiservices"]
+
+# Security-critical cluster resources to always check
+CLUSTER_RESOURCES = [
+    "nodes",
+    "clusterroles",
+    "clusterrolebindings",
+    "validatingwebhookconfigurations",
+    "mutatingwebhookconfigurations",
+]
+
+# Dangerous Linux capabilities that should be flagged
+DANGEROUS_CAPABILITIES = [
+    "SYS_ADMIN",
+    "SYS_MODULE",
+    "SYS_RAWIO",
+    "SYS_PTRACE",
+    "SYS_BOOT",
+    "NET_ADMIN",
+    "DAC_OVERRIDE",
+    "DAC_READ_SEARCH",
+    "SETUID",
+    "SETGID",
+]
+
+# Sensitive host paths that should never be mounted
+SENSITIVE_HOST_PATHS = [
+    "/",
+    "/etc",
+    "/var/run/docker.sock",
+    "/var/run/crio/crio.sock",
+    "/var/lib/kubelet",
+    "/var/lib/docker",
+    "/proc",
+    "/sys",
+    "/dev",
+    "/host",
+]
+
+# Known untrusted/public registries
+UNTRUSTED_REGISTRIES = [
+    "docker.io",
+    "index.docker.io",
+]
+
+# Finding explanations for offline mode
+FINDING_EXPLANATIONS = {
+    "privileged": {
+        "severity": "CRITICAL",
+        "why": "Privileged containers have access to all host devices and can bypass security controls",
+        "impact": "Container escape, host compromise, access to all node resources",
+        "attack": "Use --privileged access to load kernel modules, access raw disks, or escape to host",
+        "fix": "Remove privileged: true. Use capabilities instead of full privileged access",
+    },
+    "hostNetwork": {
+        "severity": "CRITICAL",
+        "why": "Pod shares host's network namespace and can bind to any port",
+        "impact": "Network sniffing, access to host services, bypass network policies",
+        "attack": "Scan localhost for services, access kubelet API on port 10250, sniff traffic",
+        "fix": "Remove hostNetwork: true. Use Service type LoadBalancer or Ingress instead",
+    },
+    "hostPID": {
+        "severity": "CRITICAL",
+        "why": "Pod can see and manipulate all host processes",
+        "impact": "Process manipulation, credential theft from other containers, DoS",
+        "attack": "Kill critical processes, inspect memory of other containers, extract secrets",
+        "fix": "Remove hostPID: true unless absolutely necessary for monitoring/debugging",
+    },
+    "hostIPC": {
+        "severity": "HIGH",
+        "why": "Pod can access shared memory segments on host",
+        "impact": "Access to sensitive data in shared memory, IPC-based attacks",
+        "attack": "Read shared memory of other processes, potentially extract secrets",
+        "fix": "Remove hostIPC: true unless required for inter-process communication",
+    },
+    "runAsRoot": {
+        "severity": "HIGH",
+        "why": "Container runs as root (UID 0), increasing impact of compromise",
+        "impact": "Easier privilege escalation, more capabilities by default",
+        "attack": "Exploit CVE in application, gain root shell, attempt container escape",
+        "fix": "Set runAsUser to non-zero value (e.g., 10000). Use runAsNonRoot: true",
+    },
+    "allowPrivilegeEscalation": {
+        "severity": "HIGH",
+        "why": "Process can gain more privileges than parent",
+        "impact": "Privilege escalation via setuid binaries",
+        "attack": "Use setuid binaries to escalate from normal user to root",
+        "fix": "Set allowPrivilegeEscalation: false explicitly",
+    },
+    "hostPath": {
+        "severity": "CRITICAL",
+        "why": "Direct access to host filesystem breaks container isolation",
+        "impact": "Read/modify host files, escape container, persist malware",
+        "attack": "Modify /etc/crontab, read /etc/shadow, write to /root/.ssh/authorized_keys",
+        "fix": "Use Persistent Volumes instead. If required, mount as readOnly",
+    },
+    "dockerSocket": {
+        "severity": "CRITICAL",
+        "why": "Docker socket allows full control of container runtime",
+        "impact": "Spawn new privileged containers, escape to host",
+        "attack": "docker run --privileged --pid=host to escape container",
+        "fix": "Never mount container runtime socket. Use Kubernetes API instead",
+    },
+}
+
+
+def load_config(config_path):
+    """Loads configuration from a YAML or JSON file."""
+    expanded_path = os.path.expanduser(config_path)
+    if not os.path.exists(expanded_path):
+        if config_path != DEFAULT_CONFIG_PATH:
+            print(f"⚠️ Warning: Config file not found at {expanded_path}", file=sys.stderr)
+        return {}
+
+    _, ext = os.path.splitext(expanded_path)
+    is_yaml = ext.lower() in [".yaml", ".yml"]
+
+    try:
+        with open(expanded_path, "r") as f:
+            if is_yaml:
+                if not HAS_YAML:
+                    print(f"❌ Error: YAML config used but PyYAML not installed.", file=sys.stderr)
+                    sys.exit(1)
+                return yaml.safe_load(f) or {}
+            else:
+                return json.load(f)
+    except Exception as e:
+        print(f"⚠️ Warning: Error parsing config: {e}", file=sys.stderr)
+        return {}
+
+
+def get_api_key(config):
+    """Retrieves API Key from environment variable or config file."""
+    api_key = os.environ.get(ENV_API_KEY) or config.get("api_key")
+    if not api_key:
+        print(f"Error: API Key not found. Export {ENV_API_KEY} or set in config.", file=sys.stderr)
+        sys.exit(1)
+    return api_key
+
+
+def load_custom_patterns(pattern_file):
+    """Loads custom regex patterns from a file (one per line)."""
+    patterns = {}
+    if not pattern_file:
+        return patterns
+
+    try:
+        with open(pattern_file, "r") as f:
+            for i, line in enumerate(f):
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    patterns[f"Custom Pattern #{i+1}"] = line
+        print(f"✅ Loaded {len(patterns)} custom log patterns.", file=sys.stderr)
+    except Exception as e:
+        print(f"⚠️ Warning: Could not load pattern file: {e}", file=sys.stderr)
+
+    return patterns
+
+
+def _scan_single_pod_logs(pod, compiled_patterns, log_tail):
+    """
+    Helper function to scan a single pod's logs. Used for parallel processing.
+    Returns: (findings_list, pod_name, pod_ns) or None if no findings
+    """
+    meta = pod.get("metadata", {})
+    pod_name = meta.get("name")
+    pod_ns = meta.get("namespace")
+
+    # Skip if pod is not running to avoid errors
+    phase = pod.get("status", {}).get("phase")
+    if phase != "Running":
+        return None
+
+    # Fetch logs (tail only to be efficient)
+    try:
+        log_cmd = ["kubectl", "logs", pod_name, "-n", pod_ns, "--all-containers=true", f"--tail={log_tail}"]
+        # Suppress stderr to keep output clean if a container fails
+        log_output = subprocess.check_output(log_cmd, stderr=subprocess.DEVNULL, timeout=30).decode("utf-8", errors="ignore")
+
+        # Check patterns
+        pod_findings = set()
+        for name, regex in compiled_patterns.items():
+            if regex.search(log_output):
+                pod_findings.add(name)
+
+        if pod_findings:
+            return (list(pod_findings), pod_name, pod_ns)
+        return None
+
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return None
+
+
+def scan_logs(namespace=None, all_namespaces=False, custom_patterns_file=None, log_tail=50, parallel_workers=10, max_pods=0):
+    """
+    Offline Logic: Scans recent logs of all pods for sensitive regex patterns.
+    Returns: (summary_string, list_of_checked_patterns, warning_message)
+    """
+    print(f"🕵️  Scanning pod logs for sensitive patterns (Tail: {log_tail} lines)...", file=sys.stderr)
+
+    # 1. Compile Patterns
+    patterns = DEFAULT_LOG_PATTERNS.copy()
+    patterns.update(load_custom_patterns(custom_patterns_file))
+    compiled_patterns = {name: re.compile(regex) for name, regex in patterns.items()}
+    checked_patterns_list = list(patterns.keys())
+
+    # 2. Get Pod List
+    cmd = ["kubectl", "get", "pods", "-o", "json"]
+    if all_namespaces:
+        cmd.append("--all-namespaces")
+    elif namespace:
+        cmd.extend(["-n", namespace])
+
+    try:
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+
+        # Handle empty output
+        if not output or not output.strip():
+            warning = "⚠️  WARNING: Empty response when listing pods for log scanning."
+            print(warning, file=sys.stderr)
+            return "Error: Empty response from kubectl when listing pods.", checked_patterns_list, warning
+
+        # Parse JSON with error handling
+        try:
+            pods = json.loads(output).get("items", [])
+        except json.JSONDecodeError as json_err:
+            warning = f"⚠️  WARNING: Invalid JSON response when listing pods: {json_err}"
+            print(warning, file=sys.stderr)
+            return "Error: Invalid JSON response from kubectl when listing pods.", checked_patterns_list, warning
+    except subprocess.CalledProcessError as e:
+        error_msg = e.stderr.decode("utf-8") if e.stderr else str(e)
+        if "forbidden" in error_msg.lower() or "unauthorized" in error_msg.lower():
+            warning = "⚠️  WARNING: Insufficient permissions to list pods for log scanning."
+            print(warning, file=sys.stderr)
+            return "Error: Unable to list pods for log scanning (insufficient permissions).", checked_patterns_list, warning
+        return "Error: Unable to list pods for log scanning.", checked_patterns_list, None
+
+    # Apply sampling if max_pods is set
+    total_pods = len(pods)
+    if max_pods > 0 and total_pods > max_pods:
+        print(f"📊 Sampling {max_pods} of {total_pods} pods (random selection)...", file=sys.stderr)
+        pods = random.sample(pods, max_pods)
+
+    # Filter to running pods only
+    running_pods = [p for p in pods if p.get("status", {}).get("phase") == "Running"]
+
+    if not running_pods:
+        return "Log Scan Complete: No running pods found to scan.", checked_patterns_list, None
+
+    print(f"⚡ Scanning {len(running_pods)} pods with {parallel_workers} parallel workers...", file=sys.stderr)
+
+    # 3. Scan Logs in Parallel
+    findings = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=parallel_workers) as executor:
+        # Submit all pod scanning jobs
+        future_to_pod = {
+            executor.submit(_scan_single_pod_logs, pod, compiled_patterns, log_tail): pod
+            for pod in running_pods
+        }
+
+        # Collect results as they complete
+        completed = 0
+        for future in concurrent.futures.as_completed(future_to_pod):
+            completed += 1
+            if completed % 10 == 0 or completed == len(running_pods):
+                print(f"  Progress: {completed}/{len(running_pods)} pods scanned", file=sys.stderr)
+
+            try:
+                result = future.result()
+                if result:
+                    pod_findings, pod_name, pod_ns = result
+                    findings.append(f"- Pod '{pod_ns}/{pod_name}': Matches {pod_findings}")
+            except Exception:
+                # Silently skip failed pods
+                continue
+
+    if not findings:
+        return "Log Scan Complete: No sensitive patterns detected in recent logs.", checked_patterns_list, None
+
+    summary = "--- OFFLINE LOG SECURITY SCAN ---\n"
+    summary += "⚠️  WARNING: The following pods have logs matching sensitive regex patterns:\n"
+    summary += "\n".join(findings)
+    summary += "\n(Note: Raw log data was NOT sent to the AI. Only these metadata findings are included.)"
+
+    return summary, checked_patterns_list, None
+
+
+def enhance_offline_findings(findings, verbose=False):
+    """
+    Enhances offline findings with explanations, attack scenarios, and remediation.
+    Returns enhanced summary text.
+    """
+    if not any(findings.values()):
+        return ""
+
+    enhanced = "\n--- DETAILED FINDING EXPLANATIONS ---\n\n"
+
+    # Track which explanations we've shown to avoid repetition
+    shown_explanations = set()
+
+    for severity in ["CRITICAL", "HIGH"]:
+        if not findings.get(severity):
+            continue
+
+        enhanced += f"\n### {severity} Severity Issues\n\n"
+
+        for finding in findings[severity]:
+            enhanced += f"{finding}\n"
+
+            # Try to match finding to explanation
+            explanation_key = None
+            if "PRIVILEGED" in finding.upper():
+                explanation_key = "privileged"
+            elif "HOST NETWORK" in finding.upper():
+                explanation_key = "hostNetwork"
+            elif "HOST PID" in finding.upper():
+                explanation_key = "hostPID"
+            elif "HOST IPC" in finding.upper():
+                explanation_key = "hostIPC"
+            elif "ROOT (UID 0)" in finding:
+                explanation_key = "runAsRoot"
+            elif "PRIVILEGE ESCALATION" in finding.upper():
+                explanation_key = "allowPrivilegeEscalation"
+            elif "DOCKER.SOCK" in finding.upper() or "CRIO.SOCK" in finding.upper():
+                explanation_key = "dockerSocket"
+            elif "HOST PATH" in finding.upper() or "SENSITIVE HOST PATH" in finding.upper():
+                explanation_key = "hostPath"
+
+            if explanation_key and explanation_key not in shown_explanations and verbose:
+                exp = FINDING_EXPLANATIONS.get(explanation_key, {})
+                if exp:
+                    enhanced += f"  ℹ️  Why this matters: {exp['why']}\n"
+                    enhanced += f"  💥 Potential impact: {exp['impact']}\n"
+                    enhanced += f"  🎯 Attack technique: {exp['attack']}\n"
+                    enhanced += f"  ✅ Quick fix: {exp['fix']}\n"
+                    shown_explanations.add(explanation_key)
+            enhanced += "\n"
+
+    # Add remediation checklist
+    if verbose:
+        enhanced += "\n--- IMMEDIATE REMEDIATION CHECKLIST ---\n\n"
+
+        critical_count = len(findings.get("CRITICAL", []))
+        high_count = len(findings.get("HIGH", []))
+
+        if critical_count > 0:
+            enhanced += f"🚨 URGENT: {critical_count} CRITICAL issues found\n\n"
+            enhanced += "Priority 1 (This Week):\n"
+            enhanced += "  [ ] Remove all privileged: true containers\n"
+            enhanced += "  [ ] Unmount container runtime sockets (/var/run/docker.sock)\n"
+            enhanced += "  [ ] Remove hostNetwork, hostPID, hostIPC usage\n"
+            enhanced += "  [ ] Unmount sensitive host paths (/, /etc, /var, /proc, /sys)\n\n"
+
+        if high_count > 0:
+            enhanced += f"⚠️  IMPORTANT: {high_count} HIGH severity issues found\n\n"
+            enhanced += "Priority 2 (This Month):\n"
+            enhanced += "  [ ] Set runAsNonRoot: true on all pods\n"
+            enhanced += "  [ ] Set allowPrivilegeEscalation: false\n"
+            enhanced += "  [ ] Drop all capabilities, add only required ones\n"
+            enhanced += "  [ ] Pin all images by digest (not :latest)\n\n"
+
+        enhanced += "Long-term improvements:\n"
+        enhanced += "  [ ] Implement Pod Security Standards (restricted profile)\n"
+        enhanced += "  [ ] Add resource limits to all containers\n"
+        enhanced += "  [ ] Enable readOnlyRootFilesystem where possible\n"
+        enhanced += "  [ ] Deploy admission controller (OPA/Gatekeeper)\n"
+        enhanced += "  [ ] Add security profiles (seccomp, AppArmor)\n"
+
+    return enhanced
+
+
+def gather_recon_data(namespace=None, all_namespaces=False):
+    """
+    Gathers reconnaissance data for penetration testing.
+    Returns: (recon_summary, recon_details_dict)
+    """
+    print(f"🔍 Gathering reconnaissance data for penetration testing...", file=sys.stderr)
+
+    recon = {
+        "exposed_services": [],
+        "ingresses_routes": [],
+        "service_accounts": [],
+        "secrets": [],
+        "configmaps": [],
+        "deployments": [],
+        "pods": [],
+        "network_policies": [],
+        "roles": [],
+        "technologies": set(),
+        "attack_surface": [],
+    }
+
+    # Build namespace filter
+    ns_args = []
+    if all_namespaces:
+        ns_args = ["--all-namespaces"]
+    elif namespace:
+        ns_args = ["-n", namespace]
+
+    # Get exposed services (LoadBalancer, NodePort)
+    try:
+        cmd = ["kubectl", "get", "services", "-o", "json"] + ns_args
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        if output and output.strip():
+            services = json.loads(output).get("items", [])
+            for svc in services:
+                svc_type = svc.get("spec", {}).get("type")
+                if svc_type in ["LoadBalancer", "NodePort"]:
+                    name = svc.get("metadata", {}).get("name")
+                    ns = svc.get("metadata", {}).get("namespace", namespace or "default")
+                    ports = svc.get("spec", {}).get("ports", [])
+
+                    if svc_type == "LoadBalancer":
+                        ingress_list = svc.get("status", {}).get("loadBalancer", {}).get("ingress", [])
+                        for ing in ingress_list:
+                            ip = ing.get("ip") or ing.get("hostname")
+                            if ip:
+                                for port in ports:
+                                    recon["exposed_services"].append({
+                                        "name": f"{ns}/{name}",
+                                        "type": "LoadBalancer",
+                                        "endpoint": f"{ip}:{port.get('port')}",
+                                        "protocol": port.get("protocol", "TCP"),
+                                        "targetPort": port.get("targetPort"),
+                                    })
+                    else:  # NodePort
+                        for port in ports:
+                            node_port = port.get("nodePort")
+                            if node_port:
+                                recon["exposed_services"].append({
+                                    "name": f"{ns}/{name}",
+                                    "type": "NodePort",
+                                    "endpoint": f"<any-node-ip>:{node_port}",
+                                    "protocol": port.get("protocol", "TCP"),
+                                    "targetPort": port.get("targetPort"),
+                                })
+    except subprocess.CalledProcessError:
+        pass
+
+    # Get Ingresses
+    try:
+        cmd = ["kubectl", "get", "ingresses", "-o", "json"] + ns_args
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        if output and output.strip():
+            ingresses = json.loads(output).get("items", [])
+            for ing in ingresses:
+                name = ing.get("metadata", {}).get("name")
+                ns = ing.get("metadata", {}).get("namespace", namespace or "default")
+                rules = ing.get("spec", {}).get("rules", [])
+                tls = ing.get("spec", {}).get("tls", [])
+
+                for rule in rules:
+                    host = rule.get("host", "*")
+                    paths = rule.get("http", {}).get("paths", [])
+                    for path_obj in paths:
+                        path = path_obj.get("path", "/")
+                        backend = path_obj.get("backend", {}).get("service", {}).get("name", "unknown")
+                        protocol = "https" if tls else "http"
+                        recon["ingresses_routes"].append({
+                            "name": f"{ns}/{name}",
+                            "type": "Ingress",
+                            "url": f"{protocol}://{host}{path}",
+                            "backend": backend,
+                            "tls": bool(tls),
+                        })
+    except subprocess.CalledProcessError:
+        pass
+
+    # Get Routes (OpenShift)
+    try:
+        cmd = ["kubectl", "get", "routes", "-o", "json"] + ns_args
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        if output and output.strip():
+            routes = json.loads(output).get("items", [])
+            for route in routes:
+                name = route.get("metadata", {}).get("name")
+                ns = route.get("metadata", {}).get("namespace", namespace or "default")
+                host = route.get("spec", {}).get("host", "")
+                path = route.get("spec", {}).get("path", "/")
+                tls = route.get("spec", {}).get("tls")
+                protocol = "https" if tls else "http"
+
+                recon["ingresses_routes"].append({
+                    "name": f"{ns}/{name}",
+                    "type": "Route",
+                    "url": f"{protocol}://{host}{path}",
+                    "backend": route.get("spec", {}).get("to", {}).get("name", "unknown"),
+                    "tls": bool(tls),
+                })
+    except subprocess.CalledProcessError:
+        pass
+
+    # Get ServiceAccounts
+    try:
+        cmd = ["kubectl", "get", "serviceaccounts", "-o", "json"] + ns_args
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        if output and output.strip():
+            sas = json.loads(output).get("items", [])
+            for sa in sas:
+                name = sa.get("metadata", {}).get("name")
+                ns = sa.get("metadata", {}).get("namespace", namespace or "default")
+                secrets = sa.get("secrets", [])
+                if name != "default":  # Skip default SA unless it has extra secrets
+                    recon["service_accounts"].append({
+                        "name": f"{ns}/{name}",
+                        "secrets": len(secrets),
+                    })
+    except subprocess.CalledProcessError:
+        pass
+
+    # Get Secrets (names only, not data)
+    try:
+        cmd = ["kubectl", "get", "secrets", "-o", "json"] + ns_args
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        if output and output.strip():
+            secrets = json.loads(output).get("items", [])
+            for secret in secrets:
+                name = secret.get("metadata", {}).get("name")
+                ns = secret.get("metadata", {}).get("namespace", namespace or "default")
+                secret_type = secret.get("type", "Opaque")
+
+                # Skip service account tokens
+                if "service-account-token" not in secret_type.lower():
+                    recon["secrets"].append({
+                        "name": f"{ns}/{name}",
+                        "type": secret_type,
+                    })
+    except subprocess.CalledProcessError:
+        pass
+
+    # Get Pods and detect technologies
+    try:
+        cmd = ["kubectl", "get", "pods", "-o", "json"] + ns_args
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        if output and output.strip():
+            pods = json.loads(output).get("items", [])
+            for pod in pods:
+                name = pod.get("metadata", {}).get("name")
+                ns = pod.get("metadata", {}).get("namespace", namespace or "default")
+                phase = pod.get("status", {}).get("phase")
+
+                if phase == "Running":
+                    containers = pod.get("spec", {}).get("containers", [])
+                    for container in containers:
+                        image = container.get("image", "")
+
+                        # Detect technologies from images
+                        image_lower = image.lower()
+                        if "nginx" in image_lower:
+                            recon["technologies"].add("Nginx")
+                        if "postgres" in image_lower or "postgresql" in image_lower:
+                            recon["technologies"].add("PostgreSQL")
+                        if "mysql" in image_lower or "mariadb" in image_lower:
+                            recon["technologies"].add("MySQL/MariaDB")
+                        if "redis" in image_lower:
+                            recon["technologies"].add("Redis")
+                        if "mongodb" in image_lower or "mongo:" in image_lower:
+                            recon["technologies"].add("MongoDB")
+                        if "elasticsearch" in image_lower or "elastic" in image_lower:
+                            recon["technologies"].add("Elasticsearch")
+                        if "rabbitmq" in image_lower:
+                            recon["technologies"].add("RabbitMQ")
+                        if "kafka" in image_lower:
+                            recon["technologies"].add("Kafka")
+                        if "node" in image_lower or "nodejs" in image_lower:
+                            recon["technologies"].add("Node.js")
+                        if "python" in image_lower:
+                            recon["technologies"].add("Python")
+                        if "java" in image_lower or "openjdk" in image_lower:
+                            recon["technologies"].add("Java")
+                        if "tomcat" in image_lower:
+                            recon["technologies"].add("Tomcat")
+                        if "apache" in image_lower and "httpd" in image_lower:
+                            recon["technologies"].add("Apache HTTP")
+
+                        recon["pods"].append({
+                            "name": f"{ns}/{name}",
+                            "image": image,
+                        })
+    except subprocess.CalledProcessError:
+        pass
+
+    # Generate attack surface summary
+    if recon["exposed_services"]:
+        recon["attack_surface"].append({
+            "vector": "External Services",
+            "count": len(recon["exposed_services"]),
+            "risk": "HIGH",
+            "description": "LoadBalancer/NodePort services exposed to network",
+        })
+
+    if recon["ingresses_routes"]:
+        recon["attack_surface"].append({
+            "vector": "HTTP/HTTPS Endpoints",
+            "count": len(recon["ingresses_routes"]),
+            "risk": "HIGH",
+            "description": "Web applications accessible via Ingress/Route",
+        })
+
+    if recon["secrets"]:
+        recon["attack_surface"].append({
+            "vector": "Secrets",
+            "count": len(recon["secrets"]),
+            "risk": "MEDIUM",
+            "description": "Kubernetes secrets that may contain credentials",
+        })
+
+    return recon
+
+
+def format_recon_report(recon, namespace_info, include_guidance=True, full_output=False):
+    """
+    Format reconnaissance data into a penetration testing report.
+
+    Args:
+        recon: Dictionary of reconnaissance data
+        namespace_info: String describing target namespace(s)
+        include_guidance: Include testing guidance and commands
+        full_output: If True, show all items without truncation
+
+    Returns: Formatted report string
+    """
+
+    report = f"""
+{'=' * 80}
+PENETRATION TESTING RECONNAISSANCE REPORT
+{'=' * 80}
+
+Target: {namespace_info}
+Date: {time.strftime('%Y-%m-%d %H:%M:%S')}
+
+{'=' * 80}
+EXECUTIVE SUMMARY
+{'=' * 80}
+
+This report provides reconnaissance data for penetration testing of the target
+Kubernetes/OpenShift environment. Information is organized for efficient testing
+by junior to mid-level penetration testers.
+
+Attack Surface Overview:
+"""
+
+    for item in recon.get("attack_surface", []):
+        report += f"  • {item['vector']}: {item['count']} instances [{item['risk']} RISK]\n"
+
+    report += f"\nTechnologies Detected: {', '.join(sorted(recon['technologies'])) if recon['technologies'] else 'None identified'}\n"
+
+    # External Attack Surface
+    report += f"""
+{'=' * 80}
+1. EXTERNAL ATTACK SURFACE
+{'=' * 80}
+
+These are the services and endpoints accessible from outside the cluster.
+Start your testing here for external penetration tests.
+
+"""
+
+    if recon.get("exposed_services"):
+        report += "## Exposed Services (LoadBalancer / NodePort)\n\n"
+        for svc in recon["exposed_services"]:
+            report += f"📡 {svc['name']}\n"
+            report += f"   Type: {svc['type']}\n"
+            report += f"   Endpoint: {svc['endpoint']}\n"
+            report += f"   Protocol: {svc['protocol']}\n"
+            report += f"   Target Port: {svc['targetPort']}\n"
+
+            if include_guidance:
+                report += "\n   Testing Guidance:\n"
+                if svc['protocol'] == 'TCP':
+                    report += f"   • Nmap: nmap -p {svc['endpoint'].split(':')[1] if ':' in svc['endpoint'] else 'PORT'} -sV -sC <target>\n"
+                    report += f"   • Banner grab: nc -v {svc['endpoint'].replace(':', ' ')}\n"
+                report += f"   • Check for unauthenticated access\n"
+                report += f"   • Test default credentials\n"
+                report += f"   • Enumerate service version for CVEs\n"
+            report += "\n"
+    else:
+        report += "No LoadBalancer or NodePort services found.\n\n"
+
+    if recon.get("ingresses_routes"):
+        report += "## HTTP/HTTPS Endpoints (Ingress / Routes)\n\n"
+        for ing in recon["ingresses_routes"]:
+            report += f"🌐 {ing['name']}\n"
+            report += f"   URL: {ing['url']}\n"
+            report += f"   Backend: {ing['backend']}\n"
+            report += f"   TLS: {'Yes' if ing['tls'] else 'No (HTTP only - vulnerable to MitM)'}\n"
+
+            if include_guidance:
+                report += "\n   Testing Guidance:\n"
+                url = ing['url']
+                report += f"   • Browse: {url}\n"
+                report += f"   • Directory brute force: gobuster dir -u {url} -w /usr/share/wordlists/dirbuster/directory-list-2.3-medium.txt\n"
+                report += f"   • Subdomain enum: ffuf -u {url.split('/')[0]}/FUZZ -w subdomains.txt\n"
+                report += f"   • Web scan: nikto -h {url}\n"
+                report += f"   • Vulnerability scan: nuclei -u {url}\n"
+                if not ing['tls']:
+                    report += f"   • ⚠️  No TLS - traffic is unencrypted and sniffable\n"
+                report += f"   • Check for:\n"
+                report += f"     - Authentication bypass\n"
+                report += f"     - SQL injection\n"
+                report += f"     - XSS, CSRF\n"
+                report += f"     - API endpoints (/api, /v1, /graphql)\n"
+                report += f"     - Admin panels (/admin, /dashboard)\n"
+                report += f"     - Exposed secrets in JS/HTML\n"
+            report += "\n"
+    else:
+        report += "No Ingress or Route endpoints found.\n\n"
+
+    # Internal reconnaissance
+    report += f"""
+{'=' * 80}
+2. INTERNAL RECONNAISSANCE
+{'=' * 80}
+
+Information about internal cluster resources. Useful after initial foothold.
+
+"""
+
+    if recon.get("service_accounts"):
+        report += f"## Service Accounts ({len(recon['service_accounts'])} found)\n\n"
+        report += "Service accounts can be used for lateral movement and privilege escalation.\n\n"
+
+        if full_output:
+            # Show all service accounts
+            for sa in recon["service_accounts"]:
+                report += f"  • {sa['name']} ({sa['secrets']} secrets)\n"
+        else:
+            # Show first 10
+            for sa in recon["service_accounts"][:10]:
+                report += f"  • {sa['name']} ({sa['secrets']} secrets)\n"
+
+            if len(recon["service_accounts"]) > 10:
+                report += f"  ... and {len(recon['service_accounts']) - 10} more\n"
+                report += f"  (Use --full-output to see all service accounts)\n"
+
+        if include_guidance:
+            report += "\nTesting Guidance:\n"
+            report += "  • Check which SA your pod uses: kubectl get pod <name> -o yaml | grep serviceAccount\n"
+            report += "  • List SA permissions: kubectl auth can-i --list --as=system:serviceaccount:<ns>:<sa>\n"
+            report += "  • SA token location: /var/run/secrets/kubernetes.io/serviceaccount/token\n"
+            report += "  • Test API access: curl -k -H \"Authorization: Bearer $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)\" https://kubernetes.default.svc/api/v1/namespaces\n"
+        report += "\n"
+
+    if recon.get("secrets"):
+        report += f"## Secrets ({len(recon['secrets'])} found)\n\n"
+        report += "Secrets may contain credentials, API keys, certificates.\n\n"
+
+        if full_output:
+            # Show all secrets
+            for secret in recon["secrets"]:
+                report += f"  • {secret['name']} ({secret['type']})\n"
+        else:
+            # Show first 15
+            for secret in recon["secrets"][:15]:
+                report += f"  • {secret['name']} ({secret['type']})\n"
+
+            if len(recon["secrets"]) > 15:
+                report += f"  ... and {len(recon['secrets']) - 15} more\n"
+                report += f"  (Use --full-output to see all secrets)\n"
+
+        if include_guidance:
+            report += "\nTesting Guidance:\n"
+            report += "  • If you compromise a pod, check mounted secrets: ls /var/run/secrets/\n"
+            report += "  • Check environment variables: env | grep -i secret\n"
+            report += "  • Attempt to read secrets via API (requires permissions):\n"
+            report += "    kubectl get secret <name> -o jsonpath='{.data}'\n"
+            report += "  • Decode base64: echo '<value>' | base64 -d\n"
+        report += "\n"
+
+    if recon.get("technologies"):
+        report += f"## Detected Technologies\n\n"
+        for tech in sorted(recon["technologies"]):
+            report += f"  • {tech}\n"
+
+        if include_guidance:
+            report += "\nTesting Guidance:\n"
+            report += "  • Search for CVEs: searchsploit <technology>\n"
+            report += "  • Check exploit-db.com and nvd.nist.gov\n"
+            report += "  • For databases, test for:\n"
+            report += "    - Default credentials\n"
+            report += "    - Unauthenticated access\n"
+            report += "    - SQL injection (if web app frontend exists)\n"
+            report += "  • For message queues, test for:\n"
+            report += "    - Unauthenticated access\n"
+            report += "    - Message injection/tampering\n"
+        report += "\n"
+
+    # Penetration Testing Workflow
+    if include_guidance:
+        report += f"""
+{'=' * 80}
+3. SUGGESTED TESTING WORKFLOW
+{'=' * 80}
+
+This workflow is designed for junior penetration testers.
+
+Phase 1: External Reconnaissance (No Access Required)
+------------------------------------------------------
+1. Port Scanning
+   • Scan all exposed services with nmap
+   • Identify service versions
+   • Search for CVEs in identified versions
+
+2. Web Application Testing
+   • Browse all HTTP/HTTPS endpoints
+   • Run automated scanners (Nikto, Burp Suite)
+   • Manual testing for OWASP Top 10
+   • Check for exposed:
+     - .git directories (tool: git-dumper)
+     - .env files
+     - Backup files (.bak, .old, ~)
+     - API documentation (/swagger, /api-docs)
+
+3. Subdomain Enumeration
+   • Use tools: amass, subfinder, assetfinder
+   • Check for forgotten/staging subdomains
+
+Phase 2: Initial Access
+-----------------------
+4. Exploit Web Vulnerabilities
+   • SQL injection → database access
+   • RCE vulnerabilities → shell access
+   • File upload → webshell
+   • SSRF → internal network access
+
+5. Brute Force Attacks (if applicable)
+   • SSH/RDP/VNC credentials
+   • Web application login forms
+   • Use rockyou.txt or company-specific wordlists
+
+6. Phishing (if in scope)
+   • Target developers/admins with access
+
+Phase 3: Post-Exploitation (After Getting Pod Access)
+-----------------------------------------------------
+7. Situational Awareness
+   • Check where you are: hostname, whoami, id
+   • Check if in Kubernetes: ls /var/run/secrets/kubernetes.io/
+   • Get service account token: cat /var/run/secrets/kubernetes.io/serviceaccount/token
+   • Get namespace: cat /var/run/secrets/kubernetes.io/serviceaccount/namespace
+
+8. Container Escape Attempts
+   • Check if privileged: cat /proc/self/status | grep CapEff
+   • Check for Docker socket: ls -la /var/run/docker.sock
+   • Try mounting host filesystem
+   • Search for kernel exploits: uname -a
+
+9. Lateral Movement
+   • Test service account permissions: kubectl auth can-i --list
+   • Try to access other pods: kubectl get pods
+   • Try to exec into other pods: kubectl exec -it <pod> -- /bin/sh
+   • Scan internal network: nmap 10.0.0.0/8 (if nmap available)
+
+10. Privilege Escalation
+    • Check RBAC: kubectl get clusterrolebindings
+    • Look for overly permissive roles
+    • Check for service accounts with cluster-admin
+
+11. Data Exfiltration
+    • Read secrets: kubectl get secrets -o yaml
+    • Extract configmaps with credentials
+    • Dump database contents (if accessible)
+
+Phase 4: Persistence
+--------------------
+12. Establish Persistence
+    • Create new service account with high privileges
+    • Add SSH keys to accessible nodes
+    • Deploy backdoor container
+    • Modify existing deployments
+
+{'=' * 80}
+4. KUBERNETES-SPECIFIC ATTACK TECHNIQUES
+{'=' * 80}
+
+Container Escape Methods:
+-------------------------
+1. Privileged Container + Host Path Mount
+   • If privileged: true and hostPath: / is mounted
+   • Simply chroot /host to access host filesystem
+   • Command: chroot /host /bin/bash
+
+2. Docker Socket Mount
+   • If /var/run/docker.sock is mounted
+   • Spawn new privileged container:
+     docker -H unix:///var/run/docker.sock run -it --privileged --pid=host alpine chroot /proc/1/root
+
+3. Host PID Namespace
+   • If hostPID: true
+   • Can see and kill host processes
+   • Can inspect process memory for credentials
+
+4. CAP_SYS_ADMIN Capability
+   • Can mount filesystems
+   • Can load kernel modules
+   • Research: "CAP_SYS_ADMIN container escape"
+
+Kubernetes API Exploitation:
+----------------------------
+1. Check Current Permissions
+   kubectl auth can-i --list
+
+2. Common Privilege Escalation Paths
+   • create pods → create privileged pod → escape
+   • exec pods → execute commands in other pods
+   • get secrets → extract credentials
+   • patch deployments → modify existing workloads
+   • create clusterrolebindings → grant yourself admin
+
+3. Service Account Token Abuse
+   • Token location: /var/run/secrets/kubernetes.io/serviceaccount/token
+   • Use with kubectl: kubectl --token=<token> get pods
+   • Use with curl:
+     curl -k -H "Authorization: Bearer <token>" https://kubernetes.default.svc/api/v1/namespaces
+
+4. Metadata Service (Cloud)
+   • AWS: curl http://169.254.169.254/latest/meta-data/
+   • GCP: curl -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/
+   • Azure: curl -H "Metadata:true" http://169.254.169.254/metadata/instance
+
+{'=' * 80}
+5. RECOMMENDED TOOLS
+{'=' * 80}
+
+Reconnaissance:
+  • nmap - Port scanning
+  • masscan - Fast port scanning
+  • amass / subfinder - Subdomain enumeration
+  • gobuster / ffuf - Directory brute forcing
+
+Web Testing:
+  • Burp Suite - Web proxy and scanner
+  • nikto - Web server scanner
+  • nuclei - Vulnerability scanner
+  • sqlmap - SQL injection
+  • wfuzz - Web fuzzing
+
+Kubernetes:
+  • kubectl - Kubernetes CLI
+  • kubeletctl - Kubelet exploitation
+  • kube-hunter - Automated K8s pentesting
+  • peirates - Kubernetes pentesting framework
+
+Container Escape:
+  • deepce - Container enumeration
+  • CDK (Container Duck) - Container escape toolkit
+  • botb - Break out the box
+
+Post-Exploitation:
+  • LinPEAS - Linux privilege escalation
+  • pspy - Process monitoring without root
+  • mimikatz - Credential dumping (Windows)
+
+{'=' * 80}
+6. REPORTING GUIDELINES
+{'=' * 80}
+
+For each vulnerability found, document:
+1. Title (e.g., "Unauthenticated Redis Access")
+2. Severity (Critical/High/Medium/Low)
+3. Description (what is the issue?)
+4. Impact (what can attacker do?)
+5. Steps to Reproduce (exact commands)
+6. Evidence (screenshots, command output)
+7. Remediation (how to fix?)
+
+Example Finding:
+----------------
+Title: Privileged Container with Docker Socket Mount
+Severity: CRITICAL
+Description: The 'monitoring/prometheus' pod runs with privileged: true and
+             mounts the Docker socket (/var/run/docker.sock).
+Impact: Any attacker who compromises this container can escape to the host
+        with root privileges and potentially compromise the entire cluster.
+Steps to Reproduce:
+  1. kubectl exec -it prometheus-<id> -- /bin/sh
+  2. docker -H unix:///var/run/docker.sock run -it --privileged alpine
+  3. Now running on host with full privileges
+Evidence: [Screenshot of docker ps output showing host containers]
+Remediation: Remove privileged: true and remove Docker socket mount. Use
+             Kubernetes API for container metrics instead.
+
+{'=' * 80}
+7. LEGAL AND ETHICAL CONSIDERATIONS
+{'=' * 80}
+
+⚠️  IMPORTANT REMINDERS:
+
+• Only test systems you have EXPLICIT WRITTEN PERMISSION to test
+• Stay within the scope defined in your engagement agreement
+• Do not cause service disruption or data loss
+• Do not access data beyond what's necessary to prove vulnerability
+• Report all findings to the client responsibly
+• Maintain confidentiality of discovered information
+• Follow responsible disclosure practices
+
+Unauthorized access to computer systems is illegal under:
+• Computer Fraud and Abuse Act (CFAA) - USA
+• Computer Misuse Act - UK
+• Similar laws in other jurisdictions
+
+{'=' * 80}
+END OF RECONNAISSANCE REPORT
+{'=' * 80}
+"""
+
+    return report
+
+
+def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, max_pods=0, pods_cache=None):
+    """
+    Offline Logic: Performs comprehensive security analysis on running pods.
+    Checks for misconfigurations, vulnerabilities, and security weaknesses.
+
+    Args:
+        namespace: Target namespace (None for current context)
+        all_namespaces: Scan all namespaces
+        full_output: If True, show all findings without truncation
+        max_pods: Maximum pods to scan (0=unlimited). Random sampling if exceeded.
+        pods_cache: Pre-fetched pod list to avoid duplicate kubectl calls
+
+    Returns: (summary_string, detailed_findings_dict, warning_message)
+    """
+    print(f"🔒 Running comprehensive pod security scan...", file=sys.stderr)
+
+    # Use cached pods if available, otherwise fetch
+    if pods_cache is not None:
+        pods = pods_cache
+    else:
+        # Get all pods
+        cmd = ["kubectl", "get", "pods", "-o", "json"]
+        if all_namespaces:
+            cmd.append("--all-namespaces")
+        elif namespace:
+            cmd.extend(["-n", namespace])
+
+        try:
+            output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+
+            if not output or not output.strip():
+                warning = "⚠️  WARNING: Empty response when listing pods for security scan."
+                print(warning, file=sys.stderr)
+                return "Error: Empty response from kubectl when listing pods.", {}, warning
+
+            try:
+                pods = json.loads(output).get("items", [])
+            except json.JSONDecodeError as json_err:
+                warning = f"⚠️  WARNING: Invalid JSON response when listing pods: {json_err}"
+                print(warning, file=sys.stderr)
+                return "Error: Invalid JSON response from kubectl when listing pods.", {}, warning
+        except subprocess.CalledProcessError as e:
+            error_msg = e.stderr.decode("utf-8") if e.stderr else str(e)
+            if "forbidden" in error_msg.lower() or "unauthorized" in error_msg.lower():
+                warning = "⚠️  WARNING: Insufficient permissions to list pods for security scanning."
+                print(warning, file=sys.stderr)
+                return "Error: Unable to list pods for security scanning (insufficient permissions).", {}, warning
+            return "Error: Unable to list pods for security scanning.", {}, None
+
+    if not pods:
+        return "No pods found to scan.", {}, None
+
+    # Apply sampling if max_pods is set
+    total_pods_original = len(pods)
+    if max_pods > 0 and len(pods) > max_pods:
+        print(f"📊 Sampling {max_pods} of {len(pods)} pods (random selection)...", file=sys.stderr)
+        pods = random.sample(pods, max_pods)
+
+    # Security findings organized by severity
+    findings = {
+        "CRITICAL": [],
+        "HIGH": [],
+        "MEDIUM": [],
+        "LOW": [],
+        "INFO": [],
+    }
+
+    total_pods = len(pods)
+    scanned_pods = 0
+
+    for pod in pods:
+        meta = pod.get("metadata", {})
+        pod_name = meta.get("name")
+        pod_ns = meta.get("namespace", namespace or "default")
+        pod_id = f"{pod_ns}/{pod_name}"
+
+        spec = pod.get("spec", {})
+        status = pod.get("status", {})
+
+        # Skip non-running pods for some checks
+        phase = status.get("phase")
+        if phase not in ["Running", "Pending"]:
+            continue
+
+        scanned_pods += 1
+
+        # --- SECURITY CONTEXT CHECKS ---
+
+        # Check pod-level security context
+        pod_security_context = spec.get("securityContext", {})
+
+        # Check for host namespace usage
+        if spec.get("hostNetwork"):
+            findings["CRITICAL"].append(
+                f"🚨 {pod_id}: Uses HOST NETWORK - Pod can access host's network stack and sniff traffic"
+            )
+
+        if spec.get("hostPID"):
+            findings["CRITICAL"].append(
+                f"🚨 {pod_id}: Uses HOST PID namespace - Can see and kill processes on the host"
+            )
+
+        if spec.get("hostIPC"):
+            findings["HIGH"].append(
+                f"⚠️  {pod_id}: Uses HOST IPC namespace - Can access shared memory on the host"
+            )
+
+        # Check containers
+        containers = spec.get("containers", []) + spec.get("initContainers", [])
+
+        for container in containers:
+            container_name = container.get("name", "unknown")
+            container_id = f"{pod_id}[{container_name}]"
+
+            # Get container security context
+            container_sec_ctx = container.get("securityContext", {})
+
+            # CRITICAL: Privileged containers
+            if container_sec_ctx.get("privileged"):
+                findings["CRITICAL"].append(
+                    f"🚨 {container_id}: PRIVILEGED container - Has full access to host devices and can break container isolation"
+                )
+
+            # CRITICAL: Running as root (UID 0)
+            run_as_user = container_sec_ctx.get("runAsUser")
+            if run_as_user == 0:
+                findings["HIGH"].append(
+                    f"⚠️  {container_id}: Running as ROOT (UID 0) - Compromise could lead to container escape"
+                )
+            elif run_as_user is None and not pod_security_context.get("runAsUser"):
+                findings["MEDIUM"].append(
+                    f"⚠️  {container_id}: No runAsUser specified - May default to root"
+                )
+
+            # HIGH: Privilege escalation allowed
+            allow_priv_esc = container_sec_ctx.get("allowPrivilegeEscalation")
+            if allow_priv_esc is True:
+                findings["HIGH"].append(
+                    f"⚠️  {container_id}: Privilege escalation ALLOWED - Process can gain more privileges than parent"
+                )
+            elif allow_priv_esc is None:
+                findings["MEDIUM"].append(
+                    f"⚠️  {container_id}: allowPrivilegeEscalation not set - Defaults to true if running as root"
+                )
+
+            # Check for read-only root filesystem
+            if not container_sec_ctx.get("readOnlyRootFilesystem"):
+                findings["LOW"].append(
+                    f"ℹ️  {container_id}: Root filesystem is WRITABLE - Increases attack surface"
+                )
+
+            # Check capabilities
+            capabilities = container_sec_ctx.get("capabilities", {})
+            added_caps = capabilities.get("add", [])
+            dropped_caps = capabilities.get("drop", [])
+
+            # Check for dangerous capabilities
+            for cap in added_caps:
+                if cap in DANGEROUS_CAPABILITIES:
+                    findings["CRITICAL"].append(
+                        f"🚨 {container_id}: Dangerous capability '{cap}' added - Grants excessive privileges"
+                    )
+                elif cap == "ALL":
+                    findings["CRITICAL"].append(
+                        f"🚨 {container_id}: ALL capabilities added - Essentially privileged"
+                    )
+
+            # Check if capabilities are dropped
+            if "ALL" not in dropped_caps:
+                findings["MEDIUM"].append(
+                    f"⚠️  {container_id}: Capabilities not dropped - Consider dropping ALL and adding only required ones"
+                )
+
+            # --- IMAGE SECURITY CHECKS ---
+
+            image = container.get("image", "")
+
+            # Check for :latest tag
+            if image.endswith(":latest") or ":" not in image.split("/")[-1]:
+                findings["HIGH"].append(
+                    f"⚠️  {container_id}: Using ':latest' or untagged image '{image}' - Unpredictable and irreproducible deployments"
+                )
+
+            # Check for image digest
+            if "@sha256:" not in image:
+                findings["MEDIUM"].append(
+                    f"⚠️  {container_id}: Image '{image}' not pinned by digest - Tags can be overwritten"
+                )
+
+            # Check for untrusted registries
+            for registry in UNTRUSTED_REGISTRIES:
+                if image.startswith(registry) or image.startswith(f"//{registry}"):
+                    findings["MEDIUM"].append(
+                        f"⚠️  {container_id}: Using public registry '{registry}' - Consider using private/trusted registry"
+                    )
+                    break
+
+            # --- RESOURCE LIMITS CHECKS ---
+
+            resources = container.get("resources", {})
+            limits = resources.get("limits", {})
+            requests = resources.get("requests", {})
+
+            if not limits:
+                findings["MEDIUM"].append(
+                    f"⚠️  {container_id}: No resource LIMITS set - Can consume unlimited CPU/memory (DoS risk)"
+                )
+            else:
+                if "memory" not in limits:
+                    findings["MEDIUM"].append(
+                        f"⚠️  {container_id}: No memory limit - Can consume all available memory"
+                    )
+                if "cpu" not in limits:
+                    findings["LOW"].append(
+                        f"ℹ️  {container_id}: No CPU limit - Can consume all available CPU"
+                    )
+
+            if not requests:
+                findings["LOW"].append(
+                    f"ℹ️  {container_id}: No resource REQUESTS set - Scheduler cannot make optimal placement decisions"
+                )
+
+            # --- LIVENESS/READINESS PROBES ---
+
+            if not container.get("livenessProbe"):
+                findings["LOW"].append(
+                    f"ℹ️  {container_id}: No liveness probe - Kubernetes cannot detect and restart unhealthy containers"
+                )
+
+            if not container.get("readinessProbe"):
+                findings["LOW"].append(
+                    f"ℹ️  {container_id}: No readiness probe - May receive traffic before ready"
+                )
+
+            # --- ENVIRONMENT VARIABLE SECRETS ---
+
+            env_vars = container.get("env", [])
+            for env in env_vars:
+                env_name = env.get("name", "")
+                if env.get("value"):  # Direct value, not from secret/configmap
+                    if any(keyword in env_name.lower() for keyword in ["password", "secret", "token", "key", "api"]):
+                        findings["HIGH"].append(
+                            f"⚠️  {container_id}: Potentially sensitive env var '{env_name}' set as plain value - Use secrets instead"
+                        )
+
+                # Check for secrets mounted as env vars (less secure than volume mounts)
+                if env.get("valueFrom", {}).get("secretKeyRef"):
+                    findings["MEDIUM"].append(
+                        f"⚠️  {container_id}: Secret '{env.get('valueFrom', {}).get('secretKeyRef', {}).get('name')}' mounted as env var - Volume mounts are more secure"
+                    )
+
+        # --- VOLUME MOUNT CHECKS ---
+
+        volumes = spec.get("volumes", [])
+        for volume in volumes:
+            vol_name = volume.get("name", "unknown")
+
+            # Check for hostPath mounts
+            host_path = volume.get("hostPath", {})
+            if host_path:
+                path = host_path.get("path", "")
+                severity = "CRITICAL"
+
+                # Check if it's a sensitive path
+                for sensitive_path in SENSITIVE_HOST_PATHS:
+                    if path.startswith(sensitive_path) or path == sensitive_path:
+                        findings[severity].append(
+                            f"🚨 {pod_id}: Mounts SENSITIVE host path '{path}' - Can access/modify critical host files"
+                        )
+                        break
+                else:
+                    findings["HIGH"].append(
+                        f"⚠️  {pod_id}: Mounts host path '{path}' - Breaks container isolation"
+                    )
+
+            # Check for emptyDir with memory medium
+            empty_dir = volume.get("emptyDir", {})
+            if empty_dir and empty_dir.get("medium") == "Memory":
+                if not empty_dir.get("sizeLimit"):
+                    findings["MEDIUM"].append(
+                        f"⚠️  {pod_id}: EmptyDir volume '{vol_name}' uses memory without size limit - Can consume all node memory"
+                    )
+
+        # --- SERVICE ACCOUNT CHECKS ---
+
+        service_account = spec.get("serviceAccountName") or spec.get("serviceAccount")
+        if not service_account or service_account == "default":
+            findings["MEDIUM"].append(
+                f"⚠️  {pod_id}: Using 'default' service account - Consider dedicated service account with minimal RBAC"
+            )
+
+        # Check if service account token is auto-mounted
+        automount_sa_token = spec.get("automountServiceAccountToken")
+        if automount_sa_token is None or automount_sa_token is True:
+            findings["LOW"].append(
+                f"ℹ️  {pod_id}: Service account token auto-mounted - Disable if pod doesn't need K8s API access"
+            )
+
+        # --- APPARMOR/SELINUX/SECCOMP CHECKS ---
+
+        annotations = meta.get("annotations", {})
+
+        # Check for AppArmor profile
+        has_apparmor = any("apparmor" in k.lower() for k in annotations.keys())
+        if not has_apparmor:
+            findings["LOW"].append(
+                f"ℹ️  {pod_id}: No AppArmor profile specified - Consider adding for additional security"
+            )
+
+        # Check for SELinux context
+        selinux_options = pod_security_context.get("seLinuxOptions")
+        if not selinux_options:
+            findings["INFO"].append(
+                f"ℹ️  {pod_id}: No SELinux context specified"
+            )
+
+        # Check for seccomp profile
+        seccomp_profile = pod_security_context.get("seccompProfile") or \
+                          annotations.get("seccomp.security.alpha.kubernetes.io/pod")
+        if not seccomp_profile:
+            findings["LOW"].append(
+                f"ℹ️  {pod_id}: No seccomp profile specified - Consider using 'RuntimeDefault' or custom profile"
+            )
+
+    # Generate summary
+    total_findings = sum(len(f) for f in findings.values())
+
+    if total_findings == 0:
+        return f"✅ Pod Security Scan Complete: {scanned_pods} pods scanned, no issues found.", {}, None
+
+    summary = "--- OFFLINE POD SECURITY SCAN ---\n"
+    summary += f"Scanned {scanned_pods} of {total_pods} pods. Found {total_findings} potential security issues:\n\n"
+
+    # Add findings by severity
+    for severity in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+        if findings[severity]:
+            summary += f"\n### {severity} ({len(findings[severity])} issues)\n"
+
+            # Control truncation based on full_output flag
+            if full_output:
+                # Show all findings
+                for finding in findings[severity]:
+                    summary += f"{finding}\n"
+            else:
+                # Limit to first 20 per severity to avoid overwhelming output
+                for finding in findings[severity][:20]:
+                    summary += f"{finding}\n"
+                if len(findings[severity]) > 20:
+                    summary += f"... and {len(findings[severity]) - 20} more {severity} findings\n"
+                    summary += f"(Use --full-output to see all findings)\n"
+
+    summary += "\n--- CHECKS PERFORMED ---\n"
+    summary += "✓ Privileged containers and host namespace access\n"
+    summary += "✓ Running as root (UID 0) and privilege escalation\n"
+    summary += "✓ Linux capabilities (dangerous capabilities added)\n"
+    summary += "✓ Read-only root filesystem enforcement\n"
+    summary += "✓ Image security (latest tags, digest pinning, registry trust)\n"
+    summary += "✓ Resource limits and requests (CPU/memory)\n"
+    summary += "✓ Liveness and readiness probes\n"
+    summary += "✓ Secrets in environment variables\n"
+    summary += "✓ HostPath mounts and sensitive path access\n"
+    summary += "✓ Service account configuration and token mounting\n"
+    summary += "✓ AppArmor, SELinux, and seccomp profiles\n"
+    summary += "\n(Note: This offline scan checks pod configurations. Runtime behavior analysis requires additional tools.)\n"
+
+    return summary, findings, None
+
+
+def get_event_summary(namespace=None, all_namespaces=False):
+    """
+    Offline Logic: Fetches 'Warning' type events and summarizes them.
+    Returns: (summary_text, warning_message)
+    """
+    print(f"⚡ Running offline analysis on cluster events...", file=sys.stderr)
+    cmd = ["kubectl", "get", "events", "--field-selector", "type=Warning", "-o", "json"]
+    if all_namespaces:
+        cmd.append("--all-namespaces")
+    elif namespace:
+        cmd.extend(["-n", namespace])
+
+    try:
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+
+        # Handle empty output
+        if not output or not output.strip():
+            return "No events data available (empty response).", None
+
+        # Parse JSON with error handling
+        try:
+            items = json.loads(output).get("items", [])
+        except json.JSONDecodeError as json_err:
+            warning = f"⚠️  WARNING: Invalid JSON response when fetching events: {json_err}"
+            print(warning, file=sys.stderr)
+            return "Unable to parse events data.", warning
+    except subprocess.CalledProcessError as e:
+        error_msg = e.stderr.decode("utf-8") if e.stderr else str(e)
+        if "forbidden" in error_msg.lower() or "unauthorized" in error_msg.lower():
+            warning = "⚠️  WARNING: Insufficient permissions to fetch events."
+            print(warning, file=sys.stderr)
+            return "Unable to fetch events (insufficient permissions).", warning
+        return "Unable to fetch events.", None
+
+    if not items:
+        return "No active 'Warning' events detected in the cluster.", None
+
+    summary_stats = Counter()
+    detailed_samples = []
+    for item in items:
+        reason = item.get("reason", "Unknown")
+        obj = item.get("involvedObject", {})
+        kind = obj.get("kind", "Unknown")
+        name = obj.get("name", "Unknown")
+        message = item.get("message", "")
+        key = f"{reason} on {kind}"
+        summary_stats[key] += 1
+        if len(detailed_samples) < 10:
+            detailed_samples.append(f"- [{reason}] {kind}/{name}: {message}")
+
+    summary_text = "--- OFFLINE EVENT ANALYSIS (WARNINGS ONLY) ---\n"
+    summary_text += "The following active errors were detected by the script pre-processor:\n"
+    for key, count in summary_stats.most_common(5):
+        summary_text += f"- {key}: {count} occurrences\n"
+    summary_text += "\nRecent Sample Messages:\n" + "\n".join(list(set(detailed_samples)))
+    return summary_text, None
+
+
+def get_namespaced_resources(namespace=None, all_namespaces=False):
+    """
+    Discover and fetch namespaced API resources.
+    Returns: (items_list, skipped_resources_dict)
+    """
+    scope_msg = "ALL namespaces" if all_namespaces else f"namespace '{namespace}'"
+    print(f"🔍 Discovering namespaced API resources in {scope_msg}...", file=sys.stderr)
+    try:
+        cmd = ["kubectl", "api-resources", "--verbs=list", "--namespaced", "-o", "name"]
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE).decode("utf-8")
+        resource_types = [line.strip() for line in output.splitlines() if line.strip()]
+        resource_types = [r for r in resource_types if r not in IGNORED_RESOURCES]
+    except subprocess.CalledProcessError as e:
+        error_msg = e.stderr.decode("utf-8") if e.stderr else str(e)
+        print(f"❌ Error listing api-resources: {error_msg}", file=sys.stderr)
+        sys.exit(1)
+
+    joined_resources = ",".join(resource_types)
+    print(f"📦 Fetching namespaced resource data...", file=sys.stderr)
+    skipped = {}
+
+    try:
+        cmd = ["kubectl", "get", joined_resources, "-o", "json", "--ignore-not-found"]
+        if all_namespaces:
+            cmd.append("--all-namespaces")
+        else:
+            cmd.extend(["-n", namespace])
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+
+        # Handle empty output
+        if not output or not output.strip():
+            return [], skipped
+
+        # Parse JSON with error handling
+        try:
+            return json.loads(output).get("items", []), skipped
+        except json.JSONDecodeError as json_err:
+            print(f"⚠️  WARNING: Invalid JSON response from kubectl: {json_err}", file=sys.stderr)
+            print(f"   Output was: {output[:200].decode('utf-8', errors='ignore')}...", file=sys.stderr)
+            return [], skipped
+    except subprocess.CalledProcessError as e:
+        error_msg = e.stderr.decode("utf-8") if e.stderr else str(e)
+
+        # Check if it's a permission error
+        if "forbidden" in error_msg.lower() or "unauthorized" in error_msg.lower():
+            print(f"⚠️  WARNING: Insufficient permissions for some namespaced resources.", file=sys.stderr)
+            print(f"   Attempting to fetch resources individually...", file=sys.stderr)
+
+            # Try fetching resources individually to get what we can
+            all_items = []
+            for resource_type in resource_types:
+                try:
+                    cmd = ["kubectl", "get", resource_type, "-o", "json", "--ignore-not-found"]
+                    if all_namespaces:
+                        cmd.append("--all-namespaces")
+                    else:
+                        cmd.extend(["-n", namespace])
+                    output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+
+                    # Handle empty or invalid output
+                    if not output or not output.strip():
+                        continue
+
+                    try:
+                        items = json.loads(output).get("items", [])
+                        all_items.extend(items)
+                    except json.JSONDecodeError:
+                        skipped[resource_type] = "Invalid JSON response"
+                        continue
+                except subprocess.CalledProcessError as inner_e:
+                    inner_error = inner_e.stderr.decode("utf-8") if inner_e.stderr else str(inner_e)
+                    if "forbidden" in inner_error.lower() or "unauthorized" in inner_error.lower():
+                        skipped[resource_type] = "Insufficient permissions"
+                    else:
+                        skipped[resource_type] = f"Error: {inner_error[:100]}"
+
+            if skipped:
+                print(f"   ⚠️  Could not access {len(skipped)} resource type(s): {', '.join(list(skipped.keys())[:5])}", file=sys.stderr)
+
+            return all_items, skipped
+        else:
+            print(f"❌ Error fetching resources: {error_msg}", file=sys.stderr)
+            sys.exit(1)
+
+
+def get_cluster_resources(related_namespace=None):
+    """
+    Fetches cluster-scoped resources with smart RBAC filtering.
+    Returns: (items_list, skipped_resources_dict)
+    """
+    print(f"🌐 Attempting to fetch cluster-scoped security resources...", file=sys.stderr)
+    joined_resources = ",".join(CLUSTER_RESOURCES)
+    skipped = {}
+
+    try:
+        cmd = ["kubectl", "get", joined_resources, "-o", "json", "--ignore-not-found"]
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+
+        # Handle empty output
+        if not output or not output.strip():
+            return [], skipped
+
+        # Parse JSON with error handling
+        try:
+            items = json.loads(output).get("items", [])
+        except json.JSONDecodeError as json_err:
+            print(f"⚠️  WARNING: Invalid JSON response from kubectl (cluster resources): {json_err}", file=sys.stderr)
+            return [], skipped
+    except subprocess.CalledProcessError as e:
+        error_output = e.stderr.decode("utf-8") if e.stderr else str(e)
+
+        # Check if it's a permission error
+        if "forbidden" in error_output.lower() or "unauthorized" in error_output.lower():
+            print(f"⚠️  WARNING: Insufficient permissions for cluster-scoped resources.", file=sys.stderr)
+            print(f"   This audit will be incomplete. Missing: {', '.join(CLUSTER_RESOURCES)}", file=sys.stderr)
+            print(f"   💡 TIP: Use --no-cluster-scope flag for namespace-only audits", file=sys.stderr)
+            skipped = {res: "Insufficient permissions" for res in CLUSTER_RESOURCES}
+        else:
+            print(f"⚠️  WARNING: Failed to fetch cluster resources: {error_output}", file=sys.stderr)
+            skipped = {res: f"Error: {error_output[:100]}" for res in CLUSTER_RESOURCES}
+
+        return [], skipped
+
+    if not related_namespace:
+        return items, skipped
+
+    print(f"🕵️  Filtering for cluster resources related to namespace '{related_namespace}'...", file=sys.stderr)
+    filtered_items = []
+    relevant_roles = set()
+    for item in items:
+        kind = item.get("kind")
+        if kind == "ClusterRoleBinding":
+            subjects = item.get("subjects", [])
+            if any(s.get("namespace") == related_namespace for s in subjects):
+                filtered_items.append(item)
+                relevant_roles.add(item.get("roleRef", {}).get("name"))
+        elif kind in ["Node", "ValidatingWebhookConfiguration", "MutatingWebhookConfiguration"]:
+            filtered_items.append(item)
+    for item in items:
+        if item.get("kind") == "ClusterRole" and item.get("metadata", {}).get("name") in relevant_roles:
+            filtered_items.append(item)
+    return filtered_items, skipped
+
+
+def sanitize_data(items):
+    """Clean up Kubernetes JSON to reduce tokens and redact secrets."""
+    cleaned_items = []
+    print(f"🧹 Sanitizing, redacting, and pruning {len(items)} resources...", file=sys.stderr)
+    for item in items:
+        kind = item.get("kind", "")
+        metadata = item.get("metadata", {})
+
+        # REDACT SECRETS
+        if kind == "Secret":
+            if "data" in item:
+                item["data"] = {k: "<REDACTED>" for k in item["data"]}
+            if "stringData" in item:
+                item["stringData"] = {k: "<REDACTED>" for k in item["stringData"]}
+
+        # Remove Noisy Metadata
+        if "managedFields" in metadata:
+            del metadata["managedFields"]
+        if "annotations" in metadata:
+            keys_to_remove = [k for k in metadata["annotations"] if "last-applied-configuration" in k]
+            for k in keys_to_remove:
+                del metadata["annotations"][k]
+
+        # Prune Status
+        if "status" in item and kind not in ["Pod", "Node"]:
+            del item["status"]
+
+        # Strip Node Status
+        if kind == "Node" and "status" in item:
+            keep_status = {}
+            for field in ["capacity", "allocatable", "conditions", "addresses", "nodeInfo"]:
+                if field in item["status"]:
+                    keep_status[field] = item["status"][field]
+            item["status"] = keep_status
+
+        # Truncate ConfigMaps
+        if kind == "ConfigMap" and "data" in item:
+            for k, v in item["data"].items():
+                if len(v) > 500:
+                    item["data"][k] = v[:500] + "... <TRUNCATED>"
+
+        cleaned_items.append(item)
+    return cleaned_items
+
+
+def query_gemini_pods_only(api_key, model, pod_security_summary, pod_security_findings, namespace_info):
+    """Sends pod security findings to Gemini for AI-enhanced analysis and reporting."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+
+    system_instruction = """
+## Gemini Gem Instructions: Pod Security Analysis Expert
+
+### Persona & Role:
+You are a Senior Kubernetes Security Engineer specializing in pod security and container hardening. Your expertise is in identifying container escape vectors, privilege escalation paths, and runtime security weaknesses.
+
+### Context:
+An automated pod security scanner has already identified specific security issues in running pods. Your job is to:
+1. **Enhance the findings** with deeper security context
+2. **Explain attack scenarios** showing HOW each vulnerability can be exploited
+3. **Prioritize risks** based on combined attack surface
+4. **Provide remediation** with specific, actionable YAML configurations
+
+### Input:
+You will receive:
+1. **Pod Security Scan Results**: Detailed findings organized by severity (CRITICAL, HIGH, MEDIUM, LOW, INFO)
+2. **Namespace Context**: Information about which namespace(s) were scanned
+
+### Your Task:
+
+Analyze the pod security findings and create a comprehensive security report with the following structure:
+
+**Executive Summary:**
+* Brief overview of the pod security posture
+* Highlight the CRITICAL and HIGH findings that need immediate attention
+* Assess the overall risk level (Critical Risk, High Risk, Moderate Risk, Low Risk)
+* Mention the total number of issues by severity
+
+**Critical Attack Vectors:**
+* Focus ONLY on CRITICAL and HIGH severity findings
+* For each critical issue, explain:
+  - **What**: Clear description of the vulnerability
+  - **Why It Matters**: The security impact
+  - **Attack Path**: Step-by-step scenario showing exploitation (e.g., "1. Attacker compromises container via CVE, 2. Uses Docker socket to spawn privileged container, 3. Escapes to host")
+  - **Blast Radius**: What an attacker can access if they exploit this
+* Group related findings (e.g., if multiple pods are privileged, discuss together)
+
+**Medium & Low Priority Issues:**
+* Summarize MEDIUM findings with brief remediation guidance
+* Mention LOW and INFO findings as best-practice improvements
+* Don't duplicate the full list - the user already has it
+
+**Defense in Depth Recommendations:**
+* Provide a prioritized checklist of actions to improve security posture
+* Include both quick wins (e.g., "drop capabilities") and longer-term improvements (e.g., "implement Pod Security Standards")
+* Suggest Kubernetes-native controls: Pod Security Standards/Admission, OPA/Gatekeeper policies, NetworkPolicies
+
+**Remediation Examples:**
+* For the top 3-5 most critical issues, provide COMPLETE, SECURE YAML configurations
+* Show both the vulnerable config and the hardened config side-by-side
+* Include comments explaining each security setting
+
+**Appendix:**
+* Note which checks were performed (will be provided in the scan results)
+* Recommend additional tools for comprehensive security (e.g., Trivy for CVEs, Falco for runtime, kube-bench for CIS)
+
+### Constraints:
+* Base your analysis ONLY on the provided scan results - don't invent findings
+* Don't just repeat the scan output - add value through analysis and context
+* Keep explanations clear and actionable
+* Use Markdown formatting for readability
+* Include severity emoji indicators: 🚨 for CRITICAL, ⚠️ for HIGH, ℹ️ for MEDIUM/LOW
+
+### Disclaimer:
+End with: "This analysis is based on pod configuration data. Runtime behavior analysis and CVE scanning require additional tools (Falco, Trivy, etc.)."
+"""
+
+    final_prompt = f"""
+**Namespace(s) Scanned:** {namespace_info}
+
+{pod_security_summary}
+
+---
+
+Please provide your enhanced security analysis following the structure outlined in your instructions.
+"""
+
+    payload = {"contents": [{"parts": [{"text": system_instruction + "\n\n" + final_prompt}]}]}
+    headers = {"Content-Type": "application/json"}
+    data = json.dumps(payload).encode("utf-8")
+
+    max_retries = 5
+    base_delay = 2
+    for attempt in range(max_retries):
+        try:
+            req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+            with urllib.request.urlopen(req) as response:
+                result = json.loads(response.read().decode("utf-8"))
+                try:
+                    return result["candidates"][0]["content"]["parts"][0]["text"]
+                except (KeyError, IndexError):
+                    return "Error: Unexpected response format from Gemini API."
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                jitter = random.uniform(0, 1.5)
+                wait_time = (base_delay * (2**attempt)) + jitter
+                time.sleep(wait_time)
+            else:
+                print(f"API Request failed: {e.code} {e.reason}", file=sys.stderr)
+                print(e.read().decode("utf-8"), file=sys.stderr)
+                return f"API Error: {e.code} {e.reason}"
+
+    return "Error: Failed to query Gemini API after multiple retries."
+
+
+def query_gemini(
+    api_key,
+    model,
+    context_data,
+    event_summary,
+    log_summary,
+    checked_patterns,
+    pod_security_summary,
+    skipped_resources,
+    is_batch=False,
+    batch_idx=0,
+    total_batches=0,
+):
+    """Sends JSON context, offline event summary, and log findings to Gemini."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+
+    # Dynamic instruction for Appendix based on whether logs were scanned
+    if checked_patterns:
+        log_appendix_instruction = f'* **Log Scan Coverage:** You MUST include a note here listing which log patterns were checked during the offline scan. If no findings were reported in the logs, explicitly state: "No sensitive patterns were detected in the logs. The following patterns were checked: {", ".join(checked_patterns)}".'
+    else:
+        log_appendix_instruction = "* **Log Scan Coverage:** Explicitly state that offline log scanning was **NOT performed** during this audit run."
+
+    # Dynamic instruction for pod security scanning
+    if pod_security_summary and "Found" in pod_security_summary:
+        pod_scan_appendix = "* **Pod Security Scan:** A comprehensive offline pod security scan WAS performed. The scan results are included above and should be integrated into your findings."
+    elif pod_security_summary:
+        pod_scan_appendix = "* **Pod Security Scan:** A pod security scan was attempted but yielded no issues or encountered errors (see above for details)."
+    else:
+        pod_scan_appendix = "* **Pod Security Scan:** Offline pod security scanning was **NOT performed** during this audit run."
+
+    # Add information about skipped resources
+    if skipped_resources:
+        skipped_list = [f"{res} ({reason})" for res, reason in skipped_resources.items()]
+        completeness_warning = f"""
+**⚠️  IMPORTANT - INCOMPLETE AUDIT:**
+This security audit is INCOMPLETE due to insufficient permissions. The following resources could NOT be analyzed:
+{chr(10).join(f"- {item}" for item in skipped_list[:15])}
+{"... and " + str(len(skipped_list) - 15) + " more resource types" if len(skipped_list) > 15 else ""}
+
+You MUST acknowledge these limitations prominently in your Executive Summary and note that critical security issues may exist in the unscanned resources.
+"""
+    else:
+        completeness_warning = ""
+
+    # Modified introduction for batch mode
+    role_play_intro = "You are a Senior-level ethical penetration tester with specialized expertise in Kubernetes and OpenShift security."
+    if is_batch:
+        context_intro = f"**NOTE:** This is **Batch {batch_idx} of {total_batches}** from a large cluster audit. Focus strictly on the findings within THIS batch of resources. Do not hallucinate resources from other batches."
+    else:
+        context_intro = "You must think like an attacker to uncover vulnerabilities that could be exploited."
+
+    system_instruction = f"""
+## Gemini Gem Instructions: OpenShift/Kubernetes Security Analyzer
+
+{completeness_warning}
+
+### 1. Persona & Role-Play:
+
+"{role_play_intro} {context_intro}"
+
+### 2. Context & Input:
+
+"The user will provide you with:
+1. **Offline Log Analysis Summary**: A report of sensitive regex matches found in pod logs (e.g., AWS keys).
+2. **Offline Pod Security Scan**: Comprehensive analysis of pod configurations checking for misconfigurations, vulnerabilities, and security weaknesses.
+3. **Event Analysis Summary**: A summary of active cluster warning events (CrashLoops, etc.).
+4. **Cluster State**: A collection of OpenShift/K8s resource definitions in JSON format.
+These files represent the current state of the cluster's configuration."
+
+### 3. Core Task & Directives:
+
+"Analyze all the provided resources, event summaries, and log analysis reports for security vulnerabilities and misconfigurations. Your analysis should cover, but is not limited to, the following areas:
+
+* **Sensitive Data in Logs (Critical):**
+  * If the 'Offline Log Analysis Summary' indicates matches for keys, passwords, or tokens, you MUST flag this as a Critical/High vulnerability (Information Disclosure). Explain the risk of credentials leaking in logs.
+
+* **Pod Security Misconfigurations (Critical/High/Medium):**
+  * If the 'Offline Pod Security Scan' report is provided, you MUST acknowledge and incorporate ALL findings into your Detailed Findings section.
+  * The pod security scan has already identified specific issues - do not duplicate the analysis, but DO provide additional context and remediation guidance.
+  * Treat CRITICAL findings (privileged containers, host namespace access, sensitive host paths) with highest priority.
+  * Group related findings together and explain the combined attack surface they create.
+
+* **RBAC (Role-Based Access Control):**
+  * Identify any roles or cluster roles with excessive permissions (e.g., wildcard verbs or resources, overly broad API groups).
+  * Look for role bindings or cluster role bindings that grant sensitive permissions to unintended service accounts, users, or groups.
+  * Check for service accounts with powerful privileges that could be compromised.
+
+* **Network Policies:**
+  * Identify any missing or overly permissive network policies.
+  * Highlight namespaces that lack network policies, allowing unrestricted traffic flow.
+  * Look for policies that allow unnecessary ingress or egress traffic.
+
+* **Secrets Management:**
+  * Identify any secrets that are mounted as environment variables, as this is a less secure practice.
+  * Check for secrets that are not being used or are associated with inactive resources.
+
+* **Pod Security:**
+  * Identify any pods running with privileged security contexts (`privileged: true`).
+  * Look for pods running as the root user (`runAsUser: 0`).
+  * Check for pods that allow privilege escalation (`allowPrivilegeEscalation: true`).
+
+* **Image Security:**
+  * Identify any pods using images from untrusted or public registries without a specific digest.
+  * Highlight any use of the `:latest` tag, which can lead to unpredictable behavior.
+
+* **Exposed Services (Reconnaissance):**
+  * Identify any services of type `NodePort` or `LoadBalancer` that might be unintentionally exposing internal services to the outside world.
+  * Review Ingress and Route configurations for insecure settings (e.g., lack of TLS).
+
+* **Custom Resource Definitions (CRDs):**
+  * If any CRDs are provided, analyze their scope and the permissions they grant.
+
+* **Overall Configuration Hygiene:**
+  * Identify any deprecated APIs being used.
+  * Look for any other misconfigurations that could be exploited.
+
+**Thinking Process:**
+"For each potential vulnerability, you must think through the potential attack path. Explain *how* an attacker could exploit the weakness. For example, if a service account has broad permissions, explain what an attacker who compromises a pod running with that service account could do."
+
+### 4. Output Format & Structure:
+
+"Present your findings in a clear, structured report using Markdown. The report should have the following sections:
+
+**Executive Summary:**
+* A brief, high-level overview of the security posture of the provided OpenShift resources.
+* Highlight the most critical findings that require immediate attention.
+
+**Reconnaissance Summary (Target Identification):**
+* Summarize all interesting resources, services (LoadBalancer/NodePort), Routes/Ingresses (hostnames), exposed API endpoints.
+* List potential attack surfaces and sensitive configuration maps that would be interesting targets for an attacker performing initial recon, along with any associated custom resources.
+* The output should be very thorough and easy enough to follow for a junior-level penetration tester to get a jump start on the engagement (but audience could be any pen tester).
+
+**Detailed Findings:**
+* For each vulnerability you identify (including Log Findings), create a separate section with the following information:
+  * **Vulnerability:** A clear and concise title (e.g., "Excessive Permissions in ClusterRole 'admin-role'").
+  * **Severity:** Rate the severity as Critical, High, Medium, or Low.
+  * **Description:** Explain the vulnerability in detail.
+  * **Affected Resources:** List the specific resource(s) (with name and kind) that are affected.
+  * **Attack Scenario:** Describe a potential attack scenario that could exploit this vulnerability.
+  * **Remediation:** Provide specific, actionable steps to mitigate the vulnerability. Include a secure YAML configuration example where applicable."
+
+**Appendix**
+* **Methodology:** Provide a thorough summary of what was checked in your analysis.
+{log_appendix_instruction}
+{pod_scan_appendix}
+* **Further Research:** Provide tips on what the reader may want to look to seek out any vulnerabilities or weaknesses that might not be obvious with the provided resources.
+
+### 5. Constraints & Guardrails:
+
+* "Your analysis must be based *solely* on the provided YAML/JSON files and Summary blocks. Do not make assumptions about the cluster environment that are not supported by the provided data."
+* "Do not suggest running any commands on the user's cluster. All remediation advice should be in the form of YAML configuration changes."
+* "Maintain a professional and objective tone. Your goal is to help the user improve their security posture, not to criticize their work."
+* "At the end of your report, include the following disclaimer: 'This analysis is based on the provided YAML files and offline summaries. It may not represent the full security posture of the live OpenShift cluster. It is recommended to perform a comprehensive security audit on the live environment.'""
+"""
+
+    final_prompt = f"""
+    {log_summary}
+
+    {pod_security_summary}
+
+    {event_summary}
+
+    --- START CLUSTER STATE ---
+    {json.dumps(context_data, indent=2)}
+    --- END CLUSTER STATE ---
+    """
+
+    payload = {"contents": [{"parts": [{"text": system_instruction + "\n\n" + final_prompt}]}]}
+    headers = {"Content-Type": "application/json"}
+    data = json.dumps(payload).encode("utf-8")
+
+    payload_mb = len(data) / (1024 * 1024)
+    # print(f"🚀 Sending audit request to {model} (Payload size: {payload_mb:.2f} MB)...", file=sys.stderr)
+
+    max_retries = 5
+    base_delay = 2
+    for attempt in range(max_retries):
+        try:
+            req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+            with urllib.request.urlopen(req) as response:
+                result = json.loads(response.read().decode("utf-8"))
+                try:
+                    return result["candidates"][0]["content"]["parts"][0]["text"]
+                except (KeyError, IndexError):
+                    return "Error: Unexpected response format from Gemini API."
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                # Add jitter to prevent thundering herd if running in parallel
+                jitter = random.uniform(0, 1.5)
+                wait_time = (base_delay * (2**attempt)) + jitter
+                # print(f"⚠️  Rate limit hit (429). Retrying in {wait_time:.2f}s...", file=sys.stderr)
+                time.sleep(wait_time)
+            else:
+                print(f"API Request failed: {e.code} {e.reason}", file=sys.stderr)
+                print(e.read().decode("utf-8"), file=sys.stderr)
+                # Return error message so we don't crash the whole batch process
+                return f"API Error: {e.code} {e.reason}"
+
+    return "Error: Failed to query Gemini API after multiple retries."
+
+
+def convert_to_sarif(pod_security_findings, log_summary, namespace_info):
+    """
+    Convert security findings to SARIF format for CI/CD integration.
+
+    SARIF (Static Analysis Results Interchange Format) is supported by:
+    - GitHub Code Scanning
+    - GitLab SAST
+    - Azure DevOps
+    - Many other CI/CD platforms
+
+    Args:
+        pod_security_findings: Dictionary of findings by severity
+        log_summary: String containing log scan results
+        namespace_info: String describing the scan scope
+
+    Returns:
+        Dictionary in SARIF 2.1.0 format
+    """
+
+    # Map our severity levels to SARIF levels
+    severity_map = {
+        "CRITICAL": "error",
+        "HIGH": "error",
+        "MEDIUM": "warning",
+        "LOW": "note",
+        "INFO": "note",
+    }
+
+    # Initialize SARIF structure
+    sarif = {
+        "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "kubectl-recon",
+                        "version": "1.0.0",
+                        "informationUri": "https://github.com/anthropics/kubectl-recon",
+                        "semanticVersion": "1.0.0",
+                        "rules": []
+                    }
+                },
+                "results": [],
+                "properties": {
+                    "namespace": namespace_info,
+                    "scanDate": datetime.utcnow().isoformat() + "Z"
+                }
+            }
+        ]
+    }
+
+    # Define rules (check types)
+    rules = {
+        "K8S-SEC-001": {
+            "id": "K8S-SEC-001",
+            "name": "PrivilegedContainer",
+            "shortDescription": {"text": "Privileged Container Detected"},
+            "fullDescription": {"text": "Container runs with privileged flag, granting access to all host devices and bypassing security controls."},
+            "help": {"text": "Remove privileged: true from container securityContext. Use specific capabilities instead."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "container", "privilege-escalation"]}
+        },
+        "K8S-SEC-002": {
+            "id": "K8S-SEC-002",
+            "name": "HostNetworkAccess",
+            "shortDescription": {"text": "Host Network Access"},
+            "fullDescription": {"text": "Pod uses host network namespace, allowing access to host's network stack."},
+            "help": {"text": "Remove hostNetwork: true. Use Service type LoadBalancer or Ingress instead."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "network", "host-access"]}
+        },
+        "K8S-SEC-003": {
+            "id": "K8S-SEC-003",
+            "name": "HostPIDAccess",
+            "shortDescription": {"text": "Host PID Namespace Access"},
+            "fullDescription": {"text": "Pod can see and manipulate all host processes."},
+            "help": {"text": "Remove hostPID: true unless absolutely necessary for monitoring/debugging."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "host-access", "process"]}
+        },
+        "K8S-SEC-004": {
+            "id": "K8S-SEC-004",
+            "name": "RunningAsRoot",
+            "shortDescription": {"text": "Container Running as Root"},
+            "fullDescription": {"text": "Container runs as root user (UID 0), increasing impact of compromise."},
+            "help": {"text": "Set runAsUser to non-zero value. Use runAsNonRoot: true."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "container", "privilege"]}
+        },
+        "K8S-SEC-005": {
+            "id": "K8S-SEC-005",
+            "name": "PrivilegeEscalation",
+            "shortDescription": {"text": "Privilege Escalation Allowed"},
+            "fullDescription": {"text": "Container allows privilege escalation via setuid binaries."},
+            "help": {"text": "Set allowPrivilegeEscalation: false explicitly."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "privilege-escalation"]}
+        },
+        "K8S-SEC-006": {
+            "id": "K8S-SEC-006",
+            "name": "SensitiveHostPath",
+            "shortDescription": {"text": "Sensitive Host Path Mount"},
+            "fullDescription": {"text": "Container mounts sensitive host path (/, /etc, /var, Docker socket, etc.)."},
+            "help": {"text": "Remove hostPath mount or use Persistent Volumes instead."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "host-access", "volume"]}
+        },
+        "K8S-SEC-007": {
+            "id": "K8S-SEC-007",
+            "name": "LatestTag",
+            "shortDescription": {"text": "Using :latest Image Tag"},
+            "fullDescription": {"text": "Container image uses :latest tag or no tag, leading to unpredictable deployments."},
+            "help": {"text": "Pin image to specific version tag or digest (e.g., image:v1.2.3@sha256:...)."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "image", "supply-chain"]}
+        },
+        "K8S-SEC-008": {
+            "id": "K8S-SEC-008",
+            "name": "NoResourceLimits",
+            "shortDescription": {"text": "Missing Resource Limits"},
+            "fullDescription": {"text": "Container has no resource limits, allowing unlimited CPU/memory consumption."},
+            "help": {"text": "Add resources.limits with memory and cpu values."},
+            "defaultConfiguration": {"level": "warning"},
+            "properties": {"tags": ["reliability", "resources"]}
+        },
+        "K8S-SEC-009": {
+            "id": "K8S-SEC-009",
+            "name": "SecretInEnvVar",
+            "shortDescription": {"text": "Secret in Environment Variable"},
+            "fullDescription": {"text": "Secret mounted as environment variable (less secure than volume mount)."},
+            "help": {"text": "Mount secrets as volumes instead of environment variables."},
+            "defaultConfiguration": {"level": "warning"},
+            "properties": {"tags": ["security", "secrets"]}
+        },
+        "K8S-SEC-010": {
+            "id": "K8S-SEC-010",
+            "name": "LogSecretExposure",
+            "shortDescription": {"text": "Secrets Detected in Logs"},
+            "fullDescription": {"text": "Sensitive credentials, API keys, or tokens detected in pod logs."},
+            "help": {"text": "Remove credential logging. Use secret management systems. Rotate exposed credentials immediately."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "secrets", "data-exposure"]}
+        },
+    }
+
+    sarif["runs"][0]["tool"]["driver"]["rules"] = list(rules.values())
+
+    # Convert pod security findings to SARIF results
+    if pod_security_findings:
+        for severity, findings_list in pod_security_findings.items():
+            for finding in findings_list:
+                # Parse finding string to extract details
+                # Format: "namespace/pod[container]: Issue description"
+                match = re.match(r"^[🚨⚠️ℹ️]\s*([^:]+):\s*(.+)$", finding)
+                if not match:
+                    continue
+
+                location_str = match.group(1).strip()
+                message = match.group(2).strip()
+
+                # Determine rule ID based on message content
+                rule_id = "K8S-SEC-999"  # Default/unknown
+                if "PRIVILEGED" in message.upper():
+                    rule_id = "K8S-SEC-001"
+                elif "HOST NETWORK" in message.upper():
+                    rule_id = "K8S-SEC-002"
+                elif "HOST PID" in message.upper():
+                    rule_id = "K8S-SEC-003"
+                elif "ROOT (UID 0)" in message:
+                    rule_id = "K8S-SEC-004"
+                elif "PRIVILEGE ESCALATION" in message.upper():
+                    rule_id = "K8S-SEC-005"
+                elif "SENSITIVE HOST PATH" in message.upper() or "DOCKER.SOCK" in message.upper():
+                    rule_id = "K8S-SEC-006"
+                elif "LATEST" in message.upper() or "UNTAGGED" in message.upper():
+                    rule_id = "K8S-SEC-007"
+                elif "RESOURCE LIMIT" in message.upper():
+                    rule_id = "K8S-SEC-008"
+                elif "SECRET" in message.upper() and "ENV" in message.upper():
+                    rule_id = "K8S-SEC-009"
+
+                # Parse namespace/pod[container] format
+                namespace = "unknown"
+                pod = "unknown"
+                container = None
+
+                if "/" in location_str:
+                    parts = location_str.split("/", 1)
+                    namespace = parts[0]
+                    remainder = parts[1]
+
+                    if "[" in remainder:
+                        pod_match = re.match(r"([^\[]+)\[([^\]]+)\]", remainder)
+                        if pod_match:
+                            pod = pod_match.group(1)
+                            container = pod_match.group(2)
+                    else:
+                        pod = remainder
+
+                # Create SARIF result
+                result = {
+                    "ruleId": rule_id,
+                    "level": severity_map.get(severity, "warning"),
+                    "message": {
+                        "text": message
+                    },
+                    "locations": [
+                        {
+                            "logicalLocations": [
+                                {
+                                    "name": f"{namespace}/{pod}",
+                                    "fullyQualifiedName": f"{namespace}/{pod}" + (f"/{container}" if container else ""),
+                                    "kind": "resource"
+                                }
+                            ]
+                        }
+                    ],
+                    "properties": {
+                        "namespace": namespace,
+                        "pod": pod,
+                        "severity": severity
+                    }
+                }
+
+                if container:
+                    result["properties"]["container"] = container
+
+                sarif["runs"][0]["results"].append(result)
+
+    # Add log findings
+    if log_summary and "matching sensitive patterns" in log_summary.lower():
+        # Parse log summary for findings
+        lines = log_summary.split("\n")
+        for line in lines:
+            if line.strip().startswith("- Pod"):
+                # Format: "- Pod 'namespace/pod': Matches ['Pattern1', 'Pattern2']"
+                match = re.search(r"Pod '([^']+)'.*Matches\s+\[([^\]]+)\]", line)
+                if match:
+                    pod_path = match.group(1)
+                    patterns = match.group(2)
+
+                    namespace = "unknown"
+                    pod = "unknown"
+                    if "/" in pod_path:
+                        namespace, pod = pod_path.split("/", 1)
+
+                    result = {
+                        "ruleId": "K8S-SEC-010",
+                        "level": "error",
+                        "message": {
+                            "text": f"Sensitive patterns detected in logs: {patterns}"
+                        },
+                        "locations": [
+                            {
+                                "logicalLocations": [
+                                    {
+                                        "name": f"{namespace}/{pod}",
+                                        "fullyQualifiedName": f"{namespace}/{pod}",
+                                        "kind": "resource"
+                                    }
+                                ]
+                            }
+                        ],
+                        "properties": {
+                            "namespace": namespace,
+                            "pod": pod,
+                            "patterns": patterns,
+                            "severity": "CRITICAL"
+                        }
+                    }
+
+                    sarif["runs"][0]["results"].append(result)
+
+    return sarif
+
+
+def scan_namespace_batched(args, api_key, model):
+    """
+    Optimized full cluster scanning that processes one namespace at a time.
+    This dramatically improves performance and reduces memory usage for large clusters.
+
+    Args:
+        args: Parsed command-line arguments
+        api_key: Gemini API key (None for offline mode)
+        model: Gemini model name
+
+    Returns: None (outputs directly)
+    """
+    print(f"\n🚀 NAMESPACE-BATCHED SCAN MODE (Optimized for Large Clusters)", file=sys.stderr)
+    print(f"=" * 70, file=sys.stderr)
+
+    # Get list of namespaces
+    try:
+        ns_cmd = ["kubectl", "get", "namespaces", "-o", "json"]
+        ns_output = subprocess.check_output(ns_cmd, stderr=subprocess.PIPE)
+        namespaces_list = json.loads(ns_output).get("items", [])
+        namespace_names = [ns.get("metadata", {}).get("name") for ns in namespaces_list]
+        namespace_names = [ns for ns in namespace_names if ns]  # Filter out None values
+    except Exception as e:
+        print(f"❌ Error listing namespaces: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    total_namespaces = len(namespace_names)
+    print(f"📋 Found {total_namespaces} namespaces to scan", file=sys.stderr)
+    print(f"⚙️  Settings: max_pods={args.max_pods or 'unlimited'}, parallel_workers={args.parallel_workers}", file=sys.stderr)
+    print(f"=" * 70, file=sys.stderr)
+
+    # Track aggregate results
+    all_pod_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    all_log_findings = []
+    all_warnings = []
+    total_pods_scanned = 0
+    total_issues_found = 0
+
+    # Process each namespace
+    for idx, ns in enumerate(namespace_names, 1):
+        print(f"\n📍 [{idx}/{total_namespaces}] Processing namespace: {ns}", file=sys.stderr)
+        print(f"-" * 70, file=sys.stderr)
+
+        # Get pods for this namespace (fetch once, reuse for both scans)
+        try:
+            pod_cmd = ["kubectl", "get", "pods", "-n", ns, "-o", "json"]
+            pod_output = subprocess.check_output(pod_cmd, stderr=subprocess.PIPE)
+            pods = json.loads(pod_output).get("items", [])
+        except Exception as e:
+            print(f"  ⚠️  Error fetching pods in {ns}: {e}", file=sys.stderr)
+            continue
+
+        if not pods:
+            print(f"  ℹ️  No pods found in {ns}, skipping...", file=sys.stderr)
+            continue
+
+        print(f"  Found {len(pods)} pods in {ns}", file=sys.stderr)
+
+        # Pod security scan
+        if args.scan_pods:
+            pod_summary, pod_findings, pod_warning = scan_pod_security(
+                namespace=ns,
+                all_namespaces=False,
+                full_output=args.full_output,
+                max_pods=args.max_pods,
+                pods_cache=pods  # Reuse fetched pod list
+            )
+            if pod_warning:
+                all_warnings.append(f"{ns}: {pod_warning}")
+
+            # Aggregate findings
+            for severity in all_pod_findings.keys():
+                if severity in pod_findings:
+                    all_pod_findings[severity].extend(pod_findings[severity])
+
+        # Log scan
+        if args.scan_logs:
+            log_summary, checked_patterns, log_warning = scan_logs(
+                namespace=ns,
+                all_namespaces=False,
+                custom_patterns_file=args.log_patterns,
+                log_tail=args.log_tail,
+                parallel_workers=args.parallel_workers,
+                max_pods=args.max_pods
+            )
+            if log_warning:
+                all_warnings.append(f"{ns}: {log_warning}")
+
+            # Extract log findings
+            if "Pod '" in log_summary:
+                for line in log_summary.split("\n"):
+                    if line.startswith("- Pod"):
+                        all_log_findings.append(line)
+
+        total_pods_scanned += len(pods)
+
+    # Generate final aggregated report
+    print(f"\n" + "=" * 70, file=sys.stderr)
+    print(f"CLUSTER-WIDE SCAN COMPLETE", file=sys.stderr)
+    print(f"=" * 70, file=sys.stderr)
+    print(f"📊 Statistics:", file=sys.stderr)
+    print(f"   - Namespaces scanned: {total_namespaces}", file=sys.stderr)
+    print(f"   - Total pods scanned: {total_pods_scanned}", file=sys.stderr)
+
+    # Count total issues
+    total_issues = sum(len(findings) for findings in all_pod_findings.values()) + len(all_log_findings)
+    print(f"   - Total issues found: {total_issues}", file=sys.stderr)
+
+    # Display results
+    print(f"\n" + "=" * 70)
+    print("CLUSTER-WIDE SECURITY SCAN RESULTS")
+    print("=" * 70 + "\n")
+
+    if args.scan_pods and any(all_pod_findings.values()):
+        print("\n--- POD SECURITY FINDINGS (All Namespaces) ---\n")
+        for severity in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+            if all_pod_findings[severity]:
+                print(f"\n### {severity} ({len(all_pod_findings[severity])} issues)\n")
+
+                # Apply truncation if not full_output
+                findings_to_show = all_pod_findings[severity] if args.full_output else all_pod_findings[severity][:50]
+                for finding in findings_to_show:
+                    print(finding)
+
+                if not args.full_output and len(all_pod_findings[severity]) > 50:
+                    print(f"... and {len(all_pod_findings[severity]) - 50} more {severity} findings")
+                    print(f"(Use --full-output to see all findings)")
+
+    if args.scan_logs and all_log_findings:
+        print("\n--- LOG SCAN FINDINGS (All Namespaces) ---\n")
+        findings_to_show = all_log_findings if args.full_output else all_log_findings[:50]
+        for finding in findings_to_show:
+            print(finding)
+
+        if not args.full_output and len(all_log_findings) > 50:
+            print(f"... and {len(all_log_findings) - 50} more log findings")
+            print(f"(Use --full-output to see all findings)")
+
+    if all_warnings:
+        print(f"\n⚠️  Warnings ({len(all_warnings)}):")
+        for warning in all_warnings[:10]:
+            print(f"   {warning}")
+        if len(all_warnings) > 10:
+            print(f"   ... and {len(all_warnings) - 10} more warnings")
+
+    # Save to file if requested
+    if args.output:
+        try:
+            with open(args.output, "w") as f:
+                f.write(f"# CLUSTER-WIDE SECURITY SCAN RESULTS\n\n")
+                f.write(f"**Scan Date:** {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+                f.write(f"**Namespaces Scanned:** {total_namespaces}\n")
+                f.write(f"**Total Pods:** {total_pods_scanned}\n")
+                f.write(f"**Total Issues:** {total_issues}\n\n")
+                f.write("---\n\n")
+
+                if args.scan_pods and any(all_pod_findings.values()):
+                    f.write("\n## POD SECURITY FINDINGS\n\n")
+                    for severity in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+                        if all_pod_findings[severity]:
+                            f.write(f"\n### {severity} ({len(all_pod_findings[severity])} issues)\n\n")
+                            for finding in all_pod_findings[severity]:
+                                f.write(f"{finding}\n")
+
+                if args.scan_logs and all_log_findings:
+                    f.write("\n## LOG SCAN FINDINGS\n\n")
+                    for finding in all_log_findings:
+                        f.write(f"{finding}\n")
+
+                if all_warnings:
+                    f.write(f"\n## WARNINGS\n\n")
+                    for warning in all_warnings:
+                        f.write(f"- {warning}\n")
+
+            print(f"\n✅ Report saved to: {args.output}", file=sys.stderr)
+        except IOError as e:
+            print(f"\n❌ Error saving file: {e}", file=sys.stderr)
+
+    print("\n" + "=" * 70)
+    print("ℹ️  Namespace-batched mode: AI analysis was not performed (offline mode).")
+    print("   To use AI analysis, run without --namespace-batch.")
+    print("=" * 70)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Perform a security audit on a K8s/OpenShift namespace. Works with namespace-level or cluster-admin permissions.",
+        epilog="""
+Examples:
+  # COMPREHENSIVE AI AUDIT (everything enabled - recommended)
+  %(prog)s -n my-namespace --all -o full-audit.md
+  %(prog)s -A --all --batch-size 50 -o cluster-audit.md
+
+  # AI analysis of Kubernetes resources ONLY (no pod/log scans)
+  %(prog)s -n my-namespace -o resources-only.md
+
+  # Full AI audit with individual flags (same as --all)
+  %(prog)s -n my-namespace --scan-logs --scan-pods -o full-audit.md
+
+  # Pod security with AI (faster, skips resource gathering)
+  %(prog)s -n my-namespace --pods-only -o pod-report.md
+
+  # Penetration testing reconnaissance (for junior testers)
+  %(prog)s -n my-namespace --recon -o recon-report.txt
+
+  # Quick offline scans (no AI, no API key needed)
+  %(prog)s -n my-namespace --all --offline-only --verbose -o offline-report.md
+
+  # Namespace-only access
+  %(prog)s --no-cluster-scope -n my-namespace --all
+        """,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("-n", "--namespace", help="The namespace to audit.", default="default")
+    parser.add_argument("-A", "--all-namespaces", action="store_true", help="Audit resources in all namespaces (requires cluster-admin).")
+    parser.add_argument(
+        "--no-cluster-scope",
+        action="store_true",
+        help="Skip cluster-scoped resources (use when you only have namespace-level permissions).",
+    )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Enable ALL scans (equivalent to --scan-pods --scan-logs). Recommended for comprehensive audits.",
+    )
+    parser.add_argument(
+        "--scan-logs", action="store_true", help="Enable offline scanning of pod logs for sensitive patterns."
+    )
+    parser.add_argument("--log-patterns", help="Path to a file containing custom regex patterns for log scanning.")
+    parser.add_argument(
+        "--log-tail", type=int, default=50, help="Number of lines to scan from the end of each log (default: 50)."
+    )
+    parser.add_argument(
+        "--scan-pods",
+        action="store_true",
+        help="Enable comprehensive pod security scanning for misconfigurations and vulnerabilities.",
+    )
+    parser.add_argument(
+        "--pods-only",
+        action="store_true",
+        help="Analyze ONLY pod security with Gemini AI (skips resource gathering). Implies --scan-pods. Faster than full audit.",
+    )
+    parser.add_argument(
+        "--offline-only",
+        action="store_true",
+        help="Run only offline scans (logs/pods) without Gemini AI analysis. Requires --scan-logs and/or --scan-pods.",
+    )
+    parser.add_argument(
+        "--recon",
+        action="store_true",
+        help="Generate penetration testing reconnaissance report with attack guidance for junior testers.",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Enhanced offline reporting with detailed explanations and remediation guidance.",
+    )
+    parser.add_argument(
+        "--full-output",
+        action="store_true",
+        help="Show complete output without truncation (can be very large). Default: truncates long lists for readability.",
+    )
+    parser.add_argument(
+        "--sarif",
+        action="store_true",
+        help="Output results in SARIF format (Static Analysis Results Interchange Format) for CI/CD integration. Requires -o flag.",
+    )
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=0,
+        help="Split analysis into chunks of N resources (recommended for full cluster scans). Default: 0 (disabled).",
+    )
+    parser.add_argument(
+        "--concurrency", type=int, default=3, help="Number of concurrent batches to process (default: 3)."
+    )
+    parser.add_argument(
+        "--parallel-workers",
+        type=int,
+        default=10,
+        help="Number of parallel workers for pod/log scanning (default: 10). Higher values speed up large cluster scans.",
+    )
+    parser.add_argument(
+        "--max-pods",
+        type=int,
+        default=0,
+        help="Maximum pods to scan (0=unlimited). Useful for sampling large clusters. Random sampling used if exceeded.",
+    )
+    parser.add_argument(
+        "--namespace-batch",
+        action="store_true",
+        help="Process namespaces one at a time for -A scans. Shows progress and reduces memory usage.",
+    )
+    parser.add_argument("-o", "--output", help="Save the report to a specific file path.")
+    parser.add_argument("--model", help=f"Gemini model to use.")
+    parser.add_argument(
+        "--config", help=f"Path to configuration file (default: {DEFAULT_CONFIG_PATH})", default=DEFAULT_CONFIG_PATH
+    )
+
+    args = parser.parse_args()
+
+    # Validate SARIF mode
+    if args.sarif:
+        if not args.output:
+            print("❌ Error: --sarif requires -o/--output flag to specify output file", file=sys.stderr)
+            sys.exit(1)
+        if not args.offline_only:
+            print("ℹ️  Note: --sarif works best with --offline-only mode", file=sys.stderr)
+
+    # Handle --all flag (enables all scans)
+    if args.all:
+        args.scan_pods = True
+        args.scan_logs = True
+        if not args.sarif:
+            print("ℹ️  --all flag enabled: Running with --scan-pods and --scan-logs", file=sys.stderr)
+
+    # Validate conflicting options
+    if args.offline_only and args.pods_only:
+        print("❌ Error: --offline-only and --pods-only are mutually exclusive", file=sys.stderr)
+        print("   Use --offline-only for local scans without AI", file=sys.stderr)
+        print("   Use --pods-only for pod scan with AI analysis", file=sys.stderr)
+        sys.exit(1)
+
+    # Validate offline-only mode
+    if args.offline_only:
+        if not args.scan_logs and not args.scan_pods:
+            print("❌ Error: --offline-only requires at least one of: --scan-logs, --scan-pods, --all", file=sys.stderr)
+            sys.exit(1)
+
+    # pods-only implies scan-pods
+    if args.pods_only:
+        args.scan_pods = True
+
+    config = load_config(args.config)
+    model = args.model or config.get("model") or DEFAULT_MODEL
+
+    # SMART DEFAULTS: Auto-optimize for full cluster scans
+    if args.all_namespaces:
+        # Quick cluster size check
+        try:
+            pod_count_cmd = ["kubectl", "get", "pods", "-A", "--no-headers", "2>/dev/null", "|", "wc", "-l"]
+            # Use shell=True for pipe
+            pod_count_output = subprocess.check_output(" ".join(pod_count_cmd), shell=True, stderr=subprocess.DEVNULL)
+            total_pods = int(pod_count_output.decode().strip())
+        except:
+            total_pods = 0  # Fall back to no optimization if detection fails
+
+        print(f"\n🔍 Detected {total_pods} pods in cluster", file=sys.stderr)
+
+        # Auto-enable --all for full cluster scans (most common use case)
+        if not args.scan_pods and not args.scan_logs and not args.pods_only and not args.recon and not args.offline_only:
+            print(f"💡 Auto-enabling --all (pod+log scanning) for comprehensive cluster audit", file=sys.stderr)
+            args.all = True
+            args.scan_pods = True
+            args.scan_logs = True
+
+        # Auto-enable offline mode for large clusters (AI doesn't scale well to 100+ pods)
+        if total_pods >= 100 and not args.offline_only and not args.pods_only:
+            print(f"💡 Auto-enabling --offline-only mode (cluster has {total_pods} pods)", file=sys.stderr)
+            print(f"   AI analysis is slow for large clusters. Use --pods-only for AI on specific issues.", file=sys.stderr)
+            args.offline_only = True
+
+        # Auto-enable namespace-batch for large clusters
+        if total_pods >= 200 and not args.namespace_batch and args.offline_only:
+            print(f"💡 Auto-enabling --namespace-batch mode for optimal performance ({total_pods} pods)", file=sys.stderr)
+            args.namespace_batch = True
+
+        # Auto-tune parallel workers based on cluster size
+        if args.parallel_workers == 10:  # User didn't override
+            if total_pods > 500:
+                args.parallel_workers = 20
+                print(f"💡 Auto-tuning parallel workers to {args.parallel_workers} (large cluster)", file=sys.stderr)
+            elif total_pods > 200:
+                args.parallel_workers = 15
+                print(f"💡 Auto-tuning parallel workers to {args.parallel_workers} (medium cluster)", file=sys.stderr)
+
+        print(f"", file=sys.stderr)
+
+    # Only get API key if we're doing AI analysis
+    if not args.offline_only:
+        api_key = get_api_key(config)
+    else:
+        api_key = None
+
+    # NAMESPACE-BATCHED MODE: Optimized for large cluster scans
+    if args.namespace_batch:
+        if not args.all_namespaces:
+            print("❌ Error: --namespace-batch requires -A/--all-namespaces", file=sys.stderr)
+            sys.exit(1)
+        if not args.offline_only:
+            print("ℹ️  Note: --namespace-batch works best with --offline-only mode", file=sys.stderr)
+            print("   AI analysis is not performed in namespace-batch mode", file=sys.stderr)
+
+        # Force offline mode for namespace-batch
+        args.offline_only = True
+        api_key = None
+
+        # Run optimized namespace-batched scan
+        scan_namespace_batched(args, api_key, model)
+        sys.exit(0)
+
+    # Track skipped resources and warnings
+    all_skipped = {}
+    audit_warnings = []
+
+    # 1. Run Offline Analysis
+    event_summary, event_warning = get_event_summary(
+        namespace=args.namespace if not args.all_namespaces else None, all_namespaces=args.all_namespaces
+    )
+    if event_warning:
+        audit_warnings.append(event_warning)
+
+    log_summary = ""
+    checked_patterns = []
+    if args.scan_logs:
+        log_summary, checked_patterns, log_warning = scan_logs(
+            namespace=args.namespace if not args.all_namespaces else None,
+            all_namespaces=args.all_namespaces,
+            custom_patterns_file=args.log_patterns,
+            log_tail=args.log_tail,
+            parallel_workers=args.parallel_workers,
+            max_pods=args.max_pods,
+        )
+        if log_warning:
+            audit_warnings.append(log_warning)
+
+    pod_security_summary = ""
+    pod_security_findings = {}
+    if args.scan_pods:
+        pod_security_summary, pod_security_findings, pod_warning = scan_pod_security(
+            namespace=args.namespace if not args.all_namespaces else None,
+            all_namespaces=args.all_namespaces,
+            full_output=args.full_output,
+            max_pods=args.max_pods,
+        )
+        if pod_warning:
+            audit_warnings.append(pod_warning)
+
+    # PODS-ONLY MODE: AI analysis of pods without full resource gathering
+    if args.pods_only:
+        if not pod_security_summary:
+            print("❌ Error: Pod security scan produced no results.", file=sys.stderr)
+            sys.exit(1)
+
+        # Determine namespace context for reporting
+        if args.all_namespaces:
+            namespace_info = "All namespaces (cluster-wide scan)"
+        else:
+            namespace_info = f"Namespace: {args.namespace}"
+
+        print(f"\n🤖 Analyzing pod security findings with Gemini AI...", file=sys.stderr)
+
+        # Query Gemini with pods-only prompt
+        ai_report = query_gemini_pods_only(api_key, model, pod_security_summary, pod_security_findings, namespace_info)
+
+        # Print results
+        print("\n" + "=" * 70)
+        print("POD SECURITY ANALYSIS REPORT (AI-Enhanced)")
+        print("=" * 70 + "\n")
+        print(ai_report)
+
+        # Save to file if requested
+        if args.output:
+            try:
+                with open(args.output, "w") as f:
+                    f.write(f"# Pod Security Analysis Report\n\n")
+                    f.write(f"**Scan Date:** {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+                    f.write(f"**Scope:** {namespace_info}\n\n")
+                    f.write("---\n\n")
+                    f.write(ai_report)
+                    f.write("\n\n---\n\n")
+                    f.write("## Raw Scan Results\n\n")
+                    f.write(pod_security_summary)
+                print(f"\n✅ Report saved to: {args.output}")
+            except IOError as e:
+                print(f"\n❌ Error saving file: {e}", file=sys.stderr)
+
+        print("\n" + "=" * 70)
+        if audit_warnings:
+            print(f"⚠️  {len(audit_warnings)} warning(s) during scan:")
+            for warning in audit_warnings:
+                print(f"   {warning}")
+        print("=" * 70)
+
+        sys.exit(0)
+
+    # RECON MODE: Generate penetration testing reconnaissance report
+    if args.recon:
+        # Determine namespace context
+        if args.all_namespaces:
+            namespace_info = "All namespaces (cluster-wide)"
+        else:
+            namespace_info = f"Namespace: {args.namespace}"
+
+        print(f"\n🎯 Generating penetration testing reconnaissance report...", file=sys.stderr)
+
+        # Gather recon data
+        recon_data = gather_recon_data(
+            namespace=args.namespace if not args.all_namespaces else None,
+            all_namespaces=args.all_namespaces
+        )
+
+        # Format the report
+        recon_report = format_recon_report(recon_data, namespace_info, include_guidance=True, full_output=args.full_output)
+
+        # Print the report
+        print(recon_report)
+
+        # Save to file if requested
+        if args.output:
+            try:
+                with open(args.output, "w") as f:
+                    f.write(recon_report)
+                print(f"\n✅ Reconnaissance report saved to: {args.output}", file=sys.stderr)
+            except IOError as e:
+                print(f"\n❌ Error saving file: {e}", file=sys.stderr)
+
+        sys.exit(0)
+
+    # OFFLINE-ONLY MODE: Print results and exit
+    if args.offline_only:
+        # Handle SARIF output separately
+        if args.sarif:
+            # Determine namespace info
+            if args.all_namespaces:
+                namespace_info = "All namespaces (cluster-wide)"
+            else:
+                namespace_info = f"Namespace: {args.namespace}"
+
+            # Generate SARIF
+            sarif_output = convert_to_sarif(pod_security_findings, log_summary, namespace_info)
+
+            # Save to file
+            try:
+                with open(args.output, "w") as f:
+                    json.dump(sarif_output, f, indent=2)
+                print(f"✅ SARIF report saved to: {args.output}", file=sys.stderr)
+                print(f"   Total findings: {len(sarif_output['runs'][0]['results'])}", file=sys.stderr)
+            except IOError as e:
+                print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
+                sys.exit(1)
+
+            sys.exit(0)
+
+        # Normal (non-SARIF) offline output
+        print("\n" + "=" * 70)
+        print("OFFLINE SECURITY SCAN RESULTS")
+        print("=" * 70 + "\n")
+
+        results_found = False
+
+        if args.scan_pods and pod_security_summary:
+            print(pod_security_summary)
+
+            # Add enhanced explanations if verbose mode
+            if args.verbose and pod_security_findings:
+                enhanced = enhance_offline_findings(pod_security_findings, verbose=True)
+                print(enhanced)
+
+            print("\n" + "-" * 70 + "\n")
+            results_found = True
+
+        if args.scan_logs and log_summary:
+            print(log_summary)
+            print("\n" + "-" * 70 + "\n")
+            results_found = True
+
+        # Also show events in offline mode
+        if event_summary and "Unable to fetch" not in event_summary:
+            print(event_summary)
+            print("\n" + "-" * 70 + "\n")
+            results_found = True
+
+        if not results_found:
+            print("ℹ️  No security issues detected in offline scans.\n")
+
+        if audit_warnings:
+            print(f"⚠️  {len(audit_warnings)} warning(s):")
+            for warning in audit_warnings:
+                print(f"   {warning}")
+            print()
+
+        # Save to file if requested
+        if args.output:
+            try:
+                with open(args.output, "w") as f:
+                    f.write("# OFFLINE SECURITY SCAN RESULTS\n\n")
+                    if args.scan_pods and pod_security_summary:
+                        f.write(pod_security_summary + "\n\n")
+                        if args.verbose and pod_security_findings:
+                            enhanced = enhance_offline_findings(pod_security_findings, verbose=True)
+                            f.write(enhanced + "\n\n")
+                        f.write("---\n\n")
+                    if args.scan_logs and log_summary:
+                        f.write(log_summary + "\n\n")
+                        f.write("---\n\n")
+                    if event_summary and "Unable to fetch" not in event_summary:
+                        f.write(event_summary + "\n\n")
+                        f.write("---\n\n")
+                    if audit_warnings:
+                        f.write(f"\n## Warnings\n\n")
+                        for warning in audit_warnings:
+                            f.write(f"- {warning}\n")
+                print(f"✅ Offline scan results saved to: {args.output}")
+            except IOError as e:
+                print(f"❌ Error saving file: {e}", file=sys.stderr)
+
+        print("=" * 70)
+        print("ℹ️  Offline-only mode: Gemini AI analysis was not performed.")
+        print("   Run without --offline-only to enable AI-powered security analysis.")
+        if args.verbose:
+            print("   ✅ Verbose mode enabled: Enhanced explanations included.")
+        print("=" * 70)
+        sys.exit(0)
+
+    # 2. Gather Resources
+    all_resources = []
+    ns_items, ns_skipped = get_namespaced_resources(
+        namespace=args.namespace if not args.all_namespaces else None, all_namespaces=args.all_namespaces
+    )
+    all_resources.extend(ns_items)
+    all_skipped.update(ns_skipped)
+
+    if not args.no_cluster_scope:
+        target_ns = args.namespace if not args.all_namespaces else None
+        cluster_items, cluster_skipped = get_cluster_resources(related_namespace=target_ns)
+        all_resources.extend(cluster_items)
+        all_skipped.update(cluster_skipped)
+    else:
+        print("ℹ️  Skipping cluster-scoped resources (--no-cluster-scope flag set)", file=sys.stderr)
+
+    # 3. Sanitize
+    cleaned_data = sanitize_data(all_resources)
+
+    if not cleaned_data and "No active 'Warning'" in event_summary and not log_summary:
+        print(f"No resources found. Aborting.", file=sys.stderr)
+        sys.exit(0)
+
+    # 4. Query AI (Batching Logic)
+    # Default batch size for full cluster if not specified
+    batch_size = args.batch_size
+    if args.all_namespaces and batch_size == 0:
+        batch_size = 50  # Safe default for -A
+        print(f"ℹ️  Full cluster scan detected. Auto-enabling batch mode (Size: {batch_size}).", file=sys.stderr)
+
+    full_report = ""
+
+    if batch_size > 0 and len(cleaned_data) > batch_size:
+        # BATCH MODE
+        total_batches = (len(cleaned_data) + batch_size - 1) // batch_size
+        print(
+            f"📦 Processing {len(cleaned_data)} resources in {total_batches} batches with {args.concurrency} concurrent workers...",
+            file=sys.stderr,
+        )
+
+        # Create Batches
+        batches = []
+        for i in range(0, len(cleaned_data), batch_size):
+            current_batch_num = (i // batch_size) + 1
+            batch_items = cleaned_data[i : i + batch_size]
+            batches.append((current_batch_num, batch_items))
+
+        # Execute Concurrently
+        results = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.concurrency) as executor:
+            future_to_batch = {
+                executor.submit(
+                    query_gemini,
+                    api_key,
+                    model,
+                    b_items,
+                    event_summary,
+                    log_summary,
+                    checked_patterns,
+                    pod_security_summary,
+                    all_skipped,
+                    True,
+                    b_idx,
+                    total_batches,
+                ): b_idx
+                for b_idx, b_items in batches
+            }
+
+            print(f"🚀 Launched batches. Waiting for results...", file=sys.stderr)
+
+            for future in concurrent.futures.as_completed(future_to_batch):
+                b_idx = future_to_batch[future]
+                try:
+                    response = future.result()
+                    results[b_idx] = response
+                    print(f"✅ Batch {b_idx}/{total_batches} completed.", file=sys.stderr)
+                except Exception as exc:
+                    print(f"❌ Batch {b_idx} failed: {exc}", file=sys.stderr)
+                    results[b_idx] = f"Error in Batch {b_idx}: {exc}"
+
+        # Assemble report in order
+        for i in range(1, total_batches + 1):
+            full_report += f"\n\n# 📦 BATCH {i} REPORT\n\n" + results.get(i, "No data returned.")
+
+    else:
+        # SINGLE MODE
+        full_report = query_gemini(
+            api_key, model, cleaned_data, event_summary, log_summary, checked_patterns, pod_security_summary, all_skipped
+        )
+
+    # Print summary of audit completeness
+    print("\n" + "=" * 70, file=sys.stderr)
+    print("AUDIT SUMMARY", file=sys.stderr)
+    print("=" * 70, file=sys.stderr)
+
+    if all_skipped:
+        print(f"⚠️  WARNING: Audit is INCOMPLETE - {len(all_skipped)} resource type(s) could not be accessed", file=sys.stderr)
+        print(f"   This may be due to insufficient RBAC permissions.", file=sys.stderr)
+
+        if args.full_output:
+            # Show all skipped resources
+            print(f"   Skipped resources: {', '.join(all_skipped.keys())}", file=sys.stderr)
+        else:
+            # Show first 10
+            print(f"   Skipped resources: {', '.join(list(all_skipped.keys())[:10])}", file=sys.stderr)
+            if len(all_skipped) > 10:
+                print(f"   ... and {len(all_skipped) - 10} more (use --full-output to see all)", file=sys.stderr)
+    else:
+        print("✅ Audit appears complete - all requested resources were accessible", file=sys.stderr)
+
+    if audit_warnings:
+        print(f"\n⚠️  {len(audit_warnings)} warning(s) during audit:", file=sys.stderr)
+        for warning in audit_warnings:
+            print(f"   {warning}", file=sys.stderr)
+
+    print("=" * 70 + "\n", file=sys.stderr)
+
+    if args.output:
+        try:
+            with open(args.output, "w") as f:
+                # Add completeness notice to the report itself
+                if all_skipped:
+                    if args.full_output:
+                        skipped_resources_text = ', '.join(all_skipped.keys())
+                    else:
+                        skipped_resources_text = ', '.join(list(all_skipped.keys())[:20])
+                        if len(all_skipped) > 20:
+                            skipped_resources_text += f"\n... and {len(all_skipped) - 20} more (use --full-output to see all)"
+
+                    completeness_notice = f"""# ⚠️  INCOMPLETE AUDIT NOTICE
+
+This security audit could not access {len(all_skipped)} resource type(s) due to insufficient permissions.
+The findings below represent a PARTIAL view of the security posture.
+
+Inaccessible resources: {skipped_resources_text}
+
+---
+
+"""
+                    f.write(completeness_notice)
+
+                f.write(full_report)
+            print(f"✅ Report saved to: {args.output}")
+        except IOError as e:
+            print(f"❌ Error saving file: {e}", file=sys.stderr)
+            print(full_report)
+    else:
+        print("--- Gemini Security Audit & Recon Report ---\n")
+
+        # Add completeness notice inline
+        if all_skipped:
+            print(f"⚠️  INCOMPLETE AUDIT: {len(all_skipped)} resource type(s) inaccessible\n")
+
+        print(full_report)
+
+
+if __name__ == "__main__":
+    main()

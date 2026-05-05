@@ -1,0 +1,139 @@
+# Example GitHub Actions workflow for kubectl-recon
+# Copy this to: .github/workflows/k8s-security.yml
+
+name: Kubernetes Security Scan
+
+on:
+  pull_request:
+    branches: [ main, master ]
+  push:
+    branches: [ main, master ]
+  schedule:
+    - cron: '0 2 * * 1'  # Weekly on Monday at 2 AM
+
+jobs:
+  security-scan:
+    name: K8s Security Audit
+    runs-on: ubuntu-latest
+
+    permissions:
+      security-events: write  # Required for uploading SARIF to GitHub Code Scanning
+      contents: read
+      actions: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'latest'
+
+      - name: Configure kubectl
+        run: |
+          # Option 1: Use kubeconfig from secrets
+          echo "${{ secrets.KUBECONFIG }}" > kubeconfig
+          export KUBECONFIG=kubeconfig
+
+          # Option 2: Use cloud provider CLI (uncomment as needed)
+          # AWS EKS:
+          # aws eks update-kubeconfig --region us-east-1 --name my-cluster
+          #
+          # GCP GKE:
+          # gcloud container clusters get-credentials my-cluster --region us-central1
+          #
+          # Azure AKS:
+          # az aks get-credentials --resource-group myRG --name myAKS
+
+      - name: Download kubectl-recon
+        run: |
+          curl -O https://raw.githubusercontent.com/yourrepo/kubectl-recon.py
+          chmod +x kubectl-recon.py
+
+      - name: Run security scan (SARIF)
+        run: |
+          python3 kubectl-recon.py \
+            -n production \
+            --all \
+            --offline-only \
+            --sarif \
+            -o results.sarif
+        continue-on-error: true  # Don't fail build, just report
+
+      - name: Upload SARIF to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: results.sarif
+          category: kubernetes-security
+        if: always()  # Upload even if scan had warnings
+
+      - name: Upload SARIF as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sarif-results
+          path: results.sarif
+          retention-days: 30
+
+      - name: Generate Markdown report
+        run: |
+          python3 kubectl-recon.py \
+            -n production \
+            --all \
+            --offline-only \
+            --verbose \
+            -o security-report.md
+        continue-on-error: true
+
+      - name: Upload Markdown report
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-report
+          path: security-report.md
+          retention-days: 30
+
+      - name: Comment on PR (optional)
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const sarif = JSON.parse(fs.readFileSync('results.sarif', 'utf8'));
+            const results = sarif.runs[0].results || [];
+
+            const critical = results.filter(r => r.properties?.severity === 'CRITICAL').length;
+            const high = results.filter(r => r.properties?.severity === 'HIGH').length;
+            const medium = results.filter(r => r.properties?.severity === 'MEDIUM').length;
+
+            const comment = `## 🔒 Kubernetes Security Scan Results
+
+            - 🚨 Critical: ${critical}
+            - ⚠️  High: ${high}
+            - 📊 Medium: ${medium}
+
+            See the [Security tab](../../security/code-scanning) for details.`;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+
+      - name: Check for critical issues (optional - fails build)
+        run: |
+          CRITICAL=$(jq '[.runs[0].results[] | select(.properties.severity=="CRITICAL")] | length' results.sarif)
+
+          if [ "$CRITICAL" -gt 0 ]; then
+            echo "::error::Found $CRITICAL CRITICAL security issues!"
+            echo "See the Security tab for details"
+            # Uncomment to fail the build:
+            # exit 1
+          else
+            echo "✅ No critical security issues found"
+          fi

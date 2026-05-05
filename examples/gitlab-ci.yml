@@ -1,0 +1,88 @@
+# Example GitLab CI/CD pipeline for kubectl-recon
+# Copy this to: .gitlab-ci.yml
+
+stages:
+  - security-scan
+
+k8s-security-scan:
+  stage: security-scan
+  image: python:3.11-slim
+
+  variables:
+    NAMESPACE: "production"
+
+  before_script:
+    # Install kubectl
+    - curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+    - chmod +x kubectl
+    - mv kubectl /usr/local/bin/
+
+    # Configure kubectl (use your method)
+    # Option 1: From GitLab CI/CD variables
+    - echo "$KUBECONFIG_CONTENT" > kubeconfig
+    - export KUBECONFIG=kubeconfig
+
+    # Option 2: GKE
+    # - gcloud auth activate-service-account --key-file=$GCP_KEY_FILE
+    # - gcloud container clusters get-credentials $CLUSTER_NAME --region $REGION
+
+    # Download kubectl-recon
+    - curl -O https://raw.githubusercontent.com/yourrepo/kubectl-recon.py
+    - chmod +x kubectl-recon.py
+
+  script:
+    # Run security scan and generate SARIF
+    - |
+      python3 kubectl-recon.py \
+        -n $NAMESPACE \
+        --all \
+        --offline-only \
+        --sarif \
+        -o gl-sast-report.json
+
+    # Also generate human-readable report
+    - |
+      python3 kubectl-recon.py \
+        -n $NAMESPACE \
+        --all \
+        --offline-only \
+        --verbose \
+        -o security-report.md
+
+  artifacts:
+    reports:
+      # SARIF format for GitLab Security Dashboard
+      sast: gl-sast-report.json
+    paths:
+      - gl-sast-report.json
+      - security-report.md
+    expire_in: 30 days
+
+  allow_failure: true
+
+  # Optional: Only run on merge requests and main branch
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "master"'
+
+# Optional: Check for critical issues and fail pipeline
+k8s-security-gate:
+  stage: security-scan
+  image: python:3.11-slim
+  needs:
+    - k8s-security-scan
+  script:
+    - apt-get update && apt-get install -y jq
+    - |
+      CRITICAL=$(jq '[.runs[0].results[] | select(.properties.severity=="CRITICAL")] | length' gl-sast-report.json)
+      if [ "$CRITICAL" -gt 0 ]; then
+        echo "❌ Found $CRITICAL CRITICAL security issues!"
+        echo "See the Security Dashboard for details"
+        exit 1
+      else
+        echo "✅ No critical security issues found"
+      fi
+  allow_failure: false
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
