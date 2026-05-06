@@ -155,33 +155,73 @@ kubectl recon -n production --active-recon --recon-image registry.company.com/re
 5. Uses the namespace's default ServiceAccount (or `--recon-sa` to specify one) to test actual permissions
 
 **Active checks performed from inside the cluster:**
+
+*Network & Service Discovery:*
 - **Internal port scanning** — discover services reachable from the namespace (TCP connect scan, not SYN)
-- **Internal TLS validation** — check certificate chains, expiry, cipher suites, and mTLS enforcement on service-to-service communication
-- **DNS enumeration** — resolve internal service names, discover cross-namespace service access
-- **Metadata service probing** — test access to cloud provider metadata endpoints (169.254.169.254, Azure IMDS, GCP metadata)
-- **Service account token testing** — from within the pod, test what the mounted SA token can actually access via the Kubernetes API
+- **Cross-namespace service access** — attempt connections to services in other namespaces to verify network segmentation
+- **DNS enumeration** — resolve internal service names, wildcard DNS, discover cross-namespace service visibility
 - **Network policy enforcement verification** — attempt connections to services that should be blocked by NetworkPolicies, confirming policies are enforced (not just declared)
-- **Internal endpoint fingerprinting** — identify versions/technologies on reachable services
+- **Egress testing** — test outbound internet access and which external endpoints are reachable (can the operator phone home to arbitrary hosts?)
+
+*Cryptography & TLS:*
+- **Internal TLS validation** — check certificate chains, expiry, cipher suites, and protocol versions on service-to-service communication
+- **mTLS enforcement** — verify mutual TLS is required (not just offered) between services, especially for service mesh configurations
+- **Certificate authority trust** — identify what CAs are trusted inside the pod and whether custom/internal CAs are properly configured
+- **Plaintext service detection** — flag internal services accepting unencrypted connections (HTTP, unencrypted Redis/Postgres/AMQP)
+
+*Cloud & Infrastructure:*
+- **Cloud metadata service probing** — test access to provider metadata endpoints (AWS 169.254.169.254 + IMDSv2, Azure IMDS 169.254.169.254, GCP metadata.google.internal)
+- **Credential harvesting from metadata** — if metadata is accessible, check for IAM role credentials, instance identity tokens, project metadata
+- **Kubernetes API access from pod** — test what the in-pod service account token can reach on the API server (compare actual vs declared RBAC)
+- **kubelet API probing** — attempt to reach the kubelet read-only port (10255) and read-write port (10250) from within the pod
+- **etcd probing** — test if etcd endpoints (2379/2380) are reachable from the namespace
+
+*Operator-Specific Lateral Movement:*
+- **Operator CRD enumeration** — list Custom Resource Definitions the operator manages and test if the recon pod can read/modify them
+- **Operator webhook endpoints** — identify and probe admission/conversion webhooks the operator exposes (misconfigured webhooks = cluster-wide impact)
+- **Shared secret access** — test if secrets from other namespaces are accessible (e.g., via overpermissioned ClusterRoles the operator uses)
+- **Operator service account impersonation** — if the operator's SA has impersonation rights, test what identities it can assume
+- **Cross-namespace resource access** — test if the operator's RBAC grants read/write to resources in namespaces it shouldn't touch
+
+*Runtime Environment:*
+- **Mounted filesystem inspection** — enumerate what's actually mounted in the pod (hostPath leaks, projected volumes, configmaps with sensitive data)
+- **Environment variable enumeration** — check for credentials, API keys, connection strings injected via env vars
+- **Process namespace visibility** — if hostPID is shared, enumerate visible host processes
+- **Container runtime socket access** — test if Docker/CRI-O/containerd sockets are reachable
+- **Kernel capability testing** — probe which Linux capabilities the container actually has at runtime (vs what the spec declares)
+- **Writable path discovery** — find writable directories that could be used for persistence or payload staging
+
+*Service Mesh & Proxy:*
+- **Sidecar detection** — identify injected sidecars (Envoy, Istio, Linkerd) and their configuration
+- **Sidecar bypass testing** — test if traffic can bypass the service mesh proxy (direct pod IP vs service name)
+- **Proxy admin endpoint access** — check if sidecar admin endpoints (Envoy :15000, Istio :15020) are accessible and what they expose
 
 **Recon pod spec:**
-- Image: configurable, defaults to a minimal image with `curl`, `nmap`, `openssl`
+- Image: configurable, defaults to a minimal image with `curl`, `nmap`, `openssl`, `nslookup`
 - Resources: strict limits (100m CPU, 128Mi memory)
 - Security: `runAsNonRoot`, drop ALL capabilities, read-only root filesystem
-- Timeout: configurable, defaults to 60 seconds
+- Timeout: configurable, defaults to 120 seconds
 - Cleanup: `--restart=Never` + `activeDeadlineSeconds` ensures cleanup even on crash
 
 **Safety controls:**
 - `--dry-run` flag to show the pod spec without deploying
-- No exploitation — only TCP connect, DNS, and HTTP/TLS probes
+- No exploitation — only TCP connect, DNS, TLS, and HTTP probes
 - Audit log entry: the pod creation is logged in cluster audit logs
 - Requires explicit `--active-recon` flag (never runs by default)
 - Optional `--recon-namespace` to deploy in a separate namespace from the target
+- `--active-recon-scope` to limit which check categories run (e.g., `--active-recon-scope network,tls` to skip cloud metadata probing)
 
 **New SARIF rules:**
 - K8S-SEC-020: `MetadataServiceAccessible` — cloud metadata endpoint reachable from pod
 - K8S-SEC-021: `WeakInternalTLS` — expired certs, weak ciphers, no mTLS on internal services
 - K8S-SEC-022: `NetworkPolicyBypass` — connections succeed that NetworkPolicies should block
 - K8S-SEC-023: `ExcessiveServiceAccountPermissions` — SA token has more access than expected
+- K8S-SEC-024: `CrossNamespaceAccess` — pod can reach services or resources in other namespaces it shouldn't
+- K8S-SEC-025: `PlaintextInternalService` — internal service accepts unencrypted connections
+- K8S-SEC-026: `KubeletAPIAccessible` — kubelet API reachable from pod
+- K8S-SEC-027: `UnrestrictedEgress` — pod has unrestricted outbound internet access
+- K8S-SEC-028: `SidecarBypass` — traffic can bypass service mesh proxy
+- K8S-SEC-029: `OperatorCRDExposure` — operator CRDs readable/writable from unauthorized context
 
 **Depends on:** Phase 1 (finding management), Phase 3 (baseline comparison for before/after NetworkPolicy deployment)
 
