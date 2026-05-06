@@ -255,6 +255,43 @@ COMPLIANCE_MAP = {
         "nist_800_53": ["SI-7 - Software, Firmware, and Information Integrity", "SI-7(1) - Integrity Checks", "CM-3 - Configuration Change Control"],
         "fedramp": ["SI-7 [Moderate, High]", "SI-7(1) [Moderate, High]", "CM-3 [Moderate, High]"],
     },
+    "K8S-SEC-015": {
+        "cis_benchmark": ["5.1.1 - Ensure that the cluster-admin role is only used where required"],
+        "nist_800_190": ["AC-6 - Least Privilege"],
+        "nsa_cisa": ["Section 2 - RBAC: Restrict access to sensitive resources"],
+        "nist_800_53": ["AC-6 - Least Privilege", "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions"],
+        "fedramp": ["AC-6 [Moderate, High]", "AC-6(10) [Moderate, High]"],
+    },
+    "K8S-SEC-016": {
+        "cis_benchmark": ["5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions"],
+        "nist_800_190": ["AC-6 - Least Privilege", "AC-2 - Account Management"],
+        "nsa_cisa": ["Section 2 - RBAC: Prevent RBAC privilege escalation"],
+        "nist_800_53": ["AC-6 - Least Privilege", "AC-2 - Account Management", "AC-3 - Access Enforcement"],
+        "fedramp": ["AC-2 [Low, Moderate, High]", "AC-6 [Moderate, High]"],
+    },
+    "K8S-SEC-017": {
+        "cis_benchmark": [],
+        "nist_800_190": ["CM-7 - Least Functionality", "SC-7 - Boundary Protection"],
+        "nsa_cisa": ["Section 2 - RBAC: Understand scope of custom resources"],
+        "nist_800_53": ["CM-7 - Least Functionality", "SC-7 - Boundary Protection"],
+        "fedramp": ["CM-7 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-018": {
+        "cis_benchmark": [],
+        "nist_800_190": ["CM-3 - Configuration Change Control"],
+        "nsa_cisa": ["Section 2 - RBAC: Audit RBAC configuration regularly"],
+        "nist_800_53": ["CM-3 - Configuration Change Control", "SA-10 - Developer Configuration Management", "AU-6 - Audit Record Review"],
+        "fedramp": ["CM-3 [Moderate, High]", "AU-6 [Low, Moderate, High]"],
+        "openshift": ["Compare CSV-declared permissions against actual ClusterRole/Role bindings"],
+    },
+    "K8S-SEC-019": {
+        "cis_benchmark": [],
+        "nist_800_190": ["SI-7 - Software Integrity", "SA-12 - Supply Chain Protection"],
+        "nsa_cisa": ["Section 4 - Image Security: Verify operator supply chain"],
+        "nist_800_53": ["SI-7 - Software, Firmware, and Information Integrity", "SA-12 - Supply Chain Protection", "CM-3 - Configuration Change Control"],
+        "fedramp": ["SI-7 [Moderate, High]", "CM-3 [Moderate, High]"],
+        "openshift": ["Set InstallPlan approval to Manual for production operators"],
+    },
 }
 
 # Offline reference for compliance controls — title, description, and documentation URL
@@ -1075,6 +1112,481 @@ def gather_recon_data(namespace=None, all_namespaces=False):
         })
 
     return recon
+
+
+def get_csv_data(operator_name, namespace=None):
+    """Fetch OLM ClusterServiceVersion and Subscription for an operator. Returns None on vanilla K8s."""
+    csv_data = None
+    try:
+        cmd = ["kubectl", "get", "csv", "-A", "-o", "json"]
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        csvs = json.loads(output).get("items", [])
+        for csv in csvs:
+            csv_name = csv.get("metadata", {}).get("name", "")
+            deployments = csv.get("spec", {}).get("install", {}).get("spec", {}).get("deployments", [])
+            dep_names = [d.get("name", "") for d in deployments]
+            if operator_name in csv_name or operator_name in dep_names:
+                csv_data = csv
+                break
+    except Exception:
+        pass
+
+    if csv_data:
+        try:
+            ns = csv_data.get("metadata", {}).get("namespace", "")
+            cmd = ["kubectl", "get", "subscription", "-n", ns, "-o", "json"]
+            output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+            subs = json.loads(output).get("items", [])
+            for sub in subs:
+                if operator_name in sub.get("spec", {}).get("name", ""):
+                    csv_data["_subscription"] = sub
+                    break
+        except Exception:
+            pass
+
+    return csv_data
+
+
+def discover_operator(operator_name):
+    """Find an operator's Deployment and ServiceAccount(s)."""
+    try:
+        cmd = ["kubectl", "get", "deployments", "-A", "-o", "json"]
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        deployments = json.loads(output).get("items", [])
+    except Exception as e:
+        print(f"❌ Error listing deployments: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    match = None
+    for dep in deployments:
+        name = dep.get("metadata", {}).get("name", "")
+        labels = dep.get("metadata", {}).get("labels", {})
+        if name == operator_name:
+            match = dep
+            break
+        if labels.get("app.kubernetes.io/name") == operator_name:
+            match = dep
+            break
+
+    if not match:
+        for dep in deployments:
+            name = dep.get("metadata", {}).get("name", "")
+            if operator_name in name:
+                match = dep
+                break
+
+    if not match:
+        print(f"❌ Error: Could not find operator deployment '{operator_name}'", file=sys.stderr)
+        print(f"   Available operator deployments:", file=sys.stderr)
+        for dep in deployments:
+            name = dep.get("metadata", {}).get("name", "")
+            if "operator" in name.lower():
+                ns = dep.get("metadata", {}).get("namespace", "")
+                print(f"     {ns}/{name}", file=sys.stderr)
+        sys.exit(1)
+
+    pod_spec = match.get("spec", {}).get("template", {}).get("spec", {})
+    sa = pod_spec.get("serviceAccountName", "default")
+    ns = match.get("metadata", {}).get("namespace", "")
+    dep_name = match.get("metadata", {}).get("name", "")
+
+    env_vars = {}
+    for container in pod_spec.get("containers", []):
+        for env in container.get("env", []):
+            if env.get("name") in ("WATCH_NAMESPACE", "NAMESPACE", "OPERATOR_NAMESPACE"):
+                env_vars[env["name"]] = env.get("value", "")
+
+    return {
+        "operator_name": operator_name,
+        "deployment": dep_name,
+        "namespace": ns,
+        "service_accounts": [sa],
+        "env_vars": env_vars,
+        "image": pod_spec.get("containers", [{}])[0].get("image", "unknown"),
+    }
+
+
+def map_operator_rbac(service_accounts, operator_namespace):
+    """Trace the full RBAC graph for the operator's service accounts."""
+    try:
+        crb_output = subprocess.check_output(["kubectl", "get", "clusterrolebindings", "-o", "json"], stderr=subprocess.PIPE)
+        all_crbs = json.loads(crb_output).get("items", [])
+    except Exception:
+        all_crbs = []
+
+    try:
+        rb_output = subprocess.check_output(["kubectl", "get", "rolebindings", "-A", "-o", "json"], stderr=subprocess.PIPE)
+        all_rbs = json.loads(rb_output).get("items", [])
+    except Exception:
+        all_rbs = []
+
+    try:
+        cr_output = subprocess.check_output(["kubectl", "get", "clusterroles", "-o", "json"], stderr=subprocess.PIPE)
+        all_cluster_roles = {r["metadata"]["name"]: r for r in json.loads(cr_output).get("items", [])}
+    except Exception:
+        all_cluster_roles = {}
+
+    cluster_role_bindings = []
+    role_bindings = []
+    namespace_access = {}
+    dangerous_permissions = []
+
+    dangerous_resources = {"secrets", "clusterroles", "clusterrolebindings", "roles", "rolebindings"}
+    dangerous_subresources = {"pods/exec", "pods/attach"}
+
+    for crb in all_crbs:
+        for subject in crb.get("subjects", []):
+            if (subject.get("kind") == "ServiceAccount" and
+                    subject.get("name") in service_accounts and
+                    subject.get("namespace", "") == operator_namespace):
+                cr_name = crb.get("roleRef", {}).get("name", "")
+                cr = all_cluster_roles.get(cr_name, {})
+                rules = cr.get("rules", [])
+                cluster_role_bindings.append({
+                    "name": crb["metadata"]["name"],
+                    "cluster_role": cr_name,
+                    "rule_count": len(rules),
+                })
+                namespace_access["[cluster-wide]"] = namespace_access.get("[cluster-wide]", [])
+                for rule in rules:
+                    resources = rule.get("resources", [])
+                    verbs = rule.get("verbs", [])
+                    for res in resources:
+                        if res == "*" or "*" in verbs:
+                            dangerous_permissions.append({
+                                "resource": res, "verbs": verbs, "scope": "cluster-wide",
+                                "severity": "CRITICAL", "reason": "Wildcard access",
+                            })
+                        elif res.lower() in dangerous_resources and any(v in verbs for v in ["create", "update", "patch", "delete"]):
+                            dangerous_permissions.append({
+                                "resource": res, "verbs": verbs, "scope": "cluster-wide",
+                                "severity": "HIGH", "reason": "RBAC manipulation",
+                            })
+                        elif res.lower() == "secrets" and any(v in verbs for v in ["get", "list", "watch"]):
+                            dangerous_permissions.append({
+                                "resource": res, "verbs": verbs, "scope": "cluster-wide",
+                                "severity": "HIGH", "reason": "Cluster-wide secret read access",
+                            })
+                        elif res.lower() in dangerous_subresources:
+                            dangerous_permissions.append({
+                                "resource": res, "verbs": verbs, "scope": "cluster-wide",
+                                "severity": "HIGH", "reason": "Pod exec/attach access",
+                            })
+                break
+
+    for rb in all_rbs:
+        for subject in rb.get("subjects", []):
+            if (subject.get("kind") == "ServiceAccount" and
+                    subject.get("name") in service_accounts and
+                    subject.get("namespace", "") == operator_namespace):
+                rb_ns = rb.get("metadata", {}).get("namespace", "")
+                role_name = rb.get("roleRef", {}).get("name", "")
+                role_bindings.append({
+                    "name": rb["metadata"]["name"],
+                    "namespace": rb_ns,
+                    "role": role_name,
+                })
+                if rb_ns not in namespace_access:
+                    namespace_access[rb_ns] = []
+                namespace_access[rb_ns].append(f"via RoleBinding {rb['metadata']['name']}")
+                break
+
+    if operator_namespace not in namespace_access:
+        namespace_access[operator_namespace] = ["operator home namespace"]
+
+    return {
+        "cluster_role_bindings": cluster_role_bindings,
+        "role_bindings": role_bindings,
+        "namespace_access": namespace_access,
+        "dangerous_permissions": dangerous_permissions,
+    }
+
+
+def discover_operator_crds(operator_name, operator_namespace, csv_data=None):
+    """Find CRDs the operator owns."""
+    if csv_data:
+        owned = csv_data.get("spec", {}).get("customresourcedefinitions", {}).get("owned", [])
+        if owned:
+            return [{"name": c.get("name", ""), "kind": c.get("kind", ""), "scope": "Namespaced"} for c in owned]
+
+    try:
+        cmd = ["kubectl", "get", "crds", "-o", "json"]
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        crds = json.loads(output).get("items", [])
+    except Exception:
+        return []
+
+    owned = []
+    for crd in crds:
+        labels = crd.get("metadata", {}).get("labels", {})
+        name = crd.get("metadata", {}).get("name", "")
+        scope = crd.get("spec", {}).get("scope", "Namespaced")
+        label_key = f"operators.coreos.com/{operator_name}.{operator_namespace}"
+        if label_key in labels:
+            kind = crd.get("spec", {}).get("names", {}).get("kind", "")
+            owned.append({"name": name, "kind": kind, "scope": scope})
+
+    return owned
+
+
+def discover_operator_webhooks(operator_name, operator_namespace, csv_data=None):
+    """Find webhooks the operator registers."""
+    if csv_data:
+        wh_defs = csv_data.get("spec", {}).get("webhookdefinitions", [])
+        if wh_defs:
+            return {
+                "validating": [w for w in wh_defs if w.get("type") == "ValidatingAdmissionWebhook"],
+                "mutating": [w for w in wh_defs if w.get("type") == "MutatingAdmissionWebhook"],
+            }
+
+    validating = []
+    mutating = []
+    try:
+        cmd = ["kubectl", "get", "validatingwebhookconfigurations,mutatingwebhookconfigurations", "-o", "json"]
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        items = json.loads(output).get("items", [])
+        for item in items:
+            kind = item.get("kind", "")
+            for wh in item.get("webhooks", []):
+                svc = wh.get("clientConfig", {}).get("service", {})
+                if svc.get("namespace", "") == operator_namespace:
+                    entry = {"name": wh.get("name", ""), "service": f"{svc.get('namespace')}/{svc.get('name')}"}
+                    if "Validating" in kind:
+                        validating.append(entry)
+                    else:
+                        mutating.append(entry)
+    except Exception:
+        pass
+
+    return {"validating": validating, "mutating": mutating}
+
+
+def discover_operand_namespaces(crds_owned, operator_namespace):
+    """Find namespaces containing CRs managed by the operator."""
+    namespaces = {operator_namespace}
+    for crd in crds_owned[:20]:
+        try:
+            cmd = ["kubectl", "get", crd["name"], "-A", "--no-headers", "-o", "custom-columns=NS:.metadata.namespace"]
+            output = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=10)
+            for line in output.decode().strip().splitlines():
+                ns = line.strip()
+                if ns and ns != "<none>":
+                    namespaces.add(ns)
+        except Exception:
+            continue
+    return sorted(namespaces)
+
+
+def detect_rbac_drift(csv_data, actual_rbac):
+    """Compare CSV-declared permissions against actual RBAC."""
+    if not csv_data:
+        return []
+
+    install_spec = csv_data.get("spec", {}).get("install", {}).get("spec", {})
+    declared_perms = set()
+    for perm_block in install_spec.get("clusterPermissions", []) + install_spec.get("permissions", []):
+        for rule in perm_block.get("rules", []):
+            for group in rule.get("apiGroups", [""]):
+                for resource in rule.get("resources", []):
+                    for verb in rule.get("verbs", []):
+                        declared_perms.add((group, resource, verb))
+
+    actual_perms = set()
+    try:
+        for crb in actual_rbac.get("cluster_role_bindings", []):
+            cr_name = crb.get("cluster_role", "")
+            cmd = ["kubectl", "get", "clusterrole", cr_name, "-o", "json"]
+            output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+            cr = json.loads(output)
+            for rule in cr.get("rules", []):
+                for group in rule.get("apiGroups", [""]):
+                    for resource in rule.get("resources", []):
+                        for verb in rule.get("verbs", []):
+                            actual_perms.add((group, resource, verb))
+    except Exception:
+        return []
+
+    undeclared = actual_perms - declared_perms
+    drift = []
+    for group, resource, verb in sorted(undeclared):
+        drift.append({"api_group": group, "resource": resource, "verb": verb, "status": "UNDECLARED"})
+
+    return drift
+
+
+def assess_blast_radius(rbac, crds, webhooks, operand_namespaces):
+    """Rate the operator's blast radius."""
+    dangerous = rbac.get("dangerous_permissions", [])
+    has_critical = any(d["severity"] == "CRITICAL" for d in dangerous)
+    has_high = any(d["severity"] == "HIGH" for d in dangerous)
+    cluster_scoped_crds = [c for c in crds if c.get("scope") == "Cluster"]
+    has_webhooks = len(webhooks.get("validating", []) + webhooks.get("mutating", [])) > 0
+    ns_count = len(operand_namespaces)
+
+    if has_critical or (has_high and cluster_scoped_crds) or (has_high and has_webhooks):
+        return "CRITICAL"
+    elif has_high or ns_count > 3 or cluster_scoped_crds:
+        return "HIGH"
+    elif ns_count > 1:
+        return "MEDIUM"
+    return "LOW"
+
+
+def generate_operator_findings(operator_info):
+    """Convert operator analysis into the standard findings dict format."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    ns = operator_info.get("namespace", "unknown")
+    dep = operator_info.get("deployment", "unknown")
+    op_id = f"{ns}/{dep}"
+
+    for perm in operator_info.get("rbac", {}).get("dangerous_permissions", []):
+        res = perm["resource"]
+        verbs = ", ".join(perm["verbs"])
+        scope = perm["scope"]
+        reason = perm["reason"]
+
+        if "secret" in res.lower():
+            findings["CRITICAL"].append(
+                f"🚨 {op_id}: Operator SA can read secrets {scope} - {reason}"
+            )
+        elif res.lower() in ("clusterrolebindings", "clusterroles") and any(v in perm["verbs"] for v in ["create", "patch", "update"]):
+            findings["HIGH"].append(
+                f"⚠️  {op_id}: Operator SA can modify ClusterRoleBindings - RBAC manipulation risk"
+            )
+        elif perm["severity"] == "CRITICAL":
+            findings["CRITICAL"].append(
+                f"🚨 {op_id}: Operator SA has {reason} on {res} ({verbs}) {scope}"
+            )
+        elif perm["severity"] == "HIGH":
+            findings["HIGH"].append(
+                f"⚠️  {op_id}: Operator SA has {reason} on {res} ({verbs}) {scope}"
+            )
+
+    for crd in operator_info.get("crds_owned", []):
+        if crd.get("scope") == "Cluster":
+            findings["MEDIUM"].append(
+                f"⚠️  {op_id}: Manages cluster-scoped CRD '{crd['name']}' - Cluster-wide impact"
+            )
+
+    for drift in operator_info.get("rbac_drift", [])[:10]:
+        findings["HIGH"].append(
+            f"⚠️  {op_id}: RBAC drift - Undeclared permission: {drift['verb']} {drift['resource']} (not in CSV)"
+        )
+
+    sub = operator_info.get("supply_chain", {})
+    if sub.get("install_plan_approval") == "Automatic":
+        findings["MEDIUM"].append(
+            f"⚠️  {op_id}: OLM InstallPlan approval is Automatic - Untrusted upgrades auto-deploy"
+        )
+
+    return findings
+
+
+def format_operator_report(operator_info, full_output=False):
+    """Format operator access map as a human-readable report."""
+    lines = []
+    lines.append("=" * 70)
+    lines.append("OPERATOR ACCESS MAP")
+    lines.append("=" * 70)
+    lines.append("")
+    lines.append(f"Operator:        {operator_info.get('operator_name', 'unknown')}")
+    lines.append(f"Deployment:      {operator_info.get('deployment', 'unknown')}")
+    lines.append(f"Namespace:       {operator_info.get('namespace', 'unknown')}")
+    lines.append(f"ServiceAccount:  {', '.join(operator_info.get('service_accounts', []))}")
+    lines.append(f"Image:           {operator_info.get('image', 'unknown')}")
+    csv_name = operator_info.get("csv_name")
+    if csv_name:
+        lines.append(f"CSV:             {csv_name}")
+    lines.append(f"Blast Radius:    {operator_info.get('blast_radius', 'UNKNOWN')}")
+    lines.append("")
+
+    lines.append("-" * 70)
+    lines.append("Namespace Access Map")
+    lines.append("-" * 70)
+    ns_access = operator_info.get("rbac", {}).get("namespace_access", {})
+    for ns_name, access_list in sorted(ns_access.items()):
+        detail = ", ".join(access_list) if isinstance(access_list, list) else str(access_list)
+        lines.append(f"  {ns_name:<40} -- {detail}")
+    lines.append("")
+
+    crds = operator_info.get("crds_owned", [])
+    if crds:
+        cluster_crds = [c for c in crds if c.get("scope") == "Cluster"]
+        ns_crds = [c for c in crds if c.get("scope") != "Cluster"]
+        lines.append("-" * 70)
+        lines.append(f"CRDs Owned ({len(crds)} total, {len(cluster_crds)} cluster-scoped)")
+        lines.append("-" * 70)
+        for crd in crds:
+            scope_tag = " [CLUSTER]" if crd.get("scope") == "Cluster" else ""
+            lines.append(f"  - {crd['name']} ({crd.get('kind', '?')}){scope_tag}")
+        lines.append("")
+
+    webhooks = operator_info.get("webhooks", {})
+    wh_count = len(webhooks.get("validating", [])) + len(webhooks.get("mutating", []))
+    lines.append("-" * 70)
+    lines.append(f"Webhooks ({wh_count})")
+    lines.append("-" * 70)
+    if wh_count == 0:
+        lines.append("  None registered")
+    else:
+        for wh in webhooks.get("validating", []):
+            lines.append(f"  [Validating] {wh.get('name', '?')} -> {wh.get('service', '?')}")
+        for wh in webhooks.get("mutating", []):
+            lines.append(f"  [Mutating] {wh.get('name', '?')} -> {wh.get('service', '?')}")
+    lines.append("")
+
+    dangerous = operator_info.get("rbac", {}).get("dangerous_permissions", [])
+    if dangerous:
+        lines.append("-" * 70)
+        lines.append(f"Dangerous Permissions ({len(dangerous)})")
+        lines.append("-" * 70)
+        shown = set()
+        for perm in dangerous:
+            key = f"{perm['resource']}-{perm['scope']}"
+            if key not in shown:
+                shown.add(key)
+                verbs = ", ".join(perm["verbs"])
+                lines.append(f"  [{perm['severity']}] {perm['resource']} ({verbs}) - {perm['scope']} - {perm['reason']}")
+        lines.append("")
+
+    drift = operator_info.get("rbac_drift", [])
+    if drift:
+        limit = len(drift) if full_output else min(10, len(drift))
+        lines.append("-" * 70)
+        lines.append(f"RBAC Drift — CSV vs Actual ({len(drift)} undeclared permissions)")
+        lines.append("-" * 70)
+        for d in drift[:limit]:
+            lines.append(f"  UNDECLARED: {d['verb']} {d['api_group']}/{d['resource']}")
+        if not full_output and len(drift) > 10:
+            lines.append(f"  ... and {len(drift) - 10} more (use --full-output)")
+        lines.append("")
+
+    supply = operator_info.get("supply_chain", {})
+    if supply:
+        lines.append("-" * 70)
+        lines.append("Supply Chain")
+        lines.append("-" * 70)
+        lines.append(f"  Image:           {supply.get('image', operator_info.get('image', 'unknown'))}")
+        if supply.get("catalog_source"):
+            lines.append(f"  Catalog:         {supply['catalog_source']}")
+        if supply.get("channel"):
+            lines.append(f"  Channel:         {supply['channel']}")
+        approval = supply.get("install_plan_approval", "")
+        if approval:
+            warning = " [WARNING: auto-deploys untrusted code]" if approval == "Automatic" else ""
+            lines.append(f"  Install Plan:    {approval}{warning}")
+        lines.append("")
+
+    operand_ns = operator_info.get("operand_namespaces", [])
+    lines.append("-" * 70)
+    lines.append(f"Scan Scope ({len(operator_info.get('all_namespaces', operand_ns))} namespaces)")
+    lines.append("-" * 70)
+    for ns_name in operator_info.get("all_namespaces", operand_ns):
+        lines.append(f"  - {ns_name}")
+    lines.append("")
+    lines.append("=" * 70)
+
+    return "\n".join(lines)
 
 
 def format_recon_report(recon, namespace_info, include_guidance=True, full_output=False):
@@ -2664,6 +3176,16 @@ def classify_finding(message):
         return "K8S-SEC-011"
     elif "PULLPOLICY" in msg_upper or "PULL POLICY" in msg_upper:
         return "K8S-SEC-014"
+    elif "OPERATOR SA" in msg_upper and "SECRET" in msg_upper:
+        return "K8S-SEC-015"
+    elif "OPERATOR SA" in msg_upper and ("CLUSTERROLE" in msg_upper or "RBAC MANIPULATION" in msg_upper):
+        return "K8S-SEC-016"
+    elif "CLUSTER-SCOPED CRD" in msg_upper:
+        return "K8S-SEC-017"
+    elif "RBAC DRIFT" in msg_upper or "UNDECLARED PERMISSION" in msg_upper:
+        return "K8S-SEC-018"
+    elif "INSTALLPLAN" in msg_upper and "AUTOMATIC" in msg_upper:
+        return "K8S-SEC-019"
     return "K8S-SEC-999"
 
 
@@ -2714,6 +3236,11 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-012": "PermissiveSCC",
     "K8S-SEC-013": "WeakPodSecurityAdmission",
     "K8S-SEC-014": "InsecurePullPolicy",
+    "K8S-SEC-015": "OverpermissionedOperatorSA",
+    "K8S-SEC-016": "OperatorRBACManipulation",
+    "K8S-SEC-017": "ClusterScopedCRD",
+    "K8S-SEC-018": "OperatorRBACDrift",
+    "K8S-SEC-019": "AutomaticInstallPlan",
 }
 
 
@@ -2985,6 +3512,51 @@ def convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_me
             "help": {"text": "Use imagePullPolicy: Always with digest-pinned images, or IfNotPresent only with immutable tags."},
             "defaultConfiguration": {"level": "warning"},
             "properties": {"tags": ["security", "image", "supply-chain"]}
+        },
+        "K8S-SEC-015": {
+            "id": "K8S-SEC-015",
+            "name": "OverpermissionedOperatorSA",
+            "shortDescription": {"text": "Overpermissioned Operator Service Account"},
+            "fullDescription": {"text": "Operator service account has dangerous permissions such as cluster-wide secret access, wildcard resources, or pod exec."},
+            "help": {"text": "Restrict operator RBAC to only the resources and verbs it needs. Avoid wildcard permissions and cluster-wide secret access."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "operator", "rbac"]}
+        },
+        "K8S-SEC-016": {
+            "id": "K8S-SEC-016",
+            "name": "OperatorRBACManipulation",
+            "shortDescription": {"text": "Operator Can Manipulate RBAC"},
+            "fullDescription": {"text": "Operator service account can create or modify ClusterRoles and ClusterRoleBindings, enabling privilege escalation."},
+            "help": {"text": "Restrict RBAC manipulation permissions. Use resourceNames to limit which roles the operator can manage."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "operator", "rbac", "privilege-escalation"]}
+        },
+        "K8S-SEC-017": {
+            "id": "K8S-SEC-017",
+            "name": "ClusterScopedCRD",
+            "shortDescription": {"text": "Operator Owns Cluster-Scoped CRDs"},
+            "fullDescription": {"text": "Operator manages cluster-scoped Custom Resource Definitions, giving it cluster-wide impact through CRD instances."},
+            "help": {"text": "Prefer namespaced CRDs where possible. Review cluster-scoped CRD permissions and who can create instances."},
+            "defaultConfiguration": {"level": "warning"},
+            "properties": {"tags": ["security", "operator", "crd"]}
+        },
+        "K8S-SEC-018": {
+            "id": "K8S-SEC-018",
+            "name": "OperatorRBACDrift",
+            "shortDescription": {"text": "Operator RBAC Drift Detected"},
+            "fullDescription": {"text": "Operator has RBAC permissions in the cluster that exceed what is declared in its ClusterServiceVersion (CSV). This may indicate permission creep across upgrades."},
+            "help": {"text": "Audit operator RBAC against CSV declarations. Remove undeclared permissions or update the CSV."},
+            "defaultConfiguration": {"level": "warning"},
+            "properties": {"tags": ["security", "operator", "rbac", "compliance"]}
+        },
+        "K8S-SEC-019": {
+            "id": "K8S-SEC-019",
+            "name": "AutomaticInstallPlan",
+            "shortDescription": {"text": "Automatic Operator Install Plan Approval"},
+            "fullDescription": {"text": "OLM subscription uses Automatic install plan approval, meaning operator upgrades deploy without human review."},
+            "help": {"text": "Set installPlanApproval to Manual for production operators to prevent untrusted code from auto-deploying."},
+            "defaultConfiguration": {"level": "warning"},
+            "properties": {"tags": ["security", "operator", "supply-chain"]}
         },
     }
 
@@ -3327,6 +3899,12 @@ Examples:
         help="Skip cluster-scoped resources (use when you only have namespace-level permissions).",
     )
     parser.add_argument(
+        "--operator",
+        help="Scan by operator name (deployment name). Discovers all namespaces the operator touches "
+             "via RBAC, CRDs, and operands. Runs scans across all discovered namespaces. "
+             "Includes access mapping, RBAC drift detection, and supply chain assessment.",
+    )
+    parser.add_argument(
         "--all",
         action="store_true",
         help="Enable ALL scans (equivalent to --scan-pods --scan-logs). Recommended for comprehensive audits.",
@@ -3464,7 +4042,7 @@ Examples:
 
     # Validate offline-only mode
     if args.offline_only:
-        if not args.scan_logs and not args.scan_pods:
+        if not args.scan_logs and not args.scan_pods and not args.operator:
             print("❌ Error: --offline-only requires at least one of: --scan-logs, --scan-pods, --all", file=sys.stderr)
             sys.exit(1)
 
@@ -3524,6 +4102,158 @@ Examples:
         api_key = None
 
     scan_metadata = collect_scan_metadata(args, scan_start)
+
+    # OPERATOR MODE: Discover operator scope, then run scans across all discovered namespaces
+    if args.operator:
+        print(f"\n🔍 Discovering operator: {args.operator}", file=sys.stderr)
+
+        csv_data = get_csv_data(args.operator, args.namespace)
+        operator_info = discover_operator(args.operator)
+
+        rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
+        operator_info["rbac"] = rbac
+
+        operator_info["crds_owned"] = discover_operator_crds(
+            args.operator, operator_info["namespace"], csv_data
+        )
+        operator_info["webhooks"] = discover_operator_webhooks(
+            args.operator, operator_info["namespace"], csv_data
+        )
+        operator_info["operand_namespaces"] = discover_operand_namespaces(
+            operator_info["crds_owned"], operator_info["namespace"]
+        )
+
+        if csv_data:
+            operator_info["rbac_drift"] = detect_rbac_drift(csv_data, rbac)
+            operator_info["csv_name"] = csv_data.get("metadata", {}).get("name")
+            sub = csv_data.get("_subscription", {}).get("spec", {})
+            operator_info["supply_chain"] = {
+                "image": operator_info.get("image", "unknown"),
+                "catalog_source": sub.get("source", ""),
+                "channel": sub.get("channel", ""),
+                "install_plan_approval": sub.get("installPlanApproval", ""),
+            }
+        else:
+            operator_info["rbac_drift"] = []
+            operator_info["supply_chain"] = {"image": operator_info.get("image", "unknown")}
+
+        operator_info["blast_radius"] = assess_blast_radius(
+            rbac, operator_info["crds_owned"],
+            operator_info["webhooks"], operator_info["operand_namespaces"]
+        )
+
+        all_ns = set()
+        all_ns.add(operator_info["namespace"])
+        all_ns.update(operator_info["operand_namespaces"])
+        for rb in rbac.get("role_bindings", []):
+            all_ns.add(rb["namespace"])
+        operator_info["all_namespaces"] = sorted(all_ns)
+
+        print(format_operator_report(operator_info, full_output=args.full_output))
+
+        scan_metadata["scope"] = f"operator: {args.operator}"
+        scan_metadata["operator_namespaces"] = operator_info["all_namespaces"]
+
+        if not args.scan_pods and not args.scan_logs and not args.recon and not args.pods_only:
+            args.scan_pods = True
+            args.scan_logs = True
+            if not args.offline_only:
+                args.offline_only = True
+            print(f"ℹ️  Auto-enabling --scan-pods --scan-logs --offline-only for operator scan", file=sys.stderr)
+
+        print(f"📋 Scanning {len(operator_info['all_namespaces'])} namespaces: {', '.join(operator_info['all_namespaces'])}", file=sys.stderr)
+
+        all_pod_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        all_log_summary_parts = []
+        audit_warnings = []
+
+        for ns in operator_info["all_namespaces"]:
+            print(f"\n📍 Scanning namespace: {ns}", file=sys.stderr)
+
+            if args.scan_pods:
+                _, pod_findings, pod_warning = scan_pod_security(
+                    namespace=ns, full_output=args.full_output, max_pods=args.max_pods
+                )
+                if pod_warning:
+                    audit_warnings.append(f"{ns}: {pod_warning}")
+                for sev in all_pod_findings:
+                    all_pod_findings[sev].extend(pod_findings.get(sev, []))
+
+                _, netpol_f, _ = scan_network_policies(namespace=ns)
+                _, psa_f, _ = scan_psa_labels(namespace=ns)
+                _, scc_f, _ = scan_scc_usage(namespace=ns)
+                for extra in [netpol_f, psa_f, scc_f]:
+                    for sev in all_pod_findings:
+                        all_pod_findings[sev].extend(extra.get(sev, []))
+
+            if args.scan_logs:
+                log_summary_ns, _, log_warning = scan_logs(
+                    namespace=ns, log_tail=args.log_tail,
+                    parallel_workers=args.parallel_workers, max_pods=args.max_pods
+                )
+                if log_warning:
+                    audit_warnings.append(f"{ns}: {log_warning}")
+                if log_summary_ns:
+                    all_log_summary_parts.append(log_summary_ns)
+
+        operator_findings = generate_operator_findings(operator_info)
+        for sev in all_pod_findings:
+            all_pod_findings[sev].extend(operator_findings.get(sev, []))
+
+        log_summary = "\n".join(all_log_summary_parts)
+        namespace_info = f"Operator: {args.operator}"
+
+        total = sum(len(v) for v in all_pod_findings.values())
+        print(f"\n{'=' * 70}", file=sys.stderr)
+        print(f"OPERATOR SCAN COMPLETE: {total} findings across {len(operator_info['all_namespaces'])} namespaces", file=sys.stderr)
+        print(f"{'=' * 70}", file=sys.stderr)
+
+        if args.sarif:
+            sarif_output = convert_to_sarif(all_pod_findings, log_summary, namespace_info, scan_metadata)
+            try:
+                with open(args.sarif_output, "w") as f:
+                    json.dump(sarif_output, f, indent=2)
+                print(f"✅ SARIF report saved to: {args.sarif_output}", file=sys.stderr)
+            except IOError as e:
+                print(f"❌ Error saving SARIF: {e}", file=sys.stderr)
+
+        if args.json_output:
+            write_json_output(args, all_pod_findings, log_summary, namespace_info, scan_metadata)
+
+        if args.output:
+            try:
+                scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+                with open(args.output, "w") as f:
+                    f.write(format_operator_report(operator_info, full_output=args.full_output))
+                    f.write("\n\n")
+                    f.write(format_metadata_header(scan_metadata) + "\n")
+                    f.write(f"# Security Scan Results\n\n")
+                    for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+                        if all_pod_findings[sev]:
+                            f.write(f"\n### {sev} ({len(all_pod_findings[sev])} issues)\n\n")
+                            for finding in all_pod_findings[sev]:
+                                f.write(f"{finding}\n")
+                    if log_summary:
+                        f.write(f"\n---\n\n{log_summary}\n")
+                print(f"✅ Report saved to: {args.output}")
+            except IOError as e:
+                print(f"❌ Error saving report: {e}", file=sys.stderr)
+        else:
+            for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+                if all_pod_findings[sev]:
+                    print(f"\n### {sev} ({len(all_pod_findings[sev])} issues)\n")
+                    for finding in all_pod_findings[sev]:
+                        print(finding)
+            if log_summary:
+                print(f"\n---\n\n{log_summary}")
+
+        if args.fail_on:
+            should_fail, fail_msg = check_fail_on_policy(args.fail_on, all_pod_findings, log_summary)
+            if should_fail:
+                print(f"\n{fail_msg}", file=sys.stderr)
+                sys.exit(2)
+
+        sys.exit(0)
 
     # NAMESPACE-BATCHED MODE: Optimized for large cluster scans
     if args.namespace_batch:

@@ -374,5 +374,112 @@ def full_scan(
     return _make_envelope("full_scan", data, metadata, warnings)
 
 
+@mcp.tool()
+def scan_operator(
+    operator_name: str,
+    scan_pods: bool = True,
+    scan_logs: bool = True,
+    log_tail: int = 50,
+    max_pods: int = 0,
+) -> str:
+    """Discover an operator's full blast radius and scan all its namespaces.
+
+    Given an operator deployment name, discovers the operator's ServiceAccount,
+    RBAC access map (ClusterRoles, RoleBindings, dangerous permissions), owned CRDs,
+    registered webhooks, operand namespaces, RBAC drift (CSV vs actual), and supply
+    chain assessment. Then runs pod security and log scans across ALL discovered
+    namespaces. Works on both OpenShift (with OLM/CSV) and vanilla Kubernetes.
+    """
+    metadata = _collect_metadata(None, False)
+    warnings = []
+
+    csv_data = kr.get_csv_data(operator_name, None)
+    operator_info = kr.discover_operator(operator_name)
+
+    rbac = kr.map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
+    operator_info["rbac"] = rbac
+    operator_info["crds_owned"] = kr.discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
+    operator_info["webhooks"] = kr.discover_operator_webhooks(operator_name, operator_info["namespace"], csv_data)
+    operator_info["operand_namespaces"] = kr.discover_operand_namespaces(operator_info["crds_owned"], operator_info["namespace"])
+
+    if csv_data:
+        operator_info["rbac_drift"] = kr.detect_rbac_drift(csv_data, rbac)
+        operator_info["csv_name"] = csv_data.get("metadata", {}).get("name")
+        sub = csv_data.get("_subscription", {}).get("spec", {})
+        operator_info["supply_chain"] = {
+            "image": operator_info.get("image", "unknown"),
+            "catalog_source": sub.get("source", ""),
+            "channel": sub.get("channel", ""),
+            "install_plan_approval": sub.get("installPlanApproval", ""),
+        }
+    else:
+        operator_info["rbac_drift"] = []
+        operator_info["supply_chain"] = {"image": operator_info.get("image", "unknown")}
+
+    operator_info["blast_radius"] = kr.assess_blast_radius(
+        rbac, operator_info["crds_owned"], operator_info["webhooks"], operator_info["operand_namespaces"]
+    )
+
+    all_ns = set([operator_info["namespace"]])
+    all_ns.update(operator_info["operand_namespaces"])
+    for rb in rbac.get("role_bindings", []):
+        all_ns.add(rb["namespace"])
+    operator_info["all_namespaces"] = sorted(all_ns)
+
+    metadata["scope"] = f"operator: {operator_name}"
+    metadata["operator_namespaces"] = operator_info["all_namespaces"]
+
+    all_pod_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    all_log_exposures = []
+
+    for ns in operator_info["all_namespaces"]:
+        if scan_pods:
+            _, findings, warning = kr.scan_pod_security(namespace=ns, max_pods=max_pods)
+            if warning:
+                warnings.append(f"{ns}: {warning}")
+            for sev in all_pod_findings:
+                all_pod_findings[sev].extend(findings.get(sev, []))
+
+        if scan_logs:
+            summary, _, warning = kr.scan_logs(namespace=ns, log_tail=log_tail)
+            if warning:
+                warnings.append(f"{ns}: {warning}")
+            all_log_exposures.extend(_parse_log_exposures(summary))
+
+    operator_findings = kr.generate_operator_findings(operator_info)
+    for sev in all_pod_findings:
+        all_pod_findings[sev].extend(operator_findings.get(sev, []))
+
+    ns_info = f"Operator: {operator_name}"
+    pod_json = kr.convert_to_json(all_pod_findings, "", ns_info)
+
+    data = {
+        "operator": {
+            "name": operator_info["operator_name"],
+            "namespace": operator_info["namespace"],
+            "service_accounts": operator_info["service_accounts"],
+            "image": operator_info.get("image"),
+            "blast_radius": operator_info["blast_radius"],
+            "all_namespaces": operator_info["all_namespaces"],
+            "crds_owned": operator_info["crds_owned"],
+            "webhooks": operator_info["webhooks"],
+            "dangerous_permissions_count": len(operator_info["rbac"].get("dangerous_permissions", [])),
+            "rbac_drift_count": len(operator_info.get("rbac_drift", [])),
+            "supply_chain": operator_info.get("supply_chain", {}),
+        },
+        "pod_security": {
+            "findings": pod_json["findings"],
+            "counts": pod_json["summary"]["by_severity"],
+            "total_findings": pod_json["summary"]["total"],
+        },
+        "log_scan": {
+            "exposures": all_log_exposures,
+            "total_exposures": len(all_log_exposures),
+        },
+    }
+
+    return _make_envelope("scan_operator", data, metadata, warnings)
+
+
 if __name__ == "__main__":
     mcp.run(transport="stdio")
