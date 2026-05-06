@@ -12,122 +12,57 @@ Every feature across all phases is designed to work in both modes. CLI flags and
 
 ## Current State (v1.1.0)
 
-kubectl-recon is a OpenShift/Kubernetes security scanner with offline checks (40+ pod security rules, log secret scanning, event monitoring), AI-powered analysis via Gemini, SARIF/JSON/Markdown output, CI/CD pipeline gating (`--fail-on`), compliance framework mapping (CIS, NIST, NSA/CISA), and an MCP server for Claude integration.
+OpenShift/Kubernetes security scanner with:
+- **33 SARIF rules** (K8S-SEC-001 through K8S-SEC-033) covering pod security, RBAC, network policies, PSA, SCC, operator SA permissions, and active recon
+- **All checks run by default** — `--checks`/`--skip` for granular control
+- **Operator-aware scanning** — `--operator <name>` discovers all namespaces, maps RBAC, detects drift, assesses blast radius
+- **Active in-cluster recon** — `--active-recon` deploys ephemeral pod for metadata probing, egress testing, port scanning, TLS validation
+- **AI analysis** — Claude (via MCP plugin, 11 tools including `analyze`) or Gemini (via API)
+- **Compliance mapping** — NIST 800-53, FedRAMP, CIS, NSA/CISA with offline reference database
+- **Output formats** — `--format {markdown,json,sarif,all}` with nmap-style `-o basename` for all formats
+- **Pipeline gating** — `--fail-on {CRITICAL,HIGH,MEDIUM,LOW}` exits with code 2
+- **OpenShift-first** — prefers `oc`, supports SCCs, OLM CSVs, Routes
 
 ---
 
-## Phase 1: Operator-Aware Scanning (Next)
+## Implemented Features
 
-### Scan by Operator Name
+### Operator-Aware Scanning (was Phase 1) ✅
 
-Currently the tool targets namespaces (`-n production`). But operators span multiple namespaces — the operator pod runs in one namespace while it manages resources, watches CRDs, and holds RBAC across many others. Scanning a single namespace misses the full blast radius.
+`--operator <name>` discovers the operator's Deployment, ServiceAccount, RBAC graph, CRDs, webhooks, operand namespaces, RBAC drift (CSV vs actual), supply chain assessment, and blast radius. Scans all discovered namespaces. Works with `--recon` for operator-scoped attack surface mapping.
 
-```bash
-# Scan by operator name — automatically discovers all relevant namespaces
-oc recon --operator cluster-monitoring-operator
-oc recon --operator elasticsearch-operator --offline-only -o report.md
+**Not yet implemented from original plan:**
+- `--map-access` as standalone flag (access mapping is always included with `--operator`)
+- `--use-csv` flag (CSV is auto-detected)
+- Privilege escalation via CR creation analysis
+- Operand security posture comparison (operator vs operand privilege levels)
+- Operator dependency chain analysis
 
-# List what an operator can reach
-oc recon --operator cluster-monitoring-operator --map-access
-```
+### In-Cluster Active Recon (was Phase 6) ✅
 
-**Operator discovery:**
-1. Find the operator's Deployment/Pod by name, label (`app.kubernetes.io/name`), or CSV (ClusterServiceVersion) in OLM-managed clusters
-2. Identify the operator's ServiceAccount(s)
-3. Map the full scope from there
+`--active-recon` deploys an ephemeral pod and runs 8 checks: metadata service probing, SA token permissions, egress testing, kubelet API probing, cross-namespace access, TLS validation, plaintext service detection, undeclared open port scanning. `--dry-run` previews without deploying.
 
-**Namespace & access mapping (`--map-access`):**
+**Not yet implemented from original plan:**
+- mTLS enforcement verification
+- etcd probing
+- Service mesh sidecar detection and bypass testing
+- Operator-specific lateral movement checks (leader election, finalizer abuse, config injection, reconciliation trigger testing)
+- `--recon-namespace` (deploy in different namespace from target)
+- `--active-recon-scope` (limit check categories)
 
-Enumerate everywhere the operator has reach and how:
+### RBAC Scanning ✅
 
-| Access Vector | How to Discover | Example |
-|--------------|----------------|---------|
-| **Operator namespace** | Where the operator pod runs | `openshift-monitoring` |
-| **Operand namespaces** | Namespaces containing CRs the operator manages | `openshift-user-workload-monitoring` |
-| **RBAC grants** | ClusterRoleBindings and RoleBindings referencing the operator's SA | Read secrets in `kube-system`, patch deployments in `openshift-*` |
-| **CRD scope** | CRDs the operator owns (from CSV or CRD `.spec.group`) — cluster-scoped CRDs mean cluster-wide impact | `prometheuses.monitoring.coreos.com` |
-| **Watched namespaces** | Operator's `WATCH_NAMESPACE` env var, or CSV `spec.installModes` (OwnNamespace, SingleNamespace, MultiNamespace, AllNamespaces) | Watches all namespaces |
-| **Webhook reach** | ValidatingWebhookConfigurations / MutatingWebhookConfigurations the operator registers — these intercept API calls cluster-wide | Validates all Pod creates |
-| **Secret access** | Secrets the operator's SA can read across namespaces (potential credential exposure) | TLS certs in 5 namespaces |
-| **Network reach** | Services/endpoints the operator connects to (discovered from env vars, ConfigMaps, CRD specs) | Prometheus scrapes 12 namespaces |
+`scan_rbac()` checks for cluster-admin bindings, wildcard RBAC roles, SA secret access, pod exec permissions, and escalation verbs (bind/impersonate/escalate). SARIF rules K8S-SEC-030-033.
 
-**Output: operator access report**
-```
-Operator: cluster-monitoring-operator
-Namespace: openshift-monitoring
-ServiceAccount: cluster-monitoring-operator
+### Claude Code Plugin (MCP Server) ✅
 
-Namespace Access Map:
-  openshift-monitoring          — operator home, full access
-  openshift-user-workload-monitoring — manages Prometheus/Alertmanager operands
-  kube-system                   — reads endpoints, configmaps
-  openshift-config              — reads configmaps (cluster config)
-  openshift-config-managed      — reads configmaps
-  [cluster-wide]                — ClusterRole: monitoring-edit (get/list/watch on pods, services, endpoints in ALL namespaces)
-
-CRDs Owned (cluster-scoped):
-  - prometheuses.monitoring.coreos.com
-  - alertmanagers.monitoring.coreos.com
-  - servicemonitors.monitoring.coreos.com
-  - prometheusrules.monitoring.coreos.com
-
-Webhooks: none
-
-Blast Radius: HIGH — cluster-wide read access + manages operands in 2 namespaces
-```
-
-**When `--operator` is used with scan flags:**
-- Scans pods in ALL discovered namespaces (operator + operand namespaces)
-- Scans logs across all relevant namespaces
-- Recon mode maps the operator's full attack surface across namespace boundaries
-- Findings are grouped by namespace in the report
-
-**RBAC drift detection:**
-Compare the operator's declared permissions (from CSV `spec.install.spec.clusterPermissions`) against actual RBAC in the cluster. Operators accumulate permissions over upgrades that may not be cleaned up:
-```
-RBAC Drift:
-  DECLARED (CSV): get/list/watch pods, services, endpoints
-  ACTUAL (ClusterRole): get/list/watch/create/delete pods, services, endpoints, secrets
-  DRIFT: +create/delete on pods, services, endpoints; +full access to secrets (UNDECLARED)
-```
-
-**Operator supply chain assessment:**
-- Image source: is the operator from a certified/Red Hat catalog, community, or custom?
-- Image signature verification: is the operator image signed and verified?
-- Subscription channel: is it tracking `stable`, `fast`, or a development channel?
-- InstallPlan approval: `Automatic` (risky — untrusted code auto-deploys) vs `Manual`
-- Operator dependency chain: what other operators does it depend on? Compromising a dependency (e.g., cert-manager) compromises all dependents
-
-**Privilege escalation via CR creation:**
-If a user with limited RBAC can create Custom Resources that the operator reconciles, the operator acts on their behalf with the operator's own elevated privileges. Map which CRs trigger what actions:
-```
-Escalation Paths:
-  User creates ServiceMonitor CR → Operator creates RBAC (ClusterRole, ClusterRoleBinding) with its SA
-  User creates PrometheusRule CR → Operator writes to Prometheus config (potential injection)
-  User creates Alertmanager CR → Operator creates StatefulSet with secrets access
-```
-
-**Operand security posture:**
-The resources an operator creates (its operands) often have different — sometimes weaker — security posture than the operator itself. Scan operand pods and compare:
-- Does the operator create pods with more privileges than itself?
-- Are operand service accounts overpermissioned relative to their function?
-- Do operand pods mount secrets they don't need?
-
-**OpenShift OLM integration:**
-On OLM-managed clusters, the operator's ClusterServiceVersion (CSV) provides rich metadata:
-- `spec.installModes` — which namespace scopes are supported
-- `spec.install.spec.permissions` / `clusterPermissions` — declared RBAC
-- `spec.customresourcedefinitions.owned` — CRDs the operator manages
-- `spec.webhookdefinitions` — webhooks the operator registers
-
-```bash
-# Use OLM CSV as the source of truth
-oc recon --operator cluster-monitoring-operator --use-csv
-```
+11 tools: scan_pods, scan_logs, check_events, scan_network_policies, scan_rbac, recon, get_cluster_info, full_scan, analyze, scan_operator, active_recon. The `analyze` tool provides the same compliance context and analysis framework as the Gemini prompt for report parity.
 
 ---
 
-## Phase 2: Finding Management
+---
+
+## Phase 1: Finding Management (Next)
 
 ### Mute / Ignore / Acknowledge Findings
 
@@ -161,7 +96,7 @@ rules:
 
 ---
 
-## Phase 3: Issue Tracker Integration
+## Phase 2: Issue Tracker Integration
 
 ### JIRA Integration
 
@@ -214,11 +149,11 @@ export JIRA_TOKEN="your-api-token"
 export JIRA_PAT="your-personal-access-token"
 ```
 
-**Depends on:** Phase 2 (finding management / `.recon-ignore`)
+**Depends on:** Phase 1 (finding management / `.recon-ignore`)
 
 ---
 
-## Phase 4: Baseline Comparison & Trending
+## Phase 3: Baseline Comparison & Trending
 
 ### Delta Reporting
 
@@ -246,7 +181,7 @@ oc recon -n production --offline-only --baseline baseline.json -o delta-report.m
 
 ---
 
-## Phase 5: Custom Rules & Policy Engine
+## Phase 4: Custom Rules & Policy Engine
 
 ### User-Defined Security Rules
 
@@ -280,111 +215,13 @@ rules:
 
 **When to build:** Only when organizations need checks that don't fit the built-in rules. The built-in checks cover the 80% case.
 
----
-
-## Phase 6: In-Cluster Active Reconnaissance
-
-### Ephemeral Recon Pod
-
-Deploy a short-lived container into the target namespace to perform active checks from inside the cluster network — the attacker's perspective that external scanning can never replicate.
-
-```bash
-oc recon -n production --active-recon
-oc recon -n production --active-recon --recon-image registry.company.com/recon-tools:latest
-```
-
-**How it works:**
-1. Deploys an ephemeral pod (using `kubectl run --rm -i --restart=Never`) with a minimal recon image
-2. Runs active checks from inside the namespace's network context
-3. Streams results back to the scanner
-4. Pod auto-deletes on completion (or on timeout)
-5. Uses the namespace's default ServiceAccount (or `--recon-sa` to specify one) to test actual permissions
-
-**Active checks performed from inside the cluster:**
-
-*Network & Service Discovery:*
-- **Internal port scanning** — discover services reachable from the namespace (TCP connect scan, not SYN)
-- **Cross-namespace service access** — attempt connections to services in other namespaces to verify network segmentation
-- **DNS enumeration** — resolve internal service names, wildcard DNS, discover cross-namespace service visibility
-- **Network policy enforcement verification** — attempt connections to services that should be blocked by NetworkPolicies, confirming policies are enforced (not just declared)
-- **Egress testing** — test outbound internet access and which external endpoints are reachable (can the operator phone home to arbitrary hosts?)
-
-*Cryptography & TLS:*
-- **Internal TLS validation** — check certificate chains, expiry, cipher suites, and protocol versions on service-to-service communication
-- **mTLS enforcement** — verify mutual TLS is required (not just offered) between services, especially for service mesh configurations
-- **Certificate authority trust** — identify what CAs are trusted inside the pod and whether custom/internal CAs are properly configured
-- **Plaintext service detection** — flag internal services accepting unencrypted connections (HTTP, unencrypted Redis/Postgres/AMQP)
-
-*Cloud & Infrastructure:*
-- **Cloud metadata service probing** — test access to provider metadata endpoints (AWS 169.254.169.254 + IMDSv2, Azure IMDS 169.254.169.254, GCP metadata.google.internal)
-- **Credential harvesting from metadata** — if metadata is accessible, check for IAM role credentials, instance identity tokens, project metadata
-- **Kubernetes API access from pod** — test what the in-pod service account token can reach on the API server (compare actual vs declared RBAC)
-- **kubelet API probing** — attempt to reach the kubelet read-only port (10255) and read-write port (10250) from within the pod
-- **etcd probing** — test if etcd endpoints (2379/2380) are reachable from the namespace
-
-*Operator-Specific Lateral Movement:*
-- **Operator CRD enumeration** — list Custom Resource Definitions the operator manages and test if the recon pod can read/modify them
-- **Operator webhook endpoints** — identify and probe admission/conversion webhooks the operator exposes (misconfigured webhooks = cluster-wide impact)
-- **Conversion webhook exploitation** — CRD version conversion webhooks handle all resource migration; a compromised webhook can modify any resource being converted
-- **Shared secret access** — test if secrets from other namespaces are accessible (e.g., via overpermissioned ClusterRoles the operator uses)
-- **Operator service account impersonation** — if the operator's SA has impersonation rights, test what identities it can assume
-- **Cross-namespace resource access** — test if the operator's RBAC grants read/write to resources in namespaces it shouldn't touch
-- **Leader election hijacking** — the operator's leader election lease (ConfigMap or Lease object) may be writable; hijacking it can disrupt HA or inject a rogue leader
-- **Finalizer abuse** — test if the recon pod can add/modify finalizers on resources the operator manages; finalizers can block deletion (DoS) or trigger unexpected reconciliation loops
-- **Operator config injection** — test if ConfigMaps/Secrets the operator reads for configuration are writable; modifying them can change operator behavior (e.g., change a registry URL, disable TLS verification, alter reconciliation parameters)
-- **Reconciliation trigger testing** — create/modify a CR and observe what resources the operator creates in response; map the blast radius of a single CR change (does one ServiceMonitor CR cause the operator to create ClusterRoles?)
-
-*Runtime Environment:*
-- **Mounted filesystem inspection** — enumerate what's actually mounted in the pod (hostPath leaks, projected volumes, configmaps with sensitive data)
-- **Environment variable enumeration** — check for credentials, API keys, connection strings injected via env vars
-- **Process namespace visibility** — if hostPID is shared, enumerate visible host processes
-- **Container runtime socket access** — test if Docker/CRI-O/containerd sockets are reachable
-- **Kernel capability testing** — probe which Linux capabilities the container actually has at runtime (vs what the spec declares)
-- **Writable path discovery** — find writable directories that could be used for persistence or payload staging
-
-*Service Mesh & Proxy:*
-- **Sidecar detection** — identify injected sidecars (Envoy, Istio, Linkerd) and their configuration
-- **Sidecar bypass testing** — test if traffic can bypass the service mesh proxy (direct pod IP vs service name)
-- **Proxy admin endpoint access** — check if sidecar admin endpoints (Envoy :15000, Istio :15020) are accessible and what they expose
-
-**Recon pod spec:**
-- Image: configurable, defaults to a minimal image with `curl`, `nmap`, `openssl`, `nslookup`
-- Resources: strict limits (100m CPU, 128Mi memory)
-- Security: `runAsNonRoot`, drop ALL capabilities, read-only root filesystem
-- Timeout: configurable, defaults to 120 seconds
-- Cleanup: `--restart=Never` + `activeDeadlineSeconds` ensures cleanup even on crash
-
-**Safety controls:**
-- `--dry-run` flag to show the pod spec without deploying
-- No exploitation — only TCP connect, DNS, TLS, and HTTP probes
-- Audit log entry: the pod creation is logged in cluster audit logs
-- Requires explicit `--active-recon` flag (never runs by default)
-- Optional `--recon-namespace` to deploy in a separate namespace from the target
-- `--active-recon-scope` to limit which check categories run (e.g., `--active-recon-scope network,tls` to skip cloud metadata probing)
-
-**New SARIF rules:**
-- K8S-SEC-020: `MetadataServiceAccessible` — cloud metadata endpoint reachable from pod
-- K8S-SEC-021: `WeakInternalTLS` — expired certs, weak ciphers, no mTLS on internal services
-- K8S-SEC-022: `NetworkPolicyBypass` — connections succeed that NetworkPolicies should block
-- K8S-SEC-023: `ExcessiveServiceAccountPermissions` — SA token has more access than expected
-- K8S-SEC-024: `CrossNamespaceAccess` — pod can reach services or resources in other namespaces it shouldn't
-- K8S-SEC-025: `PlaintextInternalService` — internal service accepts unencrypted connections
-- K8S-SEC-026: `KubeletAPIAccessible` — kubelet API reachable from pod
-- K8S-SEC-027: `UnrestrictedEgress` — pod has unrestricted outbound internet access
-- K8S-SEC-028: `SidecarBypass` — traffic can bypass service mesh proxy
-- K8S-SEC-029: `OperatorCRDExposure` — operator CRDs readable/writable from unauthorized context
-
-**Depends on:** Phase 2 (finding management), Phase 4 (baseline comparison for before/after NetworkPolicy deployment)
-
----
-
-## Phase 7: Agentic Penetration Testing
+## Phase 5: Agentic Penetration Testing
 
 ### Verification Agent
 
 After identifying potential issues, have the agent attempt safe verification:
 
-- `kubectl auth can-i` checks to verify RBAC findings
+- `oc auth can-i` checks to verify RBAC findings
 - DNS resolution of ingress hosts to confirm exposure
 - Service port probing (TCP connect only, no exploitation)
 - Token permission enumeration for discovered service accounts
@@ -415,7 +252,7 @@ Assess what happens when the operator is disrupted:
 - Can resource starvation of the operator pod (no resource limits) be used as a DoS vector?
 - Does the operator handle its own restart gracefully (idempotent reconciliation)?
 
-**Depends on:** MCP server (already built), Phase 2 (finding management), Phase 6 (active recon)
+**Depends on:** MCP server (already built), Phase 1 (finding management), active recon (already built)
 
 ---
 
