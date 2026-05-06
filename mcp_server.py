@@ -208,6 +208,58 @@ def check_events(
 
 
 @mcp.tool()
+def scan_network_policies(
+    namespace: str | None = None,
+    all_namespaces: bool = False,
+) -> str:
+    """Scan for missing or incomplete NetworkPolicy coverage.
+
+    Checks whether namespaces have NetworkPolicies defined and whether
+    a default-deny policy exists. Also checks Pod Security Admission
+    labels on namespaces and OpenShift SCC usage on pods.
+    """
+    metadata = _collect_metadata(namespace, all_namespaces)
+    warnings = []
+
+    netpol_summary, netpol_findings, netpol_warning = kr.scan_network_policies(
+        namespace=namespace, all_namespaces=all_namespaces,
+    )
+    if netpol_warning:
+        warnings.append(netpol_warning)
+
+    psa_summary, psa_findings, psa_warning = kr.scan_psa_labels(
+        namespace=namespace, all_namespaces=all_namespaces,
+    )
+    if psa_warning:
+        warnings.append(psa_warning)
+
+    scc_summary, scc_findings, scc_warning = kr.scan_scc_usage(
+        namespace=namespace, all_namespaces=all_namespaces,
+    )
+    if scc_warning:
+        warnings.append(scc_warning)
+
+    all_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    for extra in [netpol_findings, psa_findings, scc_findings]:
+        for sev in all_findings:
+            all_findings[sev].extend(extra.get(sev, []))
+
+    ns_info = _namespace_info(namespace, all_namespaces)
+    json_result = kr.convert_to_json(all_findings, "", ns_info)
+
+    data = {
+        "network_policies": netpol_summary,
+        "pod_security_admission": psa_summary,
+        "scc_usage": scc_summary,
+        "findings": json_result["findings"],
+        "counts": json_result["summary"]["by_severity"],
+        "total_findings": json_result["summary"]["total"],
+    }
+
+    return _make_envelope("scan_network_policies", data, metadata, warnings)
+
+
+@mcp.tool()
 def recon(
     namespace: str | None = None,
     all_namespaces: bool = False,
