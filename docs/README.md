@@ -109,7 +109,7 @@ Do you have an API key?
 ├─ No → Use --offline-only or --recon
 └─ Yes
    ├─ Need RBAC/NetworkPolicy analysis?
-   │  ├─ Yes → Use full audit (--all)
+   │  ├─ Yes → Use full audit (--comprehensive)
    │  └─ No → Use --pods-only
    └─ For CI/CD?
       └─ Use --offline-only --format sarif
