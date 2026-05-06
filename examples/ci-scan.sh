@@ -8,7 +8,7 @@ set -e
 NAMESPACE="${NAMESPACE:-production}"
 OUTPUT_DIR="${OUTPUT_DIR:-./security-reports}"
 DATE=$(date +%Y%m%d-%H%M%S)
-FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-true}"
+FAIL_SEVERITY="${FAIL_SEVERITY:-CRITICAL}"
 
 # Colors for output
 RED='\033[0;31m'
@@ -21,6 +21,7 @@ echo "Kubernetes Security Scan"
 echo "========================================"
 echo "Namespace: $NAMESPACE"
 echo "Date: $DATE"
+echo "Fail threshold: $FAIL_SEVERITY"
 echo "========================================"
 echo ""
 
@@ -34,98 +35,39 @@ if [ ! -f "kubectl-recon.py" ]; then
     chmod +x kubectl-recon.py
 fi
 
-# Run security scan with SARIF output
+# Run security scan — produces SARIF, JSON, and markdown in a single pass
 echo "Running security scan..."
 python3 kubectl-recon.py \
     -n "$NAMESPACE" \
     --all \
     --offline-only \
-    --sarif \
-    -o "$OUTPUT_DIR/results-${DATE}.sarif"
-
-echo ""
-echo "SARIF report generated: $OUTPUT_DIR/results-${DATE}.sarif"
-
-# Generate human-readable report
-echo "Generating detailed report..."
-python3 kubectl-recon.py \
-    -n "$NAMESPACE" \
-    --all \
-    --offline-only \
     --verbose \
-    -o "$OUTPUT_DIR/report-${DATE}.md"
+    --sarif-output "$OUTPUT_DIR/results-${DATE}.sarif" \
+    --json-output "$OUTPUT_DIR/results-${DATE}.json" \
+    -o "$OUTPUT_DIR/report-${DATE}.md" \
+    --fail-on "$FAIL_SEVERITY"
 
-echo "Detailed report generated: $OUTPUT_DIR/report-${DATE}.md"
-echo ""
-
-# Parse SARIF and generate summary
-if command -v jq &> /dev/null; then
-    echo "========================================"
-    echo "Scan Results Summary"
-    echo "========================================"
-
-    SARIF_FILE="$OUTPUT_DIR/results-${DATE}.sarif"
-
-    TOTAL=$(jq '.runs[0].results | length' "$SARIF_FILE")
-    CRITICAL=$(jq '[.runs[0].results[] | select(.properties.severity=="CRITICAL")] | length' "$SARIF_FILE")
-    HIGH=$(jq '[.runs[0].results[] | select(.properties.severity=="HIGH")] | length' "$SARIF_FILE")
-    MEDIUM=$(jq '[.runs[0].results[] | select(.properties.severity=="MEDIUM")] | length' "$SARIF_FILE")
-    LOW=$(jq '[.runs[0].results[] | select(.properties.severity=="LOW")] | length' "$SARIF_FILE")
-
-    echo "Total findings: $TOTAL"
-    echo ""
-
-    if [ "$CRITICAL" -gt 0 ]; then
-        echo -e "${RED}🚨 CRITICAL: $CRITICAL${NC}"
-    else
-        echo -e "${GREEN}✅ CRITICAL: 0${NC}"
-    fi
-
-    if [ "$HIGH" -gt 0 ]; then
-        echo -e "${YELLOW}⚠️  HIGH: $HIGH${NC}"
-    else
-        echo -e "${GREEN}✅ HIGH: 0${NC}"
-    fi
-
-    echo "📊 MEDIUM: $MEDIUM"
-    echo "ℹ️  LOW: $LOW"
-    echo ""
-
-    # List critical issues if any
-    if [ "$CRITICAL" -gt 0 ]; then
-        echo "========================================"
-        echo "Critical Issues Details"
-        echo "========================================"
-        jq -r '.runs[0].results[] | select(.properties.severity=="CRITICAL") | "- \(.ruleId): \(.message.text) (\(.locations[0].logicalLocations[0].name))"' "$SARIF_FILE"
-        echo ""
-    fi
-
-    # Fail build if configured
-    if [ "$FAIL_ON_CRITICAL" = "true" ] && [ "$CRITICAL" -gt 0 ]; then
-        echo -e "${RED}========================================"
-        echo "BUILD FAILED: Critical issues found!"
-        echo "========================================${NC}"
-        echo ""
-        echo "Please review the security report and fix critical issues before proceeding."
-        echo "Report: $OUTPUT_DIR/report-${DATE}.md"
-        exit 1
-    fi
-
-    if [ "$CRITICAL" -eq 0 ] && [ "$HIGH" -eq 0 ]; then
-        echo -e "${GREEN}========================================"
-        echo "✅ Security scan PASSED!"
-        echo "========================================${NC}"
-    else
-        echo -e "${YELLOW}========================================"
-        echo "⚠️  Security scan completed with warnings"
-        echo "========================================${NC}"
-    fi
-else
-    echo "⚠️  jq not found. Install jq for detailed summary."
-    echo "Results saved to: $OUTPUT_DIR/results-${DATE}.sarif"
-fi
+SCAN_EXIT=$?
 
 echo ""
 echo "Reports saved to: $OUTPUT_DIR/"
-echo "- SARIF: results-${DATE}.sarif"
+echo "- SARIF:    results-${DATE}.sarif"
+echo "- JSON:     results-${DATE}.json"
 echo "- Markdown: report-${DATE}.md"
+
+if [ $SCAN_EXIT -eq 2 ]; then
+    echo -e "${RED}========================================"
+    echo "BUILD FAILED: Findings at $FAIL_SEVERITY or above!"
+    echo "========================================${NC}"
+    echo ""
+    echo "Review the report and fix issues before proceeding."
+    echo "Report: $OUTPUT_DIR/report-${DATE}.md"
+    exit 1
+elif [ $SCAN_EXIT -ne 0 ]; then
+    echo -e "${RED}Scan encountered an error (exit code $SCAN_EXIT)${NC}"
+    exit $SCAN_EXIT
+else
+    echo -e "${GREEN}========================================"
+    echo "Security scan PASSED!"
+    echo "========================================${NC}"
+fi
