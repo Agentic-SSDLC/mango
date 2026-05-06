@@ -265,7 +265,7 @@ Check:
 - Namespace name is correct
 - Pods are running (not pending/failed)
 - RBAC permissions are sufficient
-- Using `--all` or `--scan-pods` flag
+- Using `--comprehensive` or `--scan-pods` flag
 
 ## Need Help?
 

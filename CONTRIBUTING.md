@@ -150,7 +150,6 @@ kubectl-recon/
 
 - [ ] Additional security checks for pod security scanning
 - [ ] Support for more CI/CD platforms (CircleCI, Travis, etc.)
-- [ ] JSON output format option
 - [ ] HTML report generation
 - [ ] Baseline comparison (compare two scans)
 - [ ] Custom check definitions (user-defined security rules)

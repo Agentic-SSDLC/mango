@@ -11,7 +11,9 @@ kubectl-recon/
 ├── LICENSE                        # Project license
 ├── MANIFEST.in                    # Package distribution manifest
 ├── .gitignore                     # Git ignore patterns
+├── .mcp.json                     # MCP server configuration
 ├── kubectl-recon.py              # Main script
+├── mcp_server.py                 # MCP server (8 tools for AI assistant integration)
 │
 ├── docs/                          # Detailed documentation
 │   ├── README.md                  # Documentation index
@@ -41,7 +43,9 @@ kubectl-recon/
 - **LICENSE** - MIT License (or your chosen license)
 - **MANIFEST.in** - Specifies files to include in distribution packages
 - **.gitignore** - Files and directories to ignore in git
+- **.mcp.json** - Configuration for the MCP (Model Context Protocol) server
 - **kubectl-recon.py** - The main executable script
+- **mcp_server.py** - MCP server exposing 8 tools for AI assistant integration
 
 ### docs/
 

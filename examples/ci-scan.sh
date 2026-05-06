@@ -35,16 +35,15 @@ if [ ! -f "kubectl-recon.py" ]; then
     chmod +x kubectl-recon.py
 fi
 
-# Run security scan — produces SARIF, JSON, and markdown in a single pass
+# Run security scan — produces SARIF, JSON, and markdown in a single pass (nmap -oA style)
 echo "Running security scan..."
 python3 kubectl-recon.py \
     -n "$NAMESPACE" \
     --comprehensive \
     --offline-only \
     --verbose \
-    --format sarif -o "$OUTPUT_DIR/results-${DATE}.sarif" \
-    --format json -o "$OUTPUT_DIR/results-${DATE}.json" \
-    -o "$OUTPUT_DIR/report-${DATE}.md" \
+    --format all \
+    -o "$OUTPUT_DIR/results-${DATE}" \
     --fail-on "$FAIL_SEVERITY"
 
 SCAN_EXIT=$?
@@ -53,7 +52,7 @@ echo ""
 echo "Reports saved to: $OUTPUT_DIR/"
 echo "- SARIF:    results-${DATE}.sarif"
 echo "- JSON:     results-${DATE}.json"
-echo "- Markdown: report-${DATE}.md"
+echo "- Markdown: results-${DATE}.md"
 
 if [ $SCAN_EXIT -eq 2 ]; then
     echo -e "${RED}========================================"
@@ -61,7 +60,7 @@ if [ $SCAN_EXIT -eq 2 ]; then
     echo "========================================${NC}"
     echo ""
     echo "Review the report and fix issues before proceeding."
-    echo "Report: $OUTPUT_DIR/report-${DATE}.md"
+    echo "Report: $OUTPUT_DIR/results-${DATE}.md"
     exit 1
 elif [ $SCAN_EXIT -ne 0 ]; then
     echo -e "${RED}Scan encountered an error (exit code $SCAN_EXIT)${NC}"

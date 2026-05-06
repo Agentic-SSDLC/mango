@@ -9,7 +9,7 @@ This guide clearly explains what gets analyzed depending on which flags you use.
 | `kubectl recon -n ns` | ❌ | ❌ | ✅ | ✅ | Required |
 | `kubectl recon -n ns --scan-pods` | ✅ | ❌ | ✅ | ✅ | Required |
 | `kubectl recon -n ns --scan-logs` | ❌ | ✅ | ✅ | ✅ | Required |
-| `kubectl recon -n ns --all` ⭐ | ✅ | ✅ | ✅ | ✅ | Required |
+| `kubectl recon -n ns --comprehensive` ⭐ | ✅ | ✅ | ✅ | ✅ | Required |
 | `kubectl recon -n ns --pods-only` | ✅ | ❌ | ❌ | ✅ | Required |
 | `kubectl recon -n ns --comprehensive --offline-only` | ✅ | ✅ | ❌ | ❌ | Not needed |
 | `kubectl recon -n ns --recon` | ❌ | ❌ | Limited | ❌ | Not needed |
@@ -135,7 +135,7 @@ CRITICAL: Credentials are being logged in plaintext!
 
 ---
 
-### 4. Comprehensive Audit (--all) ⭐
+### 4. Comprehensive Audit (--comprehensive) ⭐
 
 ```bash
 kubectl recon -n production --comprehensive
@@ -206,8 +206,8 @@ kubectl recon -n production --comprehensive --offline-only --verbose
 ```
 
 **What Gets Analyzed:**
-- ✅ **Pod Security**: All 40+ checks (if --scan-pods or --all)
-- ✅ **Logs**: Pattern matching (if --scan-logs or --all)
+- ✅ **Pod Security**: All 40+ checks (if --scan-pods or --comprehensive)
+- ✅ **Logs**: Pattern matching (if --scan-logs or --comprehensive)
 - ✅ **Events**: Warning events
 - ✅ **Enhanced Explanations**: With --verbose flag
 
@@ -292,14 +292,14 @@ kubectl recon -n production --recon
 
 ## Common Questions
 
-**Q: What's the difference between basic mode and --all?**
+**Q: What's the difference between basic mode and --comprehensive?**
 
 | Mode | Command | What's Analyzed |
 |------|---------|-----------------|
 | **Basic** | `kubectl recon -n ns` | Just Kubernetes resources (RBAC, NetworkPolicies, Services, etc.) |
-| **--all** | `kubectl recon -n ns --all` | Resources + Pod Security + Log Scanning |
+| **--comprehensive** | `kubectl recon -n ns --comprehensive` | Resources + Pod Security + Log Scanning |
 
-**Q: Why would I use basic mode instead of --all?**
+**Q: Why would I use basic mode instead of --comprehensive?**
 - Faster (no pod/log scanning)
 - Cheaper (less API tokens)
 - When you only care about RBAC/NetworkPolicy issues
@@ -319,7 +319,7 @@ kubectl recon -n production --recon
 - CRDs, Webhooks
 - See full list above
 
-**Q: Do I always need --all?**
+**Q: Do I always need --comprehensive?**
 - No! Use basic mode for quick RBAC/NetworkPolicy reviews
 - Use --pods-only for pod-focused audits
 - Use --comprehensive for comprehensive compliance audits

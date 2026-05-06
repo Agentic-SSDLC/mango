@@ -26,7 +26,7 @@ That's it! No need to specify flags - the tool detects your cluster size and opt
 
 **What happened:**
 - ✅ Detected 45 pods (small cluster)
-- ✅ Auto-enabled `--all` for comprehensive scanning
+- ✅ Auto-enabled `--comprehensive` for comprehensive scanning
 - ✅ Standard mode (no batching needed for small cluster)
 - ✅ Default 10 parallel workers
 
@@ -54,7 +54,7 @@ kubectl recon -A --comprehensive -o cluster-scan.md
 
 **What happened:**
 - ✅ Detected 150 pods (medium cluster)
-- ✅ Auto-enabled `--all` for comprehensive scanning
+- ✅ Auto-enabled `--comprehensive` for comprehensive scanning
 - ✅ Auto-enabled `--offline-only` (AI doesn't scale well past 100 pods)
 - ✅ Auto-tuned workers to 15 for better performance
 
@@ -98,7 +98,7 @@ kubectl recon -A --comprehensive --offline-only --parallel-workers 15 -o cluster
 
 **What happened:**
 - ✅ Detected 350 pods (large cluster)
-- ✅ Auto-enabled `--all` for comprehensive scanning
+- ✅ Auto-enabled `--comprehensive` for comprehensive scanning
 - ✅ Auto-enabled `--offline-only` (AI doesn't scale)
 - ✅ Auto-enabled `--namespace-batch` (5-10x faster for 200+ pods)
 - ✅ Auto-tuned workers to 15
@@ -138,7 +138,7 @@ kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-wor
 
 **What happened:**
 - ✅ Detected 750 pods (very large cluster)
-- ✅ Auto-enabled `--all` for comprehensive scanning
+- ✅ Auto-enabled `--comprehensive` for comprehensive scanning
 - ✅ Auto-enabled `--offline-only` (AI doesn't scale)
 - ✅ Auto-enabled `--namespace-batch` (essential for this size)
 - ✅ Auto-tuned workers to 20 (maximum parallelization)
@@ -250,7 +250,7 @@ Smart defaults are **NOT** applied when:
 1. You specify any scan flag explicitly:
    - `--scan-pods`
    - `--scan-logs`
-   - `--all`
+   - `--comprehensive`
    - `--pods-only`
    - `--recon`
    - `--offline-only`
@@ -290,11 +290,11 @@ A: Yes! The tool prints them:
 
 **Q: Will smart defaults enable AI analysis for small clusters?**
 
-A: No, smart defaults only enable `--all` (scanning). For AI analysis, you need to have your API key configured. For clusters < 100 pods, AI analysis is enabled if you have an API key. For clusters >= 100 pods, AI is auto-disabled because it's too slow.
+A: No, smart defaults only enable `--comprehensive` (scanning). For AI analysis, you need to have your API key configured. For clusters < 100 pods, AI analysis is enabled if you have an API key. For clusters >= 100 pods, AI is auto-disabled because it's too slow.
 
 **Q: Can I force AI for a large cluster?**
 
-A: Yes, specify `--all` explicitly (without `--offline-only`):
+A: Yes, specify `--comprehensive` explicitly (without `--offline-only`):
 ```bash
 kubectl recon -A --comprehensive -o scan.md
 ```

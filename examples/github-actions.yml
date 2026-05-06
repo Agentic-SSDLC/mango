@@ -64,9 +64,8 @@ jobs:
             --comprehensive \
             --offline-only \
             --verbose \
-            --format sarif -o results.sarif \
-            --format json -o results.json \
-            -o security-report.md \
+            --format all \
+            -o results \
             --fail-on CRITICAL
         continue-on-error: true
 
@@ -84,7 +83,7 @@ jobs:
           path: |
             results.sarif
             results.json
-            security-report.md
+            results.md
           retention-days: 30
         if: always()
 
