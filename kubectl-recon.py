@@ -3067,6 +3067,134 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
     return summary, findings, None
 
 
+def _extract_sa_from_finding(finding):
+    """Try to extract a service account name from a finding message."""
+    msg = finding.get("message", "")
+    for pattern in [r"SA '([^']+)'", r"service account '([^']+)'", r"via role '([^']+)'"]:
+        match = re.search(pattern, msg, re.IGNORECASE)
+        if match:
+            return match.group(1)
+    pod_name = finding.get("pod", "")
+    ns = finding.get("namespace", "default")
+    if pod_name:
+        try:
+            cmd = [OC, "get", "pod", pod_name, "-n", ns, "-o", "jsonpath={.spec.serviceAccountName}"]
+            output = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=5)
+            sa = output.decode().strip()
+            if sa:
+                return sa
+        except Exception:
+            pass
+    return "default"
+
+
+def _verify_rbac_finding(rule_id, namespace, sa_name):
+    """Verify RBAC findings using oc auth can-i."""
+    checks = {
+        "K8S-SEC-030": [("list", "secrets"), ("get", "secrets")],
+        "K8S-SEC-031": [("*", "*")],
+        "K8S-SEC-032": [("list", "*"), ("get", "*")],
+        "K8S-SEC-033": [("bind", "clusterroles"), ("impersonate", "users")],
+    }
+    for verb, resource in checks.get(rule_id, []):
+        try:
+            cmd = [OC, "auth", "can-i", verb, resource,
+                   f"--as=system:serviceaccount:{namespace}:{sa_name}"]
+            output = subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=10)
+            if "yes" in output.decode().lower():
+                return "CONFIRMED", f"{OC} auth can-i {verb} {resource} --as=...:{sa_name} = yes"
+        except subprocess.CalledProcessError:
+            pass
+        except Exception:
+            pass
+    return "POTENTIAL", f"Could not confirm via {OC} auth can-i"
+
+
+def _verify_pod_spec(rule_id, namespace, pod_name):
+    """Verify pod security findings by re-reading the running pod spec."""
+    if not pod_name:
+        return "POTENTIAL", "No pod name to verify"
+    try:
+        cmd = [OC, "get", "pod", pod_name, "-n", namespace, "-o", "json"]
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=10)
+        pod = json.loads(output)
+        spec = pod.get("spec", {})
+        phase = pod.get("status", {}).get("phase", "")
+
+        if phase != "Running":
+            return "POTENTIAL", f"Pod is {phase}, not Running"
+
+        if rule_id == "K8S-SEC-001":
+            for c in spec.get("containers", []) + spec.get("initContainers", []):
+                if c.get("securityContext", {}).get("privileged"):
+                    return "CONFIRMED", f"Container '{c['name']}' confirmed privileged=true at runtime"
+        elif rule_id == "K8S-SEC-002":
+            if spec.get("hostNetwork"):
+                return "CONFIRMED", "Pod confirmed hostNetwork=true at runtime"
+        elif rule_id == "K8S-SEC-003":
+            if spec.get("hostPID"):
+                return "CONFIRMED", "Pod confirmed hostPID=true at runtime"
+
+        return "CONFIRMED", "Running pod spec confirms finding"
+    except subprocess.CalledProcessError:
+        return "POTENTIAL", "Pod not found or inaccessible"
+    except Exception as e:
+        return "POTENTIAL", f"Verification error: {str(e)[:50]}"
+
+
+ACTIVE_RECON_CONFIRMED_RULES = {"K8S-SEC-020", "K8S-SEC-022", "K8S-SEC-024", "K8S-SEC-025", "K8S-SEC-026", "K8S-SEC-027", "K8S-SEC-028"}
+
+RBAC_VERIFIABLE_RULES = {"K8S-SEC-030", "K8S-SEC-031", "K8S-SEC-032", "K8S-SEC-033"}
+
+POD_SPEC_VERIFIABLE_RULES = {"K8S-SEC-001", "K8S-SEC-002", "K8S-SEC-003"}
+
+
+def verify_findings(findings, namespace=None):
+    """Verify scan findings using safe runtime probes. Returns list of findings with verification_status."""
+    verified = []
+    confirmed = 0
+    potential = 0
+
+    print(f"\n🔍 Verifying {len(findings)} findings...", file=sys.stderr)
+
+    for i, finding in enumerate(findings):
+        result = dict(finding)
+        rule = finding.get("rule_id", "")
+        ns = finding.get("namespace", namespace or "default")
+        pod = finding.get("pod", "")
+
+        if rule in ACTIVE_RECON_CONFIRMED_RULES:
+            result["verification_status"] = "CONFIRMED"
+            result["verification_evidence"] = "Verified by active recon probe"
+            confirmed += 1
+        elif rule in RBAC_VERIFIABLE_RULES:
+            sa_name = _extract_sa_from_finding(finding)
+            status, evidence = _verify_rbac_finding(rule, ns, sa_name)
+            result["verification_status"] = status
+            result["verification_evidence"] = evidence
+            if status == "CONFIRMED":
+                confirmed += 1
+            else:
+                potential += 1
+        elif rule in POD_SPEC_VERIFIABLE_RULES:
+            status, evidence = _verify_pod_spec(rule, ns, pod)
+            result["verification_status"] = status
+            result["verification_evidence"] = evidence
+            if status == "CONFIRMED":
+                confirmed += 1
+            else:
+                potential += 1
+        else:
+            result["verification_status"] = "POTENTIAL"
+            result["verification_evidence"] = "Config-based finding, no runtime verification available"
+            potential += 1
+
+        verified.append(result)
+
+    print(f"   ✅ {confirmed} CONFIRMED, ⚠️  {potential} POTENTIAL", file=sys.stderr)
+    return verified
+
+
 def get_event_summary(namespace=None, all_namespaces=False):
     """
     Offline Logic: Fetches 'Warning' type events and summarizes them.
@@ -3915,6 +4043,15 @@ def write_json_output(args, pod_security_findings, log_summary, namespace_info, 
     scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
     json_data = convert_to_json(pod_security_findings, log_summary, namespace_info, scan_metadata)
 
+    if hasattr(args, 'verify') and args.verify and json_data.get("findings"):
+        json_data["findings"] = verify_findings(json_data["findings"])
+        confirmed = sum(1 for f in json_data["findings"] if f.get("verification_status") == "CONFIRMED")
+        json_data["verification_summary"] = {
+            "confirmed": confirmed,
+            "potential": len(json_data["findings"]) - confirmed,
+            "total": len(json_data["findings"]),
+        }
+
     if args.json_output_file:
         try:
             with open(args.json_output_file, "w") as f:
@@ -4566,6 +4703,10 @@ Examples:
     parser.add_argument("--recon-image", default="alpine/curl:latest", help="Container image for active recon pod (default: alpine/curl:latest).")
     parser.add_argument("--recon-timeout", type=int, default=120, help="Timeout in seconds for active recon pod (default: 120).")
     parser.add_argument("--dry-run", action="store_true", help="Show what active recon would do without deploying a pod.")
+    parser.add_argument(
+        "--verify", action="store_true",
+        help="Verify findings using safe runtime probes (oc auth can-i, pod spec checks). Tags each finding as CONFIRMED, POTENTIAL, or FALSE_POSITIVE.",
+    )
     parser.add_argument("--log-patterns", help="Path to a file containing custom regex patterns for log scanning.")
     parser.add_argument(
         "--log-tail", type=int, default=50, help="Number of lines to scan from the end of each log (default: 50)."

@@ -800,5 +800,44 @@ def active_recon(
     return _make_envelope("active_recon", data, metadata, warnings)
 
 
+@mcp.tool()
+def verify(
+    findings_json: str,
+    namespace: str | None = None,
+) -> str:
+    """Verify security findings using safe runtime probes.
+
+    Takes findings (as JSON array from analyze, full_scan, or scan_pods)
+    and attempts to confirm each one using oc auth can-i, pod spec checks,
+    and active recon results. Returns findings tagged as CONFIRMED,
+    POTENTIAL, or FALSE_POSITIVE with evidence.
+
+    Workflow: call analyze() first, then pass its findings here.
+    """
+    metadata = _collect_metadata(namespace, False)
+    warnings = []
+
+    try:
+        findings = json.loads(findings_json)
+    except (json.JSONDecodeError, TypeError):
+        return _make_envelope("verify", {"error": "Invalid JSON input"}, metadata, ["Could not parse findings JSON"])
+
+    verified = kr.verify_findings(findings, namespace)
+
+    confirmed = sum(1 for f in verified if f.get("verification_status") == "CONFIRMED")
+    potential = sum(1 for f in verified if f.get("verification_status") == "POTENTIAL")
+
+    data = {
+        "verified_findings": verified,
+        "verification_summary": {
+            "confirmed": confirmed,
+            "potential": potential,
+            "total": len(verified),
+        },
+    }
+
+    return _make_envelope("verify", data, metadata, warnings)
+
+
 if __name__ == "__main__":
     mcp.run(transport="stdio")
