@@ -159,7 +159,7 @@ grep "🚨" findings.txt | wc -l  # Count CRITICAL findings
 ```bash
 # Maximum information for compliance
 kubectl recon -n prod \
-  --all \
+  --comprehensive \
   --offline-only \
   --verbose \
   --full-output \
@@ -331,7 +331,7 @@ kubectl recon -n prod --scan-pods --offline-only --verbose -o weekly-scan.md
 
 ### Monthly Compliance (Full File)
 ```bash
-kubectl recon -n prod --all --offline-only --verbose --full-output -o compliance-$(date +%Y%m%d).md
+kubectl recon -n prod --comprehensive --offline-only --verbose --full-output -o compliance-$(date +%Y%m%d).md
 # Complete documentation for auditors
 ```
 

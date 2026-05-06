@@ -61,12 +61,11 @@ jobs:
         run: |
           python3 kubectl-recon.py \
             -n production \
-            --all \
+            --comprehensive \
             --offline-only \
             --verbose \
-            --sarif-output results.sarif \
-            --json-output results.json \
-            -o security-report.md \
+            --format all \
+            -o results \
             --fail-on CRITICAL
         continue-on-error: true
 
@@ -84,7 +83,7 @@ jobs:
           path: |
             results.sarif
             results.json
-            security-report.md
+            results.md
           retention-days: 30
         if: always()
 

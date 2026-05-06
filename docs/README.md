@@ -87,16 +87,16 @@ kubectl-recon/
 kubectl recon -A -o cluster-scan.md
 
 # Single namespace comprehensive audit (AI)
-kubectl recon -n production --all -o audit.md
+kubectl recon -n production --comprehensive -o audit.md
 
 # Pod security only (AI, faster)
 kubectl recon -n production --pods-only
 
 # Offline scan (no AI, free)
-kubectl recon -n production --all --offline-only --verbose
+kubectl recon -n production --comprehensive --offline-only --verbose
 
 # CI/CD integration (SARIF)
-kubectl recon -n production --all --offline-only --sarif -o results.sarif
+kubectl recon -n production --comprehensive --offline-only --format sarif -o results.sarif
 
 # Penetration testing recon
 kubectl recon -n production --recon
@@ -112,7 +112,7 @@ Do you have an API key?
    │  ├─ Yes → Use full audit (--all)
    │  └─ No → Use --pods-only
    └─ For CI/CD?
-      └─ Use --offline-only --sarif
+      └─ Use --offline-only --format sarif
 ```
 
 ## Contributing

@@ -9,9 +9,9 @@ This guide clearly explains what gets analyzed depending on which flags you use.
 | `kubectl recon -n ns` | ❌ | ❌ | ✅ | ✅ | Required |
 | `kubectl recon -n ns --scan-pods` | ✅ | ❌ | ✅ | ✅ | Required |
 | `kubectl recon -n ns --scan-logs` | ❌ | ✅ | ✅ | ✅ | Required |
-| `kubectl recon -n ns --all` ⭐ | ✅ | ✅ | ✅ | ✅ | Required |
+| `kubectl recon -n ns --comprehensive` ⭐ | ✅ | ✅ | ✅ | ✅ | Required |
 | `kubectl recon -n ns --pods-only` | ✅ | ❌ | ❌ | ✅ | Required |
-| `kubectl recon -n ns --all --offline-only` | ✅ | ✅ | ❌ | ❌ | Not needed |
+| `kubectl recon -n ns --comprehensive --offline-only` | ✅ | ✅ | ❌ | ❌ | Not needed |
 | `kubectl recon -n ns --recon` | ❌ | ❌ | Limited | ❌ | Not needed |
 
 ## Detailed Breakdown
@@ -135,10 +135,10 @@ CRITICAL: Credentials are being logged in plaintext!
 
 ---
 
-### 4. Comprehensive Audit (--all) ⭐
+### 4. Comprehensive Audit (--comprehensive) ⭐
 
 ```bash
-kubectl recon -n production --all
+kubectl recon -n production --comprehensive
 # Equivalent to:
 kubectl recon -n production --scan-pods --scan-logs
 ```
@@ -202,12 +202,12 @@ kubectl recon -n production --pods-only
 ### 6. Offline Mode (No AI)
 
 ```bash
-kubectl recon -n production --all --offline-only --verbose
+kubectl recon -n production --comprehensive --offline-only --verbose
 ```
 
 **What Gets Analyzed:**
-- ✅ **Pod Security**: All 40+ checks (if --scan-pods or --all)
-- ✅ **Logs**: Pattern matching (if --scan-logs or --all)
+- ✅ **Pod Security**: All 40+ checks (if --scan-pods or --comprehensive)
+- ✅ **Logs**: Pattern matching (if --scan-logs or --comprehensive)
 - ✅ **Events**: Warning events
 - ✅ **Enhanced Explanations**: With --verbose flag
 
@@ -292,14 +292,14 @@ kubectl recon -n production --recon
 
 ## Common Questions
 
-**Q: What's the difference between basic mode and --all?**
+**Q: What's the difference between basic mode and --comprehensive?**
 
 | Mode | Command | What's Analyzed |
 |------|---------|-----------------|
 | **Basic** | `kubectl recon -n ns` | Just Kubernetes resources (RBAC, NetworkPolicies, Services, etc.) |
-| **--all** | `kubectl recon -n ns --all` | Resources + Pod Security + Log Scanning |
+| **--comprehensive** | `kubectl recon -n ns --comprehensive` | Resources + Pod Security + Log Scanning |
 
-**Q: Why would I use basic mode instead of --all?**
+**Q: Why would I use basic mode instead of --comprehensive?**
 - Faster (no pod/log scanning)
 - Cheaper (less API tokens)
 - When you only care about RBAC/NetworkPolicy issues
@@ -308,7 +308,7 @@ kubectl recon -n production --recon
 **Q: Does basic mode check pod security at all?**
 - It analyzes Pod resources (which containers exist, images used, etc.)
 - It does NOT perform the 40+ detailed security checks
-- For pod security, use --scan-pods or --all
+- For pod security, use --scan-pods or --comprehensive
 
 **Q: What's included in "Kubernetes resources"?**
 - Deployments, Services, ConfigMaps, Secrets (metadata)
@@ -319,10 +319,10 @@ kubectl recon -n production --recon
 - CRDs, Webhooks
 - See full list above
 
-**Q: Do I always need --all?**
+**Q: Do I always need --comprehensive?**
 - No! Use basic mode for quick RBAC/NetworkPolicy reviews
 - Use --pods-only for pod-focused audits
-- Use --all for comprehensive compliance audits
+- Use --comprehensive for comprehensive compliance audits
 
 **Q: Can I do pod security scanning without AI?**
 - Yes: `kubectl recon -n ns --scan-pods --offline-only --verbose`
@@ -342,7 +342,7 @@ kubectl recon -n prod --scan-pods --offline-only --verbose
 ### Monthly Compliance Audit
 ```bash
 # Everything with AI analysis
-kubectl recon -n prod --all -o monthly-audit.md
+kubectl recon -n prod --comprehensive -o monthly-audit.md
 ```
 
 ### RBAC Review
@@ -389,7 +389,7 @@ kubectl recon -n staging --scan-pods --offline-only -o scan.txt
 └─────────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────────┐
-│ --all Mode: kubectl recon -n ns --all ⭐ RECOMMENDED           │
+│ --comprehensive Mode: kubectl recon -n ns --comprehensive ⭐ RECOMMENDED           │
 ├─────────────────────────────────────────────────────────────────┤
 │ ✅ RBAC Analysis                                                │
 │ ✅ NetworkPolicy Analysis                                       │

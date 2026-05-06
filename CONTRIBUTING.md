@@ -45,7 +45,7 @@ Be respectful, constructive, and professional in all interactions.
    python3 kubectl-recon.py -n default --scan-pods --offline-only
 
    # Test SARIF output
-   python3 kubectl-recon.py -n default --all --offline-only --sarif -o test.sarif
+   python3 kubectl-recon.py -n default --comprehensive --offline-only --format sarif -o test.sarif
    ```
 
 5. **Commit your changes**
@@ -107,7 +107,7 @@ if security_issue_detected:
 Before submitting a PR, test:
 - [ ] Basic scan works: `--scan-pods --offline-only`
 - [ ] Log scan works: `--scan-logs --offline-only`
-- [ ] SARIF output valid: `--sarif -o test.sarif`
+- [ ] SARIF output valid: `--format sarif -o test.sarif`
 - [ ] Recon mode works: `--recon`
 - [ ] Verbose mode works: `--verbose`
 - [ ] Full output works: `--full-output`
@@ -150,7 +150,6 @@ kubectl-recon/
 
 - [ ] Additional security checks for pod security scanning
 - [ ] Support for more CI/CD platforms (CircleCI, Travis, etc.)
-- [ ] JSON output format option
 - [ ] HTML report generation
 - [ ] Baseline comparison (compare two scans)
 - [ ] Custom check definitions (user-defined security rules)

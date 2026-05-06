@@ -35,16 +35,16 @@ k8s-security-scan:
     - |
       python3 kubectl-recon.py \
         -n $NAMESPACE \
-        --all \
+        --comprehensive \
         --offline-only \
-        --sarif \
+        --format sarif \
         -o gl-sast-report.json
 
     # Also generate human-readable report
     - |
       python3 kubectl-recon.py \
         -n $NAMESPACE \
-        --all \
+        --comprehensive \
         --offline-only \
         --verbose \
         -o security-report.md

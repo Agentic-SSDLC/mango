@@ -18,26 +18,35 @@ SARIF (Static Analysis Results Interchange Format) is a standard JSON format for
 
 ```bash
 # Generate SARIF report
-kubectl recon -n production --scan-pods --offline-only --sarif -o results.sarif
+kubectl recon -n production --scan-pods --offline-only --format sarif -o results.sarif
+```
+
+### All Formats at Once (Recommended for CI/CD)
+
+```bash
+# Generate Markdown, SARIF, and JSON in a single run
+kubectl recon -n production --comprehensive --offline-only --format all -o results
+# Produces: results.md, results.sarif, results.json
 ```
 
 ### Both Markdown and SARIF
 
 ```bash
-# Generate both reports in a single run
-kubectl recon -n production --all --offline-only --sarif-output results.sarif -o report.md
+# Generate SARIF report only
+kubectl recon -n production --comprehensive --offline-only --format sarif -o results.sarif
 ```
 
 **Important:** SARIF output requires:
-- `--offline-only` flag (works best with offline scans)
-- `--sarif -o` or `--sarif-output` to specify SARIF file
-- Recommended: `--all` to include pod and log scanning
+- `--format sarif` (or `--format all` for all formats)
+- `-o` to specify the output file path
+- Recommended: `--comprehensive` to include pod and log scanning
+- Recommended: `--format all -o basename` for CI/CD (produces .md, .sarif, and .json)
 
 ### Comprehensive Scan
 
 ```bash
 # Scan everything and output to SARIF
-kubectl recon -n production --all --offline-only --sarif -o results.sarif
+kubectl recon -n production --comprehensive --offline-only --format sarif -o results.sarif
 ```
 
 This will:
@@ -90,9 +99,9 @@ jobs:
         run: |
           python3 kubectl-recon.py \
             -n production \
-            --all \
+            --comprehensive \
             --offline-only \
-            --sarif \
+            --format sarif \
             -o results.sarif
         continue-on-error: true  # Don't fail the build
 
@@ -128,9 +137,9 @@ k8s-security-scan:
     - |
       python3 kubectl-recon.py \
         -n production \
-        --all \
+        --comprehensive \
         --offline-only \
-        --sarif \
+        --format sarif \
         -o gl-sast-report.json
   artifacts:
     reports:
@@ -172,9 +181,9 @@ steps:
   - script: |
       python3 kubectl-recon.py \
         -n production \
-        --all \
+        --comprehensive \
         --offline-only \
-        --sarif \
+        --format sarif \
         -o results.sarif
     displayName: 'Run Kubernetes Security Scan'
     continueOnError: true
@@ -201,9 +210,9 @@ pipeline {
                         chmod +x kubectl-recon.py
                         python3 kubectl-recon.py \
                             -n production \
-                            --all \
+                            --comprehensive \
                             --offline-only \
-                            --sarif \
+                            --format sarif \
                             -o results.sarif || true
                     '''
 
@@ -313,7 +322,7 @@ kubectl-recon maps its security findings to these SARIF rule IDs:
 
 ```bash
 # Scan all namespaces
-kubectl recon -A --all --offline-only --sarif -o cluster-scan.sarif
+kubectl recon -A --comprehensive --offline-only --format sarif -o cluster-scan.sarif
 ```
 
 ### Fail Build on Critical Issues
@@ -323,7 +332,7 @@ kubectl recon -A --all --offline-only --sarif -o cluster-scan.sarif
 # ci-scan.sh
 
 # Run scan
-kubectl recon -n production --all --offline-only --sarif -o results.sarif
+kubectl recon -n production --comprehensive --offline-only --format sarif -o results.sarif
 
 # Check for critical (error level) findings
 ERRORS=$(jq '[.runs[0].results[] | select(.level=="error")] | length' results.sarif)
@@ -342,7 +351,7 @@ fi
 
 ```bash
 # Generate SARIF
-kubectl recon -n prod --all --offline-only --sarif -o results.sarif
+kubectl recon -n prod --comprehensive --offline-only --format sarif -o results.sarif
 
 # Extract only errors (CRITICAL/HIGH)
 jq '.runs[0].results[] | select(.level=="error")' results.sarif
@@ -429,7 +438,7 @@ Install the **SARIF Viewer** extension:
 
 ```bash
 # Always use --offline-only for CI/CD (fast, no API key)
-kubectl recon -n prod --all --offline-only --sarif -o results.sarif
+kubectl recon -n prod --comprehensive --offline-only --format sarif -o results.sarif
 ```
 
 ### 2. Version Control SARIF Files
@@ -447,7 +456,7 @@ git add baseline-security.sarif
 ```bash
 # Weekly scan with date
 DATE=$(date +%Y%m%d)
-kubectl recon -n prod --all --offline-only --sarif -o "scans/scan-${DATE}.sarif"
+kubectl recon -n prod --comprehensive --offline-only --format sarif -o "scans/scan-${DATE}.sarif"
 
 # Compare week over week
 jq '.runs[0].results | length' scans/scan-20240101.sarif  # 45 issues
@@ -472,10 +481,10 @@ jq '.runs[0].results | length' scans/scan-20240108.sarif  # 38 issues (improveme
 **Q: SARIF file is empty or has no results**
 ```bash
 # Make sure you're scanning pods
-kubectl recon -n prod --scan-pods --offline-only --sarif -o results.sarif
+kubectl recon -n prod --scan-pods --offline-only --format sarif -o results.sarif
 
-# Or use --all
-kubectl recon -n prod --all --offline-only --sarif -o results.sarif
+# Or use --comprehensive
+kubectl recon -n prod --comprehensive --offline-only --format sarif -o results.sarif
 ```
 
 **Q: GitHub not showing security alerts**
@@ -495,9 +504,9 @@ sarif validate results.sarif
 
 **Q: Want both SARIF and Markdown?**
 ```bash
-# Generate both
-kubectl recon -n prod --all --offline-only -o report.md
-kubectl recon -n prod --all --offline-only --sarif -o results.sarif
+# Generate all formats at once (recommended)
+kubectl recon -n prod --comprehensive --offline-only --format all -o results
+# Produces: results.md, results.sarif, results.json
 ```
 
 ## Example Workflow: Complete CI/CD Integration
@@ -514,11 +523,11 @@ DATE=$(date +%Y%m%d-%H%M%S)
 echo "🔍 Running Kubernetes security scan..."
 
 # 1. Generate SARIF for CI/CD
-kubectl recon -n $NAMESPACE --all --offline-only --sarif -o results.sarif
+kubectl recon -n $NAMESPACE --comprehensive --offline-only --format sarif -o results.sarif
 echo "✅ SARIF report generated"
 
 # 2. Generate human-readable report
-kubectl recon -n $NAMESPACE --all --offline-only --verbose -o report-${DATE}.md
+kubectl recon -n $NAMESPACE --comprehensive --offline-only --verbose -o report-${DATE}.md
 echo "✅ Markdown report generated"
 
 # 3. Check for blockers

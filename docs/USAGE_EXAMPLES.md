@@ -121,19 +121,19 @@ Send cluster data to Gemini for comprehensive security analysis with attack scen
 
 ```bash
 # 🌟 RECOMMENDED: Comprehensive audit with ALL scans
-kubectl recon -n my-namespace --all -o full-audit.md
+kubectl recon -n my-namespace --comprehensive -o full-audit.md
 
-# Same as above (--all enables --scan-pods and --scan-logs)
+# Same as above (--comprehensive enables --scan-pods and --scan-logs)
 kubectl recon -n my-namespace --scan-logs --scan-pods -o full-audit.md
 
 # Basic resource analysis ONLY (no pod/log scanning)
 kubectl recon -n my-namespace -o resources-audit.md
 
 # Full cluster audit (batch mode recommended)
-kubectl recon -A --all --batch-size 50 -o cluster-audit.md
+kubectl recon -A --comprehensive --batch-size 50 -o cluster-audit.md
 
 # Custom log patterns
-kubectl recon -n my-namespace --all --log-patterns ./my-patterns.txt
+kubectl recon -n my-namespace --comprehensive --log-patterns ./my-patterns.txt
 ```
 
 **Benefits of AI-powered mode:**
@@ -149,9 +149,9 @@ kubectl recon -n my-namespace --all --log-patterns ./my-patterns.txt
 | `kubectl recon -n ns` | Kubernetes resources ONLY (RBAC, NetworkPolicies, Services, Secrets) |
 | `kubectl recon -n ns --scan-pods` | Resources + Pod Security (40+ checks) |
 | `kubectl recon -n ns --scan-logs` | Resources + Log Scanning (credential leaks) |
-| `kubectl recon -n ns --all` ⭐ | Resources + Pod Security + Logs (everything!) |
+| `kubectl recon -n ns --comprehensive` ⭐ | Resources + Pod Security + Logs (everything!) |
 
-💡 **Important**: Without `--scan-pods`, you don't get detailed pod security checks. Without `--scan-logs`, you don't get log scanning. Use `--all` for comprehensive audits!
+💡 **Important**: Without `--scan-pods`, you don't get detailed pod security checks. Without `--scan-logs`, you don't get log scanning. Use `--comprehensive` for comprehensive audits!
 
 [Detailed breakdown of what gets analyzed →](WHAT_GETS_ANALYZED.md)
 
@@ -223,7 +223,7 @@ if grep -q "CRITICAL" pod-security.txt; then
 fi
 
 # Option 2: SARIF output (recommended for GitHub/GitLab/Azure DevOps)
-kubectl recon -n staging --all --offline-only --sarif -o results.sarif
+kubectl recon -n staging --comprehensive --offline-only --format sarif -o results.sarif
 CRITICAL=$(jq '[.runs[0].results[] | select(.properties.severity=="CRITICAL")] | length' results.sarif)
 if [ "$CRITICAL" -gt 0 ]; then
   echo "❌ Found $CRITICAL critical issues!"
