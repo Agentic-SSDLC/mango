@@ -93,6 +93,59 @@ mv kubectl-recon.py ~/.kube/plugins/kubectl-recon
 
 ## Usage
 
+### Operator Scanning (OpenShift / Kubernetes)
+
+Scan an operator by name instead of namespace. The tool discovers every namespace the operator touches and scans across all of them:
+
+```bash
+# List available operators
+kubectl recon --list-operators
+
+# Scan an operator — discovers namespaces, maps RBAC, scans everything
+kubectl recon --operator cluster-monitoring-operator --offline-only -o report --format all
+
+# Operator recon — attack surface across all operator namespaces
+kubectl recon --operator cluster-monitoring-operator --recon -o recon-report.md
+```
+
+**What `--operator` does:**
+
+1. **Finds the operator** — locates the Deployment and ServiceAccount by name
+2. **Maps RBAC** — traces ClusterRoleBindings and RoleBindings to identify all namespace access and dangerous permissions (secret access, RBAC manipulation, wildcards)
+3. **Discovers CRDs** — finds Custom Resource Definitions the operator owns (via OLM CSV or label heuristics)
+4. **Discovers webhooks** — identifies ValidatingWebhookConfigurations and MutatingWebhookConfigurations
+5. **Finds operand namespaces** — queries each owned CRD to find namespaces with managed resources
+6. **Detects RBAC drift** — compares CSV-declared permissions against actual ClusterRole rules (OpenShift/OLM)
+7. **Assesses supply chain** — catalog source, update channel, InstallPlan approval mode
+8. **Computes blast radius** — CRITICAL/HIGH/MEDIUM/LOW based on scope and permission severity
+9. **Scans all discovered namespaces** — pod security, network policies, PSA labels, SCC usage, log secrets
+
+**Example output (access map):**
+```
+OPERATOR ACCESS MAP
+======================================================================
+Operator:        cluster-monitoring-operator
+Namespace:       openshift-monitoring
+ServiceAccount:  cluster-monitoring-operator
+Blast Radius:    CRITICAL
+
+Namespace Access Map:
+  [cluster-wide]                    -- ClusterRole with 105 rules
+  openshift-monitoring              -- operator home, full access
+  openshift-user-workload-monitoring -- manages operands
+
+Dangerous Permissions (26):
+  [CRITICAL] alertmanagers (*) - cluster-wide - Wildcard access
+  [HIGH] clusterrolebindings (create, update, delete) - RBAC manipulation
+  [HIGH] secrets (list, watch) - Cluster-wide secret read access
+
+Webhooks (3):
+  [Validating] prometheusrules.openshift.io
+  [Validating] alertmanagerconfigs.openshift.io
+```
+
+Works on both OpenShift (with OLM/CSV metadata) and vanilla Kubernetes (falls back to Deployment + RBAC tracing).
+
 ### Pod Security with AI (Recommended) 🎯
 
 Fast pod security analysis with AI-enhanced reporting, skipping full resource gathering:
