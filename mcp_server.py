@@ -461,6 +461,196 @@ def full_scan(
 
 
 @mcp.tool()
+def analyze(
+    namespace: str | None = None,
+    all_namespaces: bool = False,
+    operator_name: str | None = None,
+    max_pods: int = 0,
+    log_tail: int = 50,
+) -> str:
+    """Run a full security scan and return results with analysis guidance.
+
+    This is the recommended tool for producing a complete security assessment.
+    Returns all scan findings plus a structured analysis framework with
+    compliance references, so you can produce a report equivalent to the
+    Gemini AI analysis. Use this instead of individual scan tools when the
+    goal is a comprehensive security report.
+
+    The response includes:
+    - All scan findings (pods, logs, network, PSA, SCC, RBAC, events, recon)
+    - Compliance reference data (NIST 800-53, FedRAMP, CIS, NSA/CISA controls)
+    - Structured analysis framework (report sections, what to cover)
+    - Operator access map (if operator_name is provided)
+    """
+    metadata = _collect_metadata(namespace, all_namespaces)
+    warnings = []
+    ns_info = _namespace_info(namespace, all_namespaces)
+
+    # Determine namespaces to scan
+    if operator_name:
+        csv_data = kr.get_csv_data(operator_name, None)
+        operator_info = kr.discover_operator(operator_name)
+        rbac = kr.map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
+        operator_info["rbac"] = rbac
+        operator_info["crds_owned"] = kr.discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
+        operator_info["webhooks"] = kr.discover_operator_webhooks(operator_name, operator_info["namespace"], csv_data)
+        operator_info["operand_namespaces"] = kr.discover_operand_namespaces(operator_info["crds_owned"], operator_info["namespace"])
+        if csv_data:
+            operator_info["rbac_drift"] = kr.detect_rbac_drift(csv_data, rbac)
+            operator_info["csv_name"] = csv_data.get("metadata", {}).get("name")
+            sub = csv_data.get("_subscription", {}).get("spec", {})
+            operator_info["supply_chain"] = {
+                "image": operator_info.get("image", "unknown"),
+                "catalog_source": sub.get("source", ""),
+                "channel": sub.get("channel", ""),
+                "install_plan_approval": sub.get("installPlanApproval", ""),
+            }
+        else:
+            operator_info["rbac_drift"] = []
+            operator_info["supply_chain"] = {"image": operator_info.get("image", "unknown")}
+        operator_info["blast_radius"] = kr.assess_blast_radius(
+            rbac, operator_info["crds_owned"], operator_info["webhooks"], operator_info["operand_namespaces"]
+        )
+        all_ns = set([operator_info["namespace"]])
+        all_ns.update(operator_info["operand_namespaces"])
+        for rb in rbac.get("role_bindings", []):
+            all_ns.add(rb["namespace"])
+        operator_info["all_namespaces"] = sorted(all_ns)
+        scan_namespaces = operator_info["all_namespaces"]
+        ns_info = f"Operator: {operator_name}"
+        metadata["scope"] = ns_info
+    else:
+        operator_info = None
+        scan_namespaces = [namespace or "default"]
+
+    # Run all scans across target namespaces
+    all_pod_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    all_log_exposures = []
+    event_summary = ""
+
+    for ns in scan_namespaces:
+        _, findings, warning = kr.scan_pod_security(namespace=ns, max_pods=max_pods)
+        if warning:
+            warnings.append(f"{ns}: {warning}")
+        for sev in all_pod_findings:
+            all_pod_findings[sev].extend(findings.get(sev, []))
+
+        for scan_fn in [kr.scan_network_policies, kr.scan_psa_labels, kr.scan_scc_usage, kr.scan_rbac]:
+            _, extra_findings, _ = scan_fn(namespace=ns)
+            for sev in all_pod_findings:
+                all_pod_findings[sev].extend(extra_findings.get(sev, []))
+
+        summary, _, warning = kr.scan_logs(namespace=ns, log_tail=log_tail)
+        if warning:
+            warnings.append(f"{ns}: {warning}")
+        all_log_exposures.extend(_parse_log_exposures(summary))
+
+    ev_summary, _ = kr.get_event_summary(
+        namespace=namespace if not operator_name else None,
+        all_namespaces=all_namespaces or bool(operator_name),
+    )
+
+    # Add operator-specific findings
+    if operator_info:
+        op_findings = kr.generate_operator_findings(operator_info)
+        for sev in all_pod_findings:
+            all_pod_findings[sev].extend(op_findings.get(sev, []))
+
+    # Build recon data
+    combined_recon = {
+        "exposed_services": [], "ingresses_routes": [], "service_accounts": [],
+        "secrets": [], "technologies": set(), "attack_surface": [],
+    }
+    for ns in scan_namespaces:
+        ns_recon = kr.gather_recon_data(namespace=ns)
+        for key in ["exposed_services", "ingresses_routes", "service_accounts", "secrets", "attack_surface"]:
+            combined_recon[key].extend(ns_recon.get(key, []))
+        combined_recon["technologies"].update(ns_recon.get("technologies", set()))
+    combined_recon["technologies"] = sorted(list(combined_recon["technologies"]))
+
+    pod_json = kr.convert_to_json(all_pod_findings, "", ns_info)
+    compliance_context = kr.build_compliance_context(all_pod_findings)
+
+    # Build analysis framework — same structure Gemini gets
+    analysis_framework = """
+## Analysis Framework
+
+Use this structure to produce a comprehensive security assessment report:
+
+### 1. Executive Summary
+- Overall risk level (Critical/High/Moderate/Low) based on finding severity distribution
+- Total findings count by severity
+- Key attack surface highlights
+- Compliance posture summary (cite specific NIST 800-53 and FedRAMP controls)
+
+### 2. Critical Attack Paths
+For each CRITICAL and HIGH finding:
+- What: clear description of the vulnerability
+- Why it matters: security impact and compliance violation
+- Attack path: step-by-step exploitation scenario
+- Blast radius: what an attacker gains
+- Compliance: cite the specific NIST 800-53 control IDs and FedRAMP baseline levels
+- Remediation: specific fix with YAML examples where applicable
+
+### 3. Reconnaissance Summary
+- External attack surface (exposed services, ingress routes)
+- Internal assets (service accounts, secrets, technologies)
+- Network segmentation gaps
+- RBAC privilege mapping
+
+### 4. Medium & Low Priority Issues
+- Group by category (resource limits, missing probes, etc.)
+- Brief remediation guidance
+- Compliance references
+
+### 5. Compliance Mapping
+For each finding category, reference:
+- NIST 800-53 control ID and title
+- FedRAMP baseline level (Low/Moderate/High)
+- CIS Kubernetes Benchmark section
+- NSA/CISA Hardening Guide section
+Use the compliance reference data provided below.
+
+### 6. Remediation Priority
+- Immediate (this week): CRITICAL findings
+- Short-term (this month): HIGH findings
+- Long-term: MEDIUM/LOW improvements
+- Include specific YAML configuration examples
+
+### 7. Methodology
+- What was scanned, what was skipped
+- Scan metadata (cluster version, node count, timestamps)
+- Limitations and recommendations for further testing
+"""
+
+    data = {
+        "scan_results": {
+            "findings": pod_json["findings"],
+            "counts": pod_json["summary"]["by_severity"],
+            "total_findings": pod_json["summary"]["total"],
+            "log_exposures": all_log_exposures,
+            "events": ev_summary,
+            "recon": combined_recon,
+        },
+        "compliance_context": compliance_context,
+        "analysis_framework": analysis_framework,
+    }
+
+    if operator_info:
+        data["operator"] = {
+            "name": operator_info["operator_name"],
+            "namespace": operator_info["namespace"],
+            "blast_radius": operator_info["blast_radius"],
+            "all_namespaces": operator_info["all_namespaces"],
+            "dangerous_permissions_count": len(operator_info["rbac"].get("dangerous_permissions", [])),
+            "rbac_drift_count": len(operator_info.get("rbac_drift", [])),
+            "access_report": kr.format_operator_report(operator_info),
+        }
+
+    return _make_envelope("analyze", data, metadata, warnings)
+
+
+@mcp.tool()
 def scan_operator(
     operator_name: str,
     scan_pods: bool = True,
