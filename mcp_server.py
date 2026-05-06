@@ -647,6 +647,10 @@ Use the compliance reference data provided below.
             "access_report": kr.format_operator_report(operator_info),
         }
 
+    attack_paths = kr.build_attack_paths(pod_json["findings"])
+    if attack_paths:
+        data["attack_paths"] = attack_paths
+
     return _make_envelope("analyze", data, metadata, warnings)
 
 
