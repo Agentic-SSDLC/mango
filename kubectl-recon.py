@@ -320,6 +320,76 @@ COMPLIANCE_MAP = {
         "nist_800_53": ["AC-6 - Least Privilege", "AC-3 - Access Enforcement", "AC-6(2) - Non-Privileged Access for Nonsecurity Functions"],
         "fedramp": ["AC-6 [Moderate, High]", "AC-6(2) [Moderate, High]"],
     },
+    "K8S-SEC-020": {
+        "cis_benchmark": [],
+        "nist_800_190": ["SC-7 - Boundary Protection"],
+        "nsa_cisa": ["Section 3 - Pod Security: Restrict access to cloud metadata services"],
+        "nist_800_53": ["SC-7 - Boundary Protection", "AC-3 - Access Enforcement"],
+        "fedramp": ["SC-7 [Low, Moderate, High]", "AC-3 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-021": {
+        "cis_benchmark": [],
+        "nist_800_190": ["SC-8 - Transmission Confidentiality and Integrity"],
+        "nsa_cisa": ["Section 6 - Network Separation: Encrypt all traffic"],
+        "nist_800_53": ["SC-8 - Transmission Confidentiality and Integrity", "SC-8(1) - Cryptographic Protection", "SC-23 - Session Authenticity"],
+        "fedramp": ["SC-8 [Moderate, High]", "SC-8(1) [Moderate, High]"],
+    },
+    "K8S-SEC-022": {
+        "cis_benchmark": ["5.3.2 - Ensure NetworkPolicy is configured for all namespaces"],
+        "nist_800_190": ["SC-7 - Boundary Protection", "AC-4 - Information Flow Enforcement"],
+        "nsa_cisa": ["Section 6 - Network Separation: Verify NetworkPolicy enforcement"],
+        "nist_800_53": ["SC-7(5) - Deny by Default / Allow by Exception", "AC-4 - Information Flow Enforcement"],
+        "fedramp": ["SC-7 [Low, Moderate, High]", "AC-4 [Moderate, High]"],
+    },
+    "K8S-SEC-023": {
+        "cis_benchmark": ["5.1.5 - Ensure that default service accounts are not actively used"],
+        "nist_800_190": ["AC-6 - Least Privilege"],
+        "nsa_cisa": ["Section 2 - RBAC: Verify actual SA permissions match declared"],
+        "nist_800_53": ["AC-6 - Least Privilege", "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions"],
+        "fedramp": ["AC-6 [Moderate, High]"],
+    },
+    "K8S-SEC-024": {
+        "cis_benchmark": ["5.3.2 - Ensure NetworkPolicy is configured for all namespaces"],
+        "nist_800_190": ["SC-7 - Boundary Protection"],
+        "nsa_cisa": ["Section 6 - Network Separation: Restrict cross-namespace access"],
+        "nist_800_53": ["SC-7 - Boundary Protection", "AC-4 - Information Flow Enforcement"],
+        "fedramp": ["SC-7 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-025": {
+        "cis_benchmark": [],
+        "nist_800_190": ["SC-8 - Transmission Confidentiality and Integrity"],
+        "nsa_cisa": ["Section 6 - Network Separation: Encrypt all internal traffic"],
+        "nist_800_53": ["SC-8 - Transmission Confidentiality and Integrity", "SC-8(1) - Cryptographic Protection"],
+        "fedramp": ["SC-8 [Moderate, High]"],
+    },
+    "K8S-SEC-026": {
+        "cis_benchmark": ["4.2.1 - Ensure that the kubelet service file permissions are set"],
+        "nist_800_190": ["SC-7 - Boundary Protection", "AC-3 - Access Enforcement"],
+        "nsa_cisa": ["Section 3 - Pod Security: Restrict kubelet API access"],
+        "nist_800_53": ["SC-7 - Boundary Protection", "AC-3 - Access Enforcement"],
+        "fedramp": ["SC-7 [Low, Moderate, High]", "AC-3 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-027": {
+        "cis_benchmark": [],
+        "nist_800_190": ["SC-7 - Boundary Protection"],
+        "nsa_cisa": ["Section 6 - Network Separation: Restrict egress traffic"],
+        "nist_800_53": ["SC-7 - Boundary Protection", "SC-7(5) - Deny by Default / Allow by Exception", "AC-4 - Information Flow Enforcement"],
+        "fedramp": ["SC-7 [Low, Moderate, High]", "AC-4 [Moderate, High]"],
+    },
+    "K8S-SEC-028": {
+        "cis_benchmark": [],
+        "nist_800_190": ["SC-8 - Transmission Confidentiality and Integrity"],
+        "nsa_cisa": ["Section 6 - Network Separation: Ensure service mesh enforcement"],
+        "nist_800_53": ["SC-8 - Transmission Confidentiality and Integrity", "SC-7 - Boundary Protection"],
+        "fedramp": ["SC-8 [Moderate, High]"],
+    },
+    "K8S-SEC-029": {
+        "cis_benchmark": [],
+        "nist_800_190": ["AC-3 - Access Enforcement", "AC-6 - Least Privilege"],
+        "nsa_cisa": ["Section 2 - RBAC: Restrict CRD access"],
+        "nist_800_53": ["AC-3 - Access Enforcement", "AC-6 - Least Privilege"],
+        "fedramp": ["AC-3 [Low, Moderate, High]", "AC-6 [Moderate, High]"],
+    },
 }
 
 # Offline reference for compliance controls — title, description, and documentation URL
@@ -2704,6 +2774,247 @@ def scan_rbac(namespace=None, all_namespaces=False):
     return summary, findings, None
 
 
+DEFAULT_RECON_IMAGE = "alpine/curl:latest"
+
+
+def _exec_in_pod(pod_name, namespace, command, timeout=10):
+    """Execute a command in a pod and return (exit_code, stdout)."""
+    try:
+        cmd = ["kubectl", "exec", "-n", namespace, pod_name, "--"] + command
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=timeout)
+        return 0, output.decode("utf-8", errors="ignore").strip()
+    except subprocess.CalledProcessError as e:
+        return e.returncode, e.output.decode("utf-8", errors="ignore").strip() if e.output else ""
+    except subprocess.TimeoutExpired:
+        return -1, "timeout"
+    except Exception as e:
+        return -1, str(e)
+
+
+def _get_services_for_recon(namespace):
+    """Get services and their ClusterIPs/ports for targeted probing."""
+    services = []
+    try:
+        cmd = ["kubectl", "get", "services", "-n", namespace, "-o", "json"]
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        for svc in json.loads(output).get("items", []):
+            name = svc.get("metadata", {}).get("name", "")
+            ns = svc.get("metadata", {}).get("namespace", namespace)
+            cluster_ip = svc.get("spec", {}).get("clusterIP", "")
+            if cluster_ip and cluster_ip != "None":
+                for port in svc.get("spec", {}).get("ports", []):
+                    services.append({
+                        "name": name, "namespace": ns,
+                        "ip": cluster_ip, "port": port.get("port"),
+                        "protocol": port.get("protocol", "TCP"),
+                    })
+    except Exception:
+        pass
+    return services
+
+
+def _get_node_ips():
+    """Get node internal IPs for kubelet probing."""
+    ips = []
+    try:
+        cmd = ["kubectl", "get", "nodes", "-o", "json"]
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        for node in json.loads(output).get("items", []):
+            for addr in node.get("status", {}).get("addresses", []):
+                if addr.get("type") == "InternalIP":
+                    ips.append(addr["address"])
+    except Exception:
+        pass
+    return ips
+
+
+def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns_targets=None):
+    """Deploy an ephemeral recon pod and run active checks from inside the cluster."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    image = image or DEFAULT_RECON_IMAGE
+    ns = namespace or "default"
+    pod_name = f"recon-{random.randint(10000, 99999)}"
+
+    pod_overrides = json.dumps({
+        "apiVersion": "v1",
+        "spec": {
+            "containers": [{
+                "name": "recon",
+                "image": image,
+                "command": ["sleep", str(timeout)],
+                "resources": {"limits": {"cpu": "100m", "memory": "128Mi"}, "requests": {"cpu": "50m", "memory": "64Mi"}},
+                "securityContext": {"allowPrivilegeEscalation": False},
+            }],
+            "restartPolicy": "Never",
+            "activeDeadlineSeconds": timeout,
+        }
+    })
+
+    if dry_run:
+        print(f"\n{'=' * 70}")
+        print("ACTIVE RECON — DRY RUN (no pod will be deployed)")
+        print(f"{'=' * 70}\n")
+        print(f"Pod name:  {pod_name}")
+        print(f"Namespace: {ns}")
+        print(f"Image:     {image}")
+        print(f"Timeout:   {timeout}s")
+        print(f"\nPod spec:\n{json.dumps(json.loads(pod_overrides), indent=2)}")
+        print(f"\nChecks that would run:")
+        print(f"  1. Cloud metadata service probe (169.254.169.254)")
+        print(f"  2. SA token permission test (Kubernetes API)")
+        print(f"  3. Egress test (outbound internet)")
+        print(f"  4. Kubelet API probe (node IPs port 10250)")
+        print(f"  5. Cross-namespace service access")
+        print(f"  6. Internal service TLS validation")
+        print(f"  7. Plaintext service detection")
+        print(f"{'=' * 70}")
+        return "", findings, None
+
+    services = _get_services_for_recon(ns)
+    node_ips = _get_node_ips()
+
+    cross_ns_services = []
+    if cross_ns_targets:
+        for target_ns in cross_ns_targets:
+            if target_ns != ns:
+                cross_ns_services.extend(_get_services_for_recon(target_ns))
+    else:
+        for probe_ns in ["default", "kube-system"]:
+            if probe_ns != ns:
+                cross_ns_services.extend(_get_services_for_recon(probe_ns))
+
+    print(f"\n🎯 Deploying active recon pod '{pod_name}' in namespace '{ns}'...", file=sys.stderr)
+    print(f"   Image: {image}", file=sys.stderr)
+    print(f"   Timeout: {timeout}s", file=sys.stderr)
+
+    try:
+        deploy_cmd = [
+            "kubectl", "run", pod_name, f"--image={image}",
+            "--restart=Never", "-n", ns,
+            f"--overrides={pod_overrides}",
+        ]
+        subprocess.check_output(deploy_cmd, stderr=subprocess.PIPE, timeout=30)
+
+        print(f"   Waiting for pod to be ready...", file=sys.stderr)
+        wait_cmd = ["kubectl", "wait", "--for=condition=Ready", f"pod/{pod_name}", "-n", ns, "--timeout=60s"]
+        subprocess.check_output(wait_cmd, stderr=subprocess.PIPE, timeout=65)
+        print(f"   Pod is running. Executing checks...\n", file=sys.stderr)
+
+        # Check 1: Cloud metadata service
+        print(f"   [1/7] Probing cloud metadata service...", file=sys.stderr)
+        rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "3", "http://169.254.169.254/latest/meta-data/"])
+        if rc == 0 and out and "404" not in out:
+            findings["CRITICAL"].append(
+                f"🚨 {ns}/{pod_name}: Metadata service accessible at 169.254.169.254 - Cloud credentials may be exposed"
+            )
+        else:
+            # Try Azure
+            rc2, out2 = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "3", "-H", "Metadata:true", "http://169.254.169.254/metadata/instance?api-version=2021-02-01"])
+            if rc2 == 0 and out2 and "error" not in out2.lower():
+                findings["CRITICAL"].append(
+                    f"🚨 {ns}/{pod_name}: Azure metadata service accessible - Instance metadata exposed"
+                )
+
+        # Check 2: SA token permissions
+        print(f"   [2/7] Testing service account token permissions...", file=sys.stderr)
+        rc, out = _exec_in_pod(pod_name, ns, ["curl", "-sk", "https://kubernetes.default.svc/api/v1/namespaces"])
+        if rc == 0 and "items" in out:
+            ns_count = out.count('"name"')
+            findings["HIGH"].append(
+                f"⚠️  {ns}/{pod_name}: SA token can list namespaces ({ns_count} visible) - Excessive SA token permissions"
+            )
+        rc, out = _exec_in_pod(pod_name, ns, ["curl", "-sk", "https://kubernetes.default.svc/api/v1/secrets"])
+        if rc == 0 and "items" in out:
+            findings["CRITICAL"].append(
+                f"🚨 {ns}/{pod_name}: SA token can list cluster secrets - Excessive SA token permissions"
+            )
+
+        # Check 3: Egress (internet access)
+        print(f"   [3/7] Testing egress (internet access)...", file=sys.stderr)
+        rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "5", "https://ifconfig.me"])
+        if rc == 0 and out and len(out) < 50:
+            findings["MEDIUM"].append(
+                f"⚠️  {ns}/{pod_name}: Unrestricted egress - Pod can reach internet (IP: {out.strip()[:20]})"
+            )
+
+        # Check 4: Kubelet API
+        print(f"   [4/7] Probing kubelet API on nodes...", file=sys.stderr)
+        for node_ip in node_ips[:3]:
+            rc, out = _exec_in_pod(pod_name, ns, ["curl", "-sk", "-m", "3", f"https://{node_ip}:10250/pods"])
+            if rc == 0 and "items" in out:
+                findings["CRITICAL"].append(
+                    f"🚨 {ns}/{pod_name}: Kubelet API accessible at {node_ip}:10250 - Can list/exec into pods on node"
+                )
+                break
+            rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "3", f"http://{node_ip}:10255/pods"])
+            if rc == 0 and "items" in out:
+                findings["HIGH"].append(
+                    f"⚠️  {ns}/{pod_name}: Kubelet read-only API accessible at {node_ip}:10255"
+                )
+                break
+
+        # Check 5: Cross-namespace service access
+        print(f"   [5/7] Testing cross-namespace access ({len(cross_ns_services)} services)...", file=sys.stderr)
+        for svc in cross_ns_services[:10]:
+            fqdn = f"{svc['name']}.{svc['namespace']}.svc.cluster.local"
+            rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "2", "-o", "/dev/null", "-w", "%{http_code}", f"http://{fqdn}:{svc['port']}"])
+            if rc == 0 and out and out != "000":
+                findings["MEDIUM"].append(
+                    f"⚠️  {ns}/{pod_name}: Cross-namespace access to {svc['namespace']}/{svc['name']}:{svc['port']} reachable (HTTP {out})"
+                )
+
+        # Check 6: TLS validation on local services
+        print(f"   [6/7] Checking TLS on local services ({len(services)} services)...", file=sys.stderr)
+        for svc in services[:10]:
+            if svc["port"] in (443, 8443, 6443, 9443):
+                rc, out = _exec_in_pod(pod_name, ns, ["sh", "-c", f"echo | openssl s_client -connect {svc['ip']}:{svc['port']} 2>&1 | head -20"], timeout=8)
+                if "verify error" in out.lower() or "certificate has expired" in out.lower():
+                    findings["HIGH"].append(
+                        f"⚠️  {ns}/{svc['name']}: Weak TLS - certificate issue on {svc['name']}:{svc['port']}"
+                    )
+                elif "CONNECTED" not in out and rc != 0:
+                    pass
+
+        # Check 7: Plaintext service detection
+        print(f"   [7/7] Checking for plaintext services...", file=sys.stderr)
+        for svc in services[:10]:
+            if svc["port"] in (80, 8080, 8000, 3000, 5000):
+                rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "2", "-o", "/dev/null", "-w", "%{http_code}", f"http://{svc['ip']}:{svc['port']}"])
+                if rc == 0 and out and out != "000":
+                    findings["MEDIUM"].append(
+                        f"⚠️  {ns}/{svc['name']}: Plaintext HTTP service on port {svc['port']} - No TLS"
+                    )
+
+    except subprocess.TimeoutExpired:
+        print(f"   ❌ Pod deployment timed out", file=sys.stderr)
+        return "", findings, f"Recon pod deployment timed out"
+    except subprocess.CalledProcessError as e:
+        err_msg = e.stderr.decode("utf-8", errors="ignore") if e.stderr else str(e)
+        print(f"   ❌ Pod deployment failed: {err_msg[:200]}", file=sys.stderr)
+        return "", findings, f"Recon pod deployment failed: {err_msg[:100]}"
+    finally:
+        print(f"\n   🧹 Cleaning up recon pod '{pod_name}'...", file=sys.stderr)
+        try:
+            subprocess.check_output(
+                ["kubectl", "delete", "pod", pod_name, "-n", ns, "--grace-period=5"],
+                stderr=subprocess.PIPE, timeout=15
+            )
+            print(f"   ✅ Recon pod deleted", file=sys.stderr)
+        except Exception:
+            print(f"   ⚠️  Could not delete pod '{pod_name}' in '{ns}' — clean up manually", file=sys.stderr)
+
+    total = sum(len(v) for v in findings.values())
+    summary = f"--- ACTIVE RECON RESULTS ---\n"
+    summary += f"Pod: {pod_name} in {ns} (image: {image})\n"
+    summary += f"Checks: 7 executed\n"
+    if total:
+        summary += f"Found {total} active recon finding(s)\n"
+    else:
+        summary += "No active recon issues found\n"
+
+    return summary, findings, None
+
+
 def get_event_summary(namespace=None, all_namespaces=False):
     """
     Offline Logic: Fetches 'Warning' type events and summarizes them.
@@ -3370,6 +3681,26 @@ def classify_finding(message):
         return "K8S-SEC-033"
     elif "OVERPERMISSION" in msg_upper or ("SA " in msg_upper and "DANGEROUS" in msg_upper) or ("SA " in msg_upper and "SECRET" in msg_upper and "ACCESS" in msg_upper) or ("SA " in msg_upper and "EXEC" in msg_upper) or ("SA " in msg_upper and "WILDCARD" in msg_upper):
         return "K8S-SEC-030"
+    elif "METADATA SERVICE" in msg_upper or "169.254.169.254" in message:
+        return "K8S-SEC-020"
+    elif "WEAK TLS" in msg_upper or "EXPIRED CERT" in msg_upper or "WEAK CIPHER" in msg_upper:
+        return "K8S-SEC-021"
+    elif "NETWORKPOLICY BYPASS" in msg_upper or "POLICY BYPASS" in msg_upper:
+        return "K8S-SEC-022"
+    elif "SA TOKEN" in msg_upper and "PERMISSION" in msg_upper:
+        return "K8S-SEC-023"
+    elif "CROSS-NAMESPACE" in msg_upper and ("ACCESS" in msg_upper or "REACHABLE" in msg_upper):
+        return "K8S-SEC-024"
+    elif "PLAINTEXT" in msg_upper or ("HTTP " in msg_upper and "NO TLS" in msg_upper):
+        return "K8S-SEC-025"
+    elif "KUBELET" in msg_upper and ("API" in msg_upper or "10250" in message or "10255" in message):
+        return "K8S-SEC-026"
+    elif "EGRESS" in msg_upper and ("UNRESTRICTED" in msg_upper or "INTERNET" in msg_upper):
+        return "K8S-SEC-027"
+    elif "SIDECAR BYPASS" in msg_upper or "MESH BYPASS" in msg_upper:
+        return "K8S-SEC-028"
+    elif "CRD EXPOSURE" in msg_upper or "CRD ACCESS" in msg_upper:
+        return "K8S-SEC-029"
     return "K8S-SEC-999"
 
 
@@ -3429,6 +3760,16 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-031": "ClusterAdminBinding",
     "K8S-SEC-032": "WildcardRBACRole",
     "K8S-SEC-033": "EscalationPermissions",
+    "K8S-SEC-020": "MetadataServiceAccessible",
+    "K8S-SEC-021": "WeakInternalTLS",
+    "K8S-SEC-022": "NetworkPolicyBypass",
+    "K8S-SEC-023": "ExcessiveServiceAccountPermissions",
+    "K8S-SEC-024": "CrossNamespaceAccess",
+    "K8S-SEC-025": "PlaintextInternalService",
+    "K8S-SEC-026": "KubeletAPIAccessible",
+    "K8S-SEC-027": "UnrestrictedEgress",
+    "K8S-SEC-028": "SidecarBypass",
+    "K8S-SEC-029": "OperatorCRDExposure",
 }
 
 
@@ -3796,6 +4137,16 @@ def convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_me
             "defaultConfiguration": {"level": "warning"},
             "properties": {"tags": ["security", "rbac", "privilege-escalation"]}
         },
+        "K8S-SEC-020": {"id": "K8S-SEC-020", "name": "MetadataServiceAccessible", "shortDescription": {"text": "Cloud Metadata Service Accessible"}, "fullDescription": {"text": "Cloud provider metadata endpoint (169.254.169.254) is reachable from within the pod, potentially exposing IAM credentials."}, "help": {"text": "Block metadata service access via NetworkPolicy egress rules or instance metadata service v2 (IMDSv2)."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security", "cloud", "active-recon"]}},
+        "K8S-SEC-021": {"id": "K8S-SEC-021", "name": "WeakInternalTLS", "shortDescription": {"text": "Weak Internal TLS Configuration"}, "fullDescription": {"text": "Internal service has expired certificates, weak cipher suites, or does not enforce mutual TLS."}, "help": {"text": "Rotate expired certificates. Configure strong cipher suites. Enable mTLS via service mesh."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security", "tls", "active-recon"]}},
+        "K8S-SEC-022": {"id": "K8S-SEC-022", "name": "NetworkPolicyBypass", "shortDescription": {"text": "NetworkPolicy Not Enforced"}, "fullDescription": {"text": "Connection succeeded to a service that NetworkPolicies should block, indicating policies are not enforced."}, "help": {"text": "Verify CNI plugin supports NetworkPolicies. Check policy selectors match target pods."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security", "network", "active-recon"]}},
+        "K8S-SEC-023": {"id": "K8S-SEC-023", "name": "ExcessiveServiceAccountPermissions", "shortDescription": {"text": "Excessive SA Token Permissions"}, "fullDescription": {"text": "Pod's mounted service account token has more API access than expected."}, "help": {"text": "Use dedicated service accounts with minimal RBAC. Disable automountServiceAccountToken where not needed."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security", "rbac", "active-recon"]}},
+        "K8S-SEC-024": {"id": "K8S-SEC-024", "name": "CrossNamespaceAccess", "shortDescription": {"text": "Cross-Namespace Service Access"}, "fullDescription": {"text": "Pod can reach services in other namespaces, indicating insufficient network segmentation."}, "help": {"text": "Implement NetworkPolicies to restrict cross-namespace traffic."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security", "network", "active-recon"]}},
+        "K8S-SEC-025": {"id": "K8S-SEC-025", "name": "PlaintextInternalService", "shortDescription": {"text": "Plaintext Internal Service"}, "fullDescription": {"text": "Internal service accepts unencrypted HTTP connections."}, "help": {"text": "Enable TLS on all internal services. Use service mesh for automatic mTLS."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security", "tls", "active-recon"]}},
+        "K8S-SEC-026": {"id": "K8S-SEC-026", "name": "KubeletAPIAccessible", "shortDescription": {"text": "Kubelet API Accessible"}, "fullDescription": {"text": "Kubelet API (port 10250/10255) is reachable from within the pod."}, "help": {"text": "Restrict kubelet API access via firewall rules or NetworkPolicies."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security", "infrastructure", "active-recon"]}},
+        "K8S-SEC-027": {"id": "K8S-SEC-027", "name": "UnrestrictedEgress", "shortDescription": {"text": "Unrestricted Internet Egress"}, "fullDescription": {"text": "Pod has unrestricted outbound internet access, enabling data exfiltration."}, "help": {"text": "Implement egress NetworkPolicies to restrict outbound traffic to required destinations."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security", "network", "active-recon"]}},
+        "K8S-SEC-028": {"id": "K8S-SEC-028", "name": "SidecarBypass", "shortDescription": {"text": "Service Mesh Sidecar Bypass"}, "fullDescription": {"text": "Traffic can bypass the service mesh proxy by connecting directly to pod IPs."}, "help": {"text": "Configure mesh to enforce strict mTLS and block direct pod-to-pod traffic."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security", "mesh", "active-recon"]}},
+        "K8S-SEC-029": {"id": "K8S-SEC-029", "name": "OperatorCRDExposure", "shortDescription": {"text": "Operator CRD Accessible"}, "fullDescription": {"text": "Operator CRDs are readable or writable from an unauthorized context."}, "help": {"text": "Restrict CRD access via RBAC to only authorized service accounts."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security", "operator", "active-recon"]}},
     }
 
     for rule_id, rule in rules.items():
@@ -4159,6 +4510,13 @@ Examples:
         "--skip",
         help="Comma-separated list of checks to skip: pods,logs,network,psa,scc,events,recon,rbac.",
     )
+    parser.add_argument(
+        "--active-recon", action="store_true",
+        help="Deploy an ephemeral pod into the cluster to run active checks (port scanning, TLS validation, metadata probing). Requires explicit opt-in.",
+    )
+    parser.add_argument("--recon-image", default="alpine/curl:latest", help="Container image for active recon pod (default: alpine/curl:latest).")
+    parser.add_argument("--recon-timeout", type=int, default=120, help="Timeout in seconds for active recon pod (default: 120).")
+    parser.add_argument("--dry-run", action="store_true", help="Show what active recon would do without deploying a pod.")
     parser.add_argument("--log-patterns", help="Path to a file containing custom regex patterns for log scanning.")
     parser.add_argument(
         "--log-tail", type=int, default=50, help="Number of lines to scan from the end of each log (default: 50)."
@@ -4265,7 +4623,7 @@ Examples:
         args.output = f"{base}.md"
 
     # Build enabled checks set
-    ALL_CHECKS = {"pods", "logs", "network", "psa", "scc", "events", "recon", "rbac"}
+    ALL_CHECKS = {"pods", "logs", "network", "psa", "scc", "events", "recon", "rbac", "active"}
     DEFAULT_CHECKS = {"pods", "logs", "network", "psa", "scc", "events", "recon", "rbac"}
 
     if args.checks and args.skip:
@@ -4288,6 +4646,10 @@ Examples:
         args._enabled_checks = DEFAULT_CHECKS - skipped
     else:
         args._enabled_checks = set(DEFAULT_CHECKS)
+
+    # --active-recon adds active check to enabled set
+    if args.active_recon:
+        args._enabled_checks.add("active")
 
     # Set scan flags from enabled checks for downstream compatibility
     args.scan_pods = "pods" in args._enabled_checks
@@ -4504,6 +4866,17 @@ Examples:
                 if log_summary_ns:
                     all_log_summary_parts.append(log_summary_ns)
 
+        if "active" in args._enabled_checks:
+            if args.dry_run:
+                run_active_recon(operator_info["namespace"], args.recon_image, args.recon_timeout, dry_run=True, cross_ns_targets=operator_info["all_namespaces"])
+                sys.exit(0)
+            _, active_findings, _ = run_active_recon(
+                operator_info["namespace"], args.recon_image, args.recon_timeout,
+                cross_ns_targets=operator_info["all_namespaces"]
+            )
+            for sev in all_pod_findings:
+                all_pod_findings[sev].extend(active_findings.get(sev, []))
+
         operator_findings = generate_operator_findings(operator_info)
         for sev in all_pod_findings:
             all_pod_findings[sev].extend(operator_findings.get(sev, []))
@@ -4640,6 +5013,12 @@ Examples:
 
     if "rbac" in args._enabled_checks:
         _merge_findings(*scan_rbac(namespace=ns_arg, all_namespaces=ns_all))
+
+    if "active" in args._enabled_checks:
+        if args.dry_run:
+            run_active_recon(ns_arg or "default", args.recon_image, args.recon_timeout, dry_run=True)
+            sys.exit(0)
+        _merge_findings(*run_active_recon(ns_arg or "default", args.recon_image, args.recon_timeout))
 
     # PODS-ONLY MODE: AI analysis of pods without full resource gathering
     if args.pods_only:
