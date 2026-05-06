@@ -292,6 +292,34 @@ COMPLIANCE_MAP = {
         "fedramp": ["SI-7 [Moderate, High]", "CM-3 [Moderate, High]"],
         "openshift": ["Set InstallPlan approval to Manual for production operators"],
     },
+    "K8S-SEC-030": {
+        "cis_benchmark": ["5.1.1 - Ensure that the cluster-admin role is only used where required"],
+        "nist_800_190": ["AC-6 - Least Privilege"],
+        "nsa_cisa": ["Section 2 - RBAC: Restrict service account permissions"],
+        "nist_800_53": ["AC-6 - Least Privilege", "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions"],
+        "fedramp": ["AC-6 [Moderate, High]", "AC-6(10) [Moderate, High]"],
+    },
+    "K8S-SEC-031": {
+        "cis_benchmark": ["5.1.1 - Ensure that the cluster-admin role is only used where required"],
+        "nist_800_190": ["AC-6 - Least Privilege", "AC-2 - Account Management"],
+        "nsa_cisa": ["Section 2 - RBAC: Avoid cluster-admin bindings"],
+        "nist_800_53": ["AC-6 - Least Privilege", "AC-2 - Account Management", "AC-2(7) - Privileged User Accounts"],
+        "fedramp": ["AC-2 [Low, Moderate, High]", "AC-6 [Moderate, High]"],
+    },
+    "K8S-SEC-032": {
+        "cis_benchmark": ["5.1.3 - Minimize wildcard use in Roles and ClusterRoles"],
+        "nist_800_190": ["AC-6 - Least Privilege", "CM-7 - Least Functionality"],
+        "nsa_cisa": ["Section 2 - RBAC: Avoid wildcard permissions in roles"],
+        "nist_800_53": ["AC-6 - Least Privilege", "CM-7 - Least Functionality", "AC-3 - Access Enforcement"],
+        "fedramp": ["AC-6 [Moderate, High]", "CM-7 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-033": {
+        "cis_benchmark": ["5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions"],
+        "nist_800_190": ["AC-6 - Least Privilege"],
+        "nsa_cisa": ["Section 2 - RBAC: Prevent RBAC privilege escalation"],
+        "nist_800_53": ["AC-6 - Least Privilege", "AC-3 - Access Enforcement", "AC-6(2) - Non-Privileged Access for Nonsecurity Functions"],
+        "fedramp": ["AC-6 [Moderate, High]", "AC-6(2) [Moderate, High]"],
+    },
 }
 
 # Offline reference for compliance controls — title, description, and documentation URL
@@ -2528,6 +2556,158 @@ def scan_scc_usage(namespace=None, all_namespaces=False, pods_cache=None):
     return summary, findings, None
 
 
+def scan_rbac(namespace=None, all_namespaces=False):
+    """Scan RBAC for overpermissioned service accounts, cluster-admin bindings, and wildcard roles."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+
+    target_ns = namespace or "default"
+
+    try:
+        cmd = ["kubectl", "get", "clusterrolebindings", "-o", "json"]
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        all_crbs = json.loads(output).get("items", [])
+    except Exception:
+        all_crbs = []
+
+    try:
+        cmd = ["kubectl", "get", "rolebindings", "-o", "json"]
+        if all_namespaces:
+            cmd.append("-A")
+        else:
+            cmd.extend(["-n", target_ns])
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        all_rbs = json.loads(output).get("items", [])
+    except Exception:
+        all_rbs = []
+
+    try:
+        cmd = ["kubectl", "get", "clusterroles", "-o", "json"]
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        cluster_roles = {r["metadata"]["name"]: r for r in json.loads(output).get("items", [])}
+    except Exception:
+        cluster_roles = {}
+
+    try:
+        cmd = ["kubectl", "get", "serviceaccounts", "-o", "json"]
+        if all_namespaces:
+            cmd.append("-A")
+        else:
+            cmd.extend(["-n", target_ns])
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        service_accounts = json.loads(output).get("items", [])
+    except Exception as e:
+        return "", findings, f"Could not fetch RBAC data: {e}"
+
+    sa_names = set()
+    for sa in service_accounts:
+        sa_ns = sa.get("metadata", {}).get("namespace", "")
+        sa_name = sa.get("metadata", {}).get("name", "")
+        if all_namespaces or sa_ns == target_ns:
+            sa_names.add((sa_ns, sa_name))
+
+    checked_bindings = 0
+    for crb in all_crbs:
+        crb_name = crb.get("metadata", {}).get("name", "")
+        role_ref = crb.get("roleRef", {})
+        role_name = role_ref.get("name", "")
+
+        for subject in crb.get("subjects", []):
+            if subject.get("kind") != "ServiceAccount":
+                continue
+            s_name = subject.get("name", "")
+            s_ns = subject.get("namespace", "")
+            if (s_ns, s_name) not in sa_names:
+                continue
+
+            checked_bindings += 1
+            sa_id = f"{s_ns}/{s_name}"
+
+            if role_name == "cluster-admin":
+                findings["CRITICAL"].append(
+                    f"🚨 {sa_id}: SA bound to cluster-admin via ClusterRoleBinding '{crb_name}' - Full cluster access"
+                )
+                continue
+
+            cr = cluster_roles.get(role_name, {})
+            rules = cr.get("rules", [])
+
+            for rule in rules:
+                resources = rule.get("resources", [])
+                verbs = rule.get("verbs", [])
+                api_groups = rule.get("apiGroups", [""])
+
+                if "*" in resources and "*" in verbs:
+                    findings["HIGH"].append(
+                        f"⚠️  {sa_id}: Wildcard RBAC role '{role_name}' grants * resources and * verbs via ClusterRoleBinding"
+                    )
+                    break
+
+            for rule in rules:
+                resources = rule.get("resources", [])
+                verbs = rule.get("verbs", [])
+
+                if "secrets" in resources and any(v in verbs for v in ["get", "list", "watch"]):
+                    findings["HIGH"].append(
+                        f"⚠️  {sa_id}: SA has cluster-wide secret read access via role '{role_name}'"
+                    )
+                    break
+
+            for rule in rules:
+                resources = rule.get("resources", [])
+                verbs = rule.get("verbs", [])
+
+                if any(r in resources for r in ["pods/exec", "pods/attach"]):
+                    findings["HIGH"].append(
+                        f"⚠️  {sa_id}: SA has pod exec/attach access via role '{role_name}'"
+                    )
+                    break
+
+            for rule in rules:
+                verbs = rule.get("verbs", [])
+                if any(v in verbs for v in ["bind", "impersonate", "escalate"]):
+                    esc_verbs = [v for v in verbs if v in ("bind", "impersonate", "escalate")]
+                    findings["MEDIUM"].append(
+                        f"⚠️  {sa_id}: SA has RBAC escalation verbs ({', '.join(esc_verbs)}) via role '{role_name}'"
+                    )
+                    break
+
+    for rb in all_rbs:
+        rb_name = rb.get("metadata", {}).get("name", "")
+        rb_ns = rb.get("metadata", {}).get("namespace", "")
+        role_ref = rb.get("roleRef", {})
+        role_name = role_ref.get("name", "")
+        role_kind = role_ref.get("kind", "")
+
+        if role_kind == "ClusterRole" and role_name == "cluster-admin":
+            for subject in rb.get("subjects", []):
+                s_name = subject.get("name", "")
+                s_ns = subject.get("namespace", rb_ns)
+                s_kind = subject.get("kind", "")
+                if (s_ns, s_name) in sa_names or all_namespaces:
+                    findings["CRITICAL"].append(
+                        f"🚨 {s_ns}/{s_name}: {s_kind} bound to cluster-admin via RoleBinding '{rb_name}' in {rb_ns}"
+                    )
+
+        for subject in rb.get("subjects", []):
+            if subject.get("kind") != "ServiceAccount":
+                continue
+            s_name = subject.get("name", "")
+            s_ns = subject.get("namespace", rb_ns)
+            if s_name == "default" and (s_ns, s_name) in sa_names:
+                if role_name not in ("system:image-puller", "system:deployer", "system:image-builder"):
+                    findings["MEDIUM"].append(
+                        f"⚠️  {s_ns}/default: Default SA has non-default RoleBinding '{rb_name}' to role '{role_name}'"
+                    )
+
+    total = sum(len(v) for v in findings.values())
+    summary = f"--- RBAC SCAN ---\nChecked {len(sa_names)} service accounts, {checked_bindings} cluster role bindings\n"
+    if total:
+        summary += f"Found {total} RBAC issue(s)\n"
+    else:
+        summary += "No RBAC issues found\n"
+    return summary, findings, None
+
+
 def get_event_summary(namespace=None, all_namespaces=False):
     """
     Offline Logic: Fetches 'Warning' type events and summarizes them.
@@ -3186,6 +3366,14 @@ def classify_finding(message):
         return "K8S-SEC-018"
     elif "INSTALLPLAN" in msg_upper and "AUTOMATIC" in msg_upper:
         return "K8S-SEC-019"
+    elif "CLUSTER-ADMIN" in msg_upper and ("BINDING" in msg_upper or "BOUND" in msg_upper):
+        return "K8S-SEC-031"
+    elif "WILDCARD" in msg_upper and ("ROLE" in msg_upper or "RBAC" in msg_upper):
+        return "K8S-SEC-032"
+    elif ("BIND " in msg_upper or "IMPERSONATE" in msg_upper or "ESCALATE" in msg_upper) and "RBAC" in msg_upper:
+        return "K8S-SEC-033"
+    elif "OVERPERMISSION" in msg_upper or ("SA " in msg_upper and "DANGEROUS" in msg_upper) or ("SA " in msg_upper and "SECRET" in msg_upper and "ACCESS" in msg_upper) or ("SA " in msg_upper and "EXEC" in msg_upper) or ("SA " in msg_upper and "WILDCARD" in msg_upper):
+        return "K8S-SEC-030"
     return "K8S-SEC-999"
 
 
@@ -3241,6 +3429,10 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-017": "ClusterScopedCRD",
     "K8S-SEC-018": "OperatorRBACDrift",
     "K8S-SEC-019": "AutomaticInstallPlan",
+    "K8S-SEC-030": "OverpermissionedServiceAccount",
+    "K8S-SEC-031": "ClusterAdminBinding",
+    "K8S-SEC-032": "WildcardRBACRole",
+    "K8S-SEC-033": "EscalationPermissions",
 }
 
 
@@ -3572,6 +3764,42 @@ def convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_me
             "defaultConfiguration": {"level": "warning"},
             "properties": {"tags": ["security", "operator", "supply-chain"]}
         },
+        "K8S-SEC-030": {
+            "id": "K8S-SEC-030",
+            "name": "OverpermissionedServiceAccount",
+            "shortDescription": {"text": "Overpermissioned Service Account"},
+            "fullDescription": {"text": "Service account has dangerous permissions such as cluster-wide secret access, wildcard resources, or pod exec."},
+            "help": {"text": "Restrict SA RBAC to only required resources and verbs. Avoid cluster-wide secret access and wildcard permissions."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "rbac", "service-account"]}
+        },
+        "K8S-SEC-031": {
+            "id": "K8S-SEC-031",
+            "name": "ClusterAdminBinding",
+            "shortDescription": {"text": "Cluster-Admin Role Binding"},
+            "fullDescription": {"text": "Service account or user is bound to the cluster-admin ClusterRole, granting full cluster access."},
+            "help": {"text": "Remove cluster-admin bindings. Create scoped roles with only the permissions needed."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "rbac", "privilege-escalation"]}
+        },
+        "K8S-SEC-032": {
+            "id": "K8S-SEC-032",
+            "name": "WildcardRBACRole",
+            "shortDescription": {"text": "Wildcard RBAC Permissions"},
+            "fullDescription": {"text": "Role or ClusterRole uses wildcard (*) for resources or verbs, granting overly broad access."},
+            "help": {"text": "Replace wildcard permissions with explicit resource and verb lists."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "rbac"]}
+        },
+        "K8S-SEC-033": {
+            "id": "K8S-SEC-033",
+            "name": "EscalationPermissions",
+            "shortDescription": {"text": "RBAC Escalation Permissions"},
+            "fullDescription": {"text": "Service account has bind, impersonate, or escalate verbs allowing RBAC privilege escalation."},
+            "help": {"text": "Remove bind, impersonate, and escalate permissions unless absolutely required."},
+            "defaultConfiguration": {"level": "warning"},
+            "properties": {"tags": ["security", "rbac", "privilege-escalation"]}
+        },
     }
 
     for rule_id, rule in rules.items():
@@ -3738,16 +3966,24 @@ def scan_namespace_batched(args, api_key, model):
             if pod_warning:
                 all_warnings.append(f"{ns}: {pod_warning}")
 
-            # Network policy + PSA + SCC scans for this namespace
-            _, netpol_f, _ = scan_network_policies(namespace=ns)
-            _, psa_f, _ = scan_psa_labels(namespace=ns)
-            _, scc_f, _ = scan_scc_usage(namespace=ns, pods_cache=pods)
-            for extra_findings in [pod_findings, netpol_f, psa_f, scc_f]:
+            for severity in all_pod_findings.keys():
+                all_pod_findings[severity].extend(pod_findings.get(severity, []))
+
+            extras = []
+            if "network" in args._enabled_checks:
+                extras.append(scan_network_policies(namespace=ns)[1])
+            if "psa" in args._enabled_checks:
+                extras.append(scan_psa_labels(namespace=ns)[1])
+            if "scc" in args._enabled_checks:
+                extras.append(scan_scc_usage(namespace=ns, pods_cache=pods)[1])
+            if "rbac" in args._enabled_checks:
+                extras.append(scan_rbac(namespace=ns)[1])
+            for extra_findings in extras:
                 for severity in all_pod_findings.keys():
                     all_pod_findings[severity].extend(extra_findings.get(severity, []))
 
         # Log scan
-        if args.scan_logs:
+        if "logs" in args._enabled_checks:
             log_summary, checked_patterns, log_warning = scan_logs(
                 namespace=ns,
                 all_namespaces=False,
@@ -3875,24 +4111,26 @@ def main():
         description="Perform a security audit on a K8s/OpenShift namespace. Works with namespace-level or cluster-admin permissions.",
         epilog="""
 Examples:
-  # COMPREHENSIVE AI AUDIT (everything enabled - recommended)
-  %(prog)s -n my-namespace --comprehensive -o full-audit.md
-  %(prog)s -A --comprehensive --batch-size 50 -o cluster-audit.md
+  # Default scan (all checks, with AI analysis)
+  %(prog)s -n my-namespace -o report --format all
 
-  # AI analysis of Kubernetes resources ONLY (no pod/log scans)
-  %(prog)s -n my-namespace -o resources-only.md
+  # Offline only (no AI, no API key needed)
+  %(prog)s -n my-namespace --offline-only -o report --format all
 
-  # Full AI audit with individual flags (same as --all)
-  %(prog)s -n my-namespace --scan-logs --scan-pods -o full-audit.md
+  # Only specific checks
+  %(prog)s -n my-namespace --checks pods,rbac --offline-only
+
+  # Skip specific checks
+  %(prog)s -n my-namespace --skip recon,events --offline-only
+
+  # Operator scanning
+  %(prog)s --operator cluster-monitoring-operator --offline-only -o report --format all
 
   # Pod security with AI (faster, skips resource gathering)
   %(prog)s -n my-namespace --pods-only -o pod-report.md
 
-  # Penetration testing reconnaissance (for junior testers)
+  # Penetration testing reconnaissance
   %(prog)s -n my-namespace --recon -o recon-report.txt
-
-  # Quick offline scans (no AI, no API key needed)
-  %(prog)s -n my-namespace --comprehensive --offline-only --verbose -o offline-report.md
 
   # Namespace-only access
   %(prog)s --no-cluster-scope -n my-namespace --all
@@ -3918,32 +4156,26 @@ Examples:
         help="List available operator deployments in the cluster and exit.",
     )
     parser.add_argument(
-        "--comprehensive",
-        action="store_true",
-        dest="all",
-        help="Enable all scans (pod security + log scanning). Recommended for thorough audits.",
+        "--checks",
+        help="Comma-separated list of checks to run: pods,logs,network,psa,scc,events,recon,rbac. Default: all.",
     )
     parser.add_argument(
-        "--scan-logs", action="store_true", help="Enable offline scanning of pod logs for sensitive patterns."
+        "--skip",
+        help="Comma-separated list of checks to skip: pods,logs,network,psa,scc,events,recon,rbac.",
     )
     parser.add_argument("--log-patterns", help="Path to a file containing custom regex patterns for log scanning.")
     parser.add_argument(
         "--log-tail", type=int, default=50, help="Number of lines to scan from the end of each log (default: 50)."
     )
     parser.add_argument(
-        "--scan-pods",
-        action="store_true",
-        help="Enable comprehensive pod security scanning for misconfigurations and vulnerabilities.",
-    )
-    parser.add_argument(
         "--pods-only",
         action="store_true",
-        help="Analyze ONLY pod security with Gemini AI (skips resource gathering). Implies --scan-pods. Faster than full audit.",
+        help="Analyze ONLY pod security with Gemini AI (skips resource gathering). Faster than full audit.",
     )
     parser.add_argument(
         "--offline-only",
         action="store_true",
-        help="Run only offline scans (logs/pods) without Gemini AI analysis. Requires --scan-logs and/or --scan-pods.",
+        help="Run only offline scans without Gemini AI analysis. No API key needed.",
     )
     parser.add_argument(
         "--recon",
@@ -4039,28 +4271,38 @@ Examples:
         args.json_output_file = f"{base}.json"
         args.output = f"{base}.md"
 
-    # Handle --comprehensive flag (enables all scans)
-    if args.all:
-        args.scan_pods = True
-        args.scan_logs = True
-        if not args.sarif:
-            print("ℹ️  Comprehensive mode: Running with --scan-pods and --scan-logs", file=sys.stderr)
+    # Build enabled checks set
+    ALL_CHECKS = {"pods", "logs", "network", "psa", "scc", "events", "recon", "rbac"}
+    DEFAULT_CHECKS = {"pods", "logs", "network", "psa", "scc", "events", "recon", "rbac"}
 
-    # Validate conflicting options
-    if args.offline_only and args.pods_only:
-        print("❌ Error: --offline-only and --pods-only are mutually exclusive", file=sys.stderr)
-        print("   Use --offline-only for local scans without AI", file=sys.stderr)
-        print("   Use --pods-only for pod scan with AI analysis", file=sys.stderr)
+    if args.checks and args.skip:
+        print("❌ Error: --checks and --skip are mutually exclusive", file=sys.stderr)
         sys.exit(1)
 
-    # Validate offline-only mode
-    if args.offline_only:
-        if not args.scan_logs and not args.scan_pods and not args.operator:
-            print("❌ Error: --offline-only requires at least one of: --scan-logs, --scan-pods, --all", file=sys.stderr)
+    if args.checks:
+        requested = set(c.strip() for c in args.checks.split(","))
+        invalid = requested - ALL_CHECKS
+        if invalid:
+            print(f"❌ Error: Unknown check(s): {', '.join(invalid)}. Valid: {', '.join(sorted(ALL_CHECKS))}", file=sys.stderr)
             sys.exit(1)
+        args._enabled_checks = requested
+    elif args.skip:
+        skipped = set(c.strip() for c in args.skip.split(","))
+        invalid = skipped - ALL_CHECKS
+        if invalid:
+            print(f"❌ Error: Unknown check(s) to skip: {', '.join(invalid)}. Valid: {', '.join(sorted(ALL_CHECKS))}", file=sys.stderr)
+            sys.exit(1)
+        args._enabled_checks = DEFAULT_CHECKS - skipped
+    else:
+        args._enabled_checks = set(DEFAULT_CHECKS)
 
-    # pods-only implies scan-pods
+    # Set scan flags from enabled checks for downstream compatibility
+    args.scan_pods = "pods" in args._enabled_checks
+    args.scan_logs = "logs" in args._enabled_checks
+
+    # pods-only implies pods check
     if args.pods_only:
+        args._enabled_checks.add("pods")
         args.scan_pods = True
 
     config = load_config(args.config)
@@ -4078,13 +4320,6 @@ Examples:
             total_pods = 0  # Fall back to no optimization if detection fails
 
         print(f"\n🔍 Detected {total_pods} pods in cluster", file=sys.stderr)
-
-        # Auto-enable --all for full cluster scans (most common use case)
-        if not args.scan_pods and not args.scan_logs and not args.pods_only and not args.recon and not args.offline_only:
-            print(f"💡 Auto-enabling comprehensive mode (pod+log scanning) for cluster audit", file=sys.stderr)
-            args.all = True
-            args.scan_pods = True
-            args.scan_logs = True
 
         # Auto-enable offline mode for large clusters (AI doesn't scale well to 100+ pods)
         if total_pods >= 100 and not args.offline_only and not args.pods_only:
@@ -4199,12 +4434,9 @@ Examples:
         scan_metadata["scope"] = f"operator: {args.operator}"
         scan_metadata["operator_namespaces"] = operator_info["all_namespaces"]
 
-        if not args.scan_pods and not args.scan_logs and not args.recon and not args.pods_only:
-            args.scan_pods = True
-            args.scan_logs = True
-            if not args.offline_only:
-                args.offline_only = True
-            print(f"ℹ️  Auto-enabling --scan-pods --scan-logs --offline-only for operator scan", file=sys.stderr)
+        if not args.offline_only and not args.recon:
+            args.offline_only = True
+            print(f"ℹ️  Auto-enabling --offline-only for operator scan", file=sys.stderr)
 
         print(f"📋 Scanning {len(operator_info['all_namespaces'])} namespaces: {', '.join(operator_info['all_namespaces'])}", file=sys.stderr)
 
@@ -4244,7 +4476,7 @@ Examples:
         for ns in operator_info["all_namespaces"]:
             print(f"\n📍 Scanning namespace: {ns}", file=sys.stderr)
 
-            if args.scan_pods:
+            if "pods" in args._enabled_checks:
                 _, pod_findings, pod_warning = scan_pod_security(
                     namespace=ns, full_output=args.full_output, max_pods=args.max_pods
                 )
@@ -4253,14 +4485,20 @@ Examples:
                 for sev in all_pod_findings:
                     all_pod_findings[sev].extend(pod_findings.get(sev, []))
 
-                _, netpol_f, _ = scan_network_policies(namespace=ns)
-                _, psa_f, _ = scan_psa_labels(namespace=ns)
-                _, scc_f, _ = scan_scc_usage(namespace=ns)
-                for extra in [netpol_f, psa_f, scc_f]:
-                    for sev in all_pod_findings:
-                        all_pod_findings[sev].extend(extra.get(sev, []))
+            extras = []
+            if "network" in args._enabled_checks:
+                extras.append(scan_network_policies(namespace=ns)[1])
+            if "psa" in args._enabled_checks:
+                extras.append(scan_psa_labels(namespace=ns)[1])
+            if "scc" in args._enabled_checks:
+                extras.append(scan_scc_usage(namespace=ns)[1])
+            if "rbac" in args._enabled_checks:
+                extras.append(scan_rbac(namespace=ns)[1])
+            for extra in extras:
+                for sev in all_pod_findings:
+                    all_pod_findings[sev].extend(extra.get(sev, []))
 
-            if args.scan_logs:
+            if "logs" in args._enabled_checks:
                 log_summary_ns, _, log_warning = scan_logs(
                     namespace=ns, log_tail=args.log_tail,
                     parallel_workers=args.parallel_workers, max_pods=args.max_pods
@@ -4374,52 +4612,38 @@ Examples:
             audit_warnings.append(log_warning)
 
     pod_security_summary = ""
-    pod_security_findings = {}
-    if args.scan_pods:
+    pod_security_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    ns_arg = args.namespace if not args.all_namespaces else None
+    ns_all = args.all_namespaces
+
+    if "pods" in args._enabled_checks:
         pod_security_summary, pod_security_findings, pod_warning = scan_pod_security(
-            namespace=args.namespace if not args.all_namespaces else None,
-            all_namespaces=args.all_namespaces,
-            full_output=args.full_output,
-            max_pods=args.max_pods,
+            namespace=ns_arg, all_namespaces=ns_all,
+            full_output=args.full_output, max_pods=args.max_pods,
         )
         if pod_warning:
             audit_warnings.append(pod_warning)
 
-        # Network policy scan
-        netpol_summary, netpol_findings, netpol_warning = scan_network_policies(
-            namespace=args.namespace if not args.all_namespaces else None,
-            all_namespaces=args.all_namespaces,
-        )
-        if netpol_warning:
-            audit_warnings.append(netpol_warning)
+    def _merge_findings(summary_str, findings_dict, warning):
+        nonlocal pod_security_summary
+        if warning:
+            audit_warnings.append(warning)
         for sev in pod_security_findings:
-            pod_security_findings[sev].extend(netpol_findings.get(sev, []))
-        if netpol_summary:
-            pod_security_summary += "\n" + netpol_summary
+            pod_security_findings[sev].extend(findings_dict.get(sev, []))
+        if summary_str:
+            pod_security_summary += "\n" + summary_str
 
-        # PSA label scan
-        psa_summary, psa_findings, psa_warning = scan_psa_labels(
-            namespace=args.namespace if not args.all_namespaces else None,
-            all_namespaces=args.all_namespaces,
-        )
-        if psa_warning:
-            audit_warnings.append(psa_warning)
-        for sev in pod_security_findings:
-            pod_security_findings[sev].extend(psa_findings.get(sev, []))
-        if psa_summary:
-            pod_security_summary += "\n" + psa_summary
+    if "network" in args._enabled_checks:
+        _merge_findings(*scan_network_policies(namespace=ns_arg, all_namespaces=ns_all))
 
-        # OpenShift SCC scan
-        scc_summary, scc_findings, scc_warning = scan_scc_usage(
-            namespace=args.namespace if not args.all_namespaces else None,
-            all_namespaces=args.all_namespaces,
-        )
-        if scc_warning:
-            audit_warnings.append(scc_warning)
-        for sev in pod_security_findings:
-            pod_security_findings[sev].extend(scc_findings.get(sev, []))
-        if scc_summary:
-            pod_security_summary += "\n" + scc_summary
+    if "psa" in args._enabled_checks:
+        _merge_findings(*scan_psa_labels(namespace=ns_arg, all_namespaces=ns_all))
+
+    if "scc" in args._enabled_checks:
+        _merge_findings(*scan_scc_usage(namespace=ns_arg, all_namespaces=ns_all))
+
+    if "rbac" in args._enabled_checks:
+        _merge_findings(*scan_rbac(namespace=ns_arg, all_namespaces=ns_all))
 
     # PODS-ONLY MODE: AI analysis of pods without full resource gathering
     if args.pods_only:

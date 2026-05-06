@@ -260,6 +260,39 @@ def scan_network_policies(
 
 
 @mcp.tool()
+def scan_rbac(
+    namespace: str | None = None,
+    all_namespaces: bool = False,
+) -> str:
+    """Scan RBAC for overpermissioned service accounts and dangerous role bindings.
+
+    Checks for cluster-admin bindings, wildcard permissions, pod exec/attach
+    access, cluster-wide secret read, escalation verbs (bind/impersonate/escalate),
+    and non-default bindings on the default service account.
+    """
+    metadata = _collect_metadata(namespace, all_namespaces)
+    warnings = []
+
+    rbac_summary, rbac_findings, rbac_warning = kr.scan_rbac(
+        namespace=namespace, all_namespaces=all_namespaces,
+    )
+    if rbac_warning:
+        warnings.append(rbac_warning)
+
+    ns_info = _namespace_info(namespace, all_namespaces)
+    json_result = kr.convert_to_json(rbac_findings, "", ns_info)
+
+    data = {
+        "summary": rbac_summary,
+        "findings": json_result["findings"],
+        "counts": json_result["summary"]["by_severity"],
+        "total_findings": json_result["summary"]["total"],
+    }
+
+    return _make_envelope("scan_rbac", data, metadata, warnings)
+
+
+@mcp.tool()
 def recon(
     namespace: str | None = None,
     all_namespaces: bool = False,
