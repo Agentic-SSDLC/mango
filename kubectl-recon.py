@@ -2050,6 +2050,47 @@ def sanitize_data(items):
     return cleaned_items
 
 
+def build_compliance_context(findings=None):
+    """Build a compliance reference block for AI prompts from COMPLIANCE_MAP and COMPLIANCE_REFERENCE."""
+    lines = [
+        "### Compliance Framework Reference",
+        "",
+        "When justifying remediation, cite the specific compliance controls violated.",
+        "Use the control ID, title, and framework. Include the documentation URL for auditor reference.",
+        "",
+    ]
+
+    relevant_rules = set()
+    if findings:
+        for severity, finding_list in findings.items():
+            for finding in finding_list:
+                rule_id = classify_finding(finding)
+                if rule_id != "K8S-SEC-999":
+                    relevant_rules.add(rule_id)
+
+    rules_to_show = relevant_rules if relevant_rules else set(COMPLIANCE_MAP.keys())
+
+    for rule_id in sorted(rules_to_show):
+        compliance = COMPLIANCE_MAP.get(rule_id, {})
+        rule_name = SARIF_RULE_NAMES.get(rule_id, rule_id)
+        lines.append(f"**{rule_id} ({rule_name}):**")
+        for framework, controls in compliance.items():
+            if controls:
+                lines.append(f"  - {framework}: {'; '.join(controls)}")
+        ctrl_refs = []
+        for ctrl_list in compliance.values():
+            for ctrl_str in ctrl_list:
+                ctrl_id = ctrl_str.split(" - ")[0].split(" [")[0].strip()
+                ref = get_compliance_context(ctrl_id)
+                if ref and ref["url"] not in [r.get("url") for r in ctrl_refs]:
+                    ctrl_refs.append(ref)
+        for ref in ctrl_refs[:3]:
+            lines.append(f"    Ref: {ref['title']} — {ref['url']}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
 def query_gemini_pods_only(api_key, model, pod_security_summary, pod_security_findings, namespace_info):
     """Sends pod security findings to Gemini for AI-enhanced analysis and reporting."""
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
@@ -2110,6 +2151,12 @@ Analyze the pod security findings and create a comprehensive security report wit
 * Note which checks were performed (will be provided in the scan results)
 * Recommend additional tools for comprehensive security (e.g., Trivy for CVEs, Falco for runtime, kube-bench for CIS)
 
+### Compliance Justification:
+* For CRITICAL and HIGH findings, cite the specific compliance controls violated (NIST 800-53, FedRAMP, CIS)
+* Include the control ID, title, and FedRAMP baseline level (e.g., "AC-6 Least Privilege [FedRAMP Moderate, High]")
+* Use the compliance reference section below to map findings to controls
+* This helps auditors and compliance teams justify remediation priority
+
 ### Constraints:
 * Base your analysis ONLY on the provided scan results - don't invent findings
 * Don't just repeat the scan output - add value through analysis and context
@@ -2121,7 +2168,11 @@ Analyze the pod security findings and create a comprehensive security report wit
 End with: "This analysis is based on pod configuration data. Runtime behavior analysis and CVE scanning require additional tools (Falco, Trivy, etc.)."
 """
 
+    compliance_block = build_compliance_context(pod_security_findings)
+
     final_prompt = f"""
+{compliance_block}
+
 **Namespace(s) Scanned:** {namespace_info}
 
 {pod_security_summary}
@@ -2275,6 +2326,13 @@ These files represent the current state of the cluster's configuration."
   * Identify any deprecated APIs being used.
   * Look for any other misconfigurations that could be exploited.
 
+* **Compliance Justification:**
+  * For CRITICAL and HIGH findings, cite the specific compliance controls violated.
+  * Reference NIST 800-53 controls, FedRAMP baseline levels, CIS Kubernetes Benchmark sections, and NSA/CISA guidance.
+  * Include the control ID and title (e.g., "AC-6 Least Privilege [FedRAMP Moderate, High]").
+  * A compliance reference section is provided below with control IDs, descriptions, and documentation URLs — use these to justify remediation recommendations.
+  * This helps auditors and compliance teams understand why each finding matters for authorization packages.
+
 **Thinking Process:**
 "For each potential vulnerability, you must think through the potential attack path. Explain *how* an attacker could exploit the weakness. For example, if a service account has broad permissions, explain what an attacker who compromises a pod running with that service account could do."
 
@@ -2314,7 +2372,11 @@ These files represent the current state of the cluster's configuration."
 * "At the end of your report, include the following disclaimer: 'This analysis is based on the provided YAML files and offline summaries. It may not represent the full security posture of the live OpenShift cluster. It is recommended to perform a comprehensive security audit on the live environment.'""
 """
 
+    compliance_block = build_compliance_context()
+
     final_prompt = f"""
+    {compliance_block}
+
     {log_summary}
 
     {pod_security_summary}
