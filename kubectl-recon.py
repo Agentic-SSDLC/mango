@@ -2828,6 +2828,27 @@ def _get_node_ips():
     return ips
 
 
+def _get_pods_for_port_scan(namespace):
+    """Get running pods with their IPs and declared container ports."""
+    pods = []
+    try:
+        cmd = ["kubectl", "get", "pods", "-n", namespace, "-o", "json", "--field-selector=status.phase=Running"]
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        for pod in json.loads(output).get("items", []):
+            name = pod.get("metadata", {}).get("name", "")
+            pod_ip = pod.get("status", {}).get("podIP", "")
+            if not pod_ip:
+                continue
+            declared_ports = set()
+            for container in pod.get("spec", {}).get("containers", []):
+                for port in container.get("ports", []):
+                    declared_ports.add(port.get("containerPort"))
+            pods.append({"name": name, "ip": pod_ip, "declared_ports": declared_ports})
+    except Exception:
+        pass
+    return pods
+
+
 def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns_targets=None):
     """Deploy an ephemeral recon pod and run active checks from inside the cluster."""
     findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
@@ -2867,11 +2888,13 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
         print(f"  5. Cross-namespace service access")
         print(f"  6. Internal service TLS validation")
         print(f"  7. Plaintext service detection")
+        print(f"  8. Undeclared open port scan (pod IPs vs declared containerPorts)")
         print(f"{'=' * 70}")
         return "", findings, None
 
     services = _get_services_for_recon(ns)
     node_ips = _get_node_ips()
+    target_pods = _get_pods_for_port_scan(ns)
 
     cross_ns_services = []
     if cross_ns_targets:
@@ -2901,7 +2924,7 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
         print(f"   Pod is running. Executing checks...\n", file=sys.stderr)
 
         # Check 1: Cloud metadata service
-        print(f"   [1/7] Probing cloud metadata service...", file=sys.stderr)
+        print(f"   [1/8] Probing cloud metadata service...", file=sys.stderr)
         rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "3", "http://169.254.169.254/latest/meta-data/"])
         if rc == 0 and out and "404" not in out:
             findings["CRITICAL"].append(
@@ -2916,7 +2939,7 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
                 )
 
         # Check 2: SA token permissions
-        print(f"   [2/7] Testing service account token permissions...", file=sys.stderr)
+        print(f"   [2/8] Testing service account token permissions...", file=sys.stderr)
         rc, out = _exec_in_pod(pod_name, ns, ["curl", "-sk", "https://kubernetes.default.svc/api/v1/namespaces"])
         if rc == 0 and "items" in out:
             ns_count = out.count('"name"')
@@ -2930,7 +2953,7 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
             )
 
         # Check 3: Egress (internet access)
-        print(f"   [3/7] Testing egress (internet access)...", file=sys.stderr)
+        print(f"   [3/8] Testing egress (internet access)...", file=sys.stderr)
         rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "5", "https://ifconfig.me"])
         if rc == 0 and out and len(out) < 50:
             findings["MEDIUM"].append(
@@ -2938,7 +2961,7 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
             )
 
         # Check 4: Kubelet API
-        print(f"   [4/7] Probing kubelet API on nodes...", file=sys.stderr)
+        print(f"   [4/8] Probing kubelet API on nodes...", file=sys.stderr)
         for node_ip in node_ips[:3]:
             rc, out = _exec_in_pod(pod_name, ns, ["curl", "-sk", "-m", "3", f"https://{node_ip}:10250/pods"])
             if rc == 0 and "items" in out:
@@ -2954,7 +2977,7 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
                 break
 
         # Check 5: Cross-namespace service access
-        print(f"   [5/7] Testing cross-namespace access ({len(cross_ns_services)} services)...", file=sys.stderr)
+        print(f"   [5/8] Testing cross-namespace access ({len(cross_ns_services)} services)...", file=sys.stderr)
         for svc in cross_ns_services[:10]:
             fqdn = f"{svc['name']}.{svc['namespace']}.svc.cluster.local"
             rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "2", "-o", "/dev/null", "-w", "%{http_code}", f"http://{fqdn}:{svc['port']}"])
@@ -2964,7 +2987,7 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
                 )
 
         # Check 6: TLS validation on local services
-        print(f"   [6/7] Checking TLS on local services ({len(services)} services)...", file=sys.stderr)
+        print(f"   [6/8] Checking TLS on local services ({len(services)} services)...", file=sys.stderr)
         for svc in services[:10]:
             if svc["port"] in (443, 8443, 6443, 9443):
                 rc, out = _exec_in_pod(pod_name, ns, ["sh", "-c", f"echo | openssl s_client -connect {svc['ip']}:{svc['port']} 2>&1 | head -20"], timeout=8)
@@ -2976,7 +2999,7 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
                     pass
 
         # Check 7: Plaintext service detection
-        print(f"   [7/7] Checking for plaintext services...", file=sys.stderr)
+        print(f"   [7/8] Checking for plaintext services...", file=sys.stderr)
         for svc in services[:10]:
             if svc["port"] in (80, 8080, 8000, 3000, 5000):
                 rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "2", "-o", "/dev/null", "-w", "%{http_code}", f"http://{svc['ip']}:{svc['port']}"])
@@ -2984,6 +3007,32 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
                     findings["MEDIUM"].append(
                         f"⚠️  {ns}/{svc['name']}: Plaintext HTTP service on port {svc['port']} - No TLS"
                     )
+
+        # Check 8: Undeclared open port scan
+        scan_pods = [p for p in target_pods if p["name"] != pod_name]
+        print(f"   [8/8] Scanning for undeclared open ports ({len(scan_pods)} pods)...", file=sys.stderr)
+        common_ports = "22,80,443,2379,2380,3000,3306,4443,5000,5432,5672,6379,6443,8080,8443,8888,9090,9200,9443,10250,10255,15000,15020,27017"
+        for pod_info in scan_pods[:10]:
+            rc, out = _exec_in_pod(pod_name, ns, [
+                "nmap", "-sT", "-p", common_ports, "--open", "-T4", "--max-retries", "1",
+                pod_info["ip"], "-oG", "-"
+            ], timeout=15)
+            if rc == 0 and "Ports:" in out:
+                for line in out.splitlines():
+                    if "Ports: " not in line:
+                        continue
+                    port_section = line.split("Ports: ")[1]
+                    for entry in port_section.split(","):
+                        entry = entry.strip()
+                        if "/open/" in entry:
+                            try:
+                                port_num = int(entry.split("/")[0])
+                                if port_num not in pod_info["declared_ports"]:
+                                    findings["HIGH"].append(
+                                        f"⚠️  {ns}/{pod_info['name']}: Undeclared open port {port_num} on pod IP {pod_info['ip']} - Not in container spec"
+                                    )
+                            except (ValueError, IndexError):
+                                pass
 
     except subprocess.TimeoutExpired:
         print(f"   ❌ Pod deployment timed out", file=sys.stderr)
@@ -3006,7 +3055,7 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
     total = sum(len(v) for v in findings.values())
     summary = f"--- ACTIVE RECON RESULTS ---\n"
     summary += f"Pod: {pod_name} in {ns} (image: {image})\n"
-    summary += f"Checks: 7 executed\n"
+    summary += f"Checks: 8 executed\n"
     if total:
         summary += f"Found {total} active recon finding(s)\n"
     else:
