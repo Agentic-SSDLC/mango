@@ -3923,7 +3923,6 @@ Examples:
         dest="all",
         help="Enable all scans (pod security + log scanning). Recommended for thorough audits.",
     )
-    parser.add_argument("--all", action="store_true", dest="all", help=argparse.SUPPRESS)
     parser.add_argument(
         "--scan-logs", action="store_true", help="Enable offline scanning of pod logs for sensitive patterns."
     )
@@ -3970,10 +3969,6 @@ Examples:
              "json/sarif go to stdout if -o is not set. Default: markdown.",
     )
     # Hidden backward-compat aliases
-    parser.add_argument("--sarif", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("--sarif-output", help=argparse.SUPPRESS)
-    parser.add_argument("--json", action="store_true", dest="json_output", help=argparse.SUPPRESS)
-    parser.add_argument("--json-output", dest="json_output_file", help=argparse.SUPPRESS)
     parser.add_argument(
         "--batch-size",
         type=int,
@@ -4016,7 +4011,11 @@ Examples:
 
     scan_start = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    # Translate --format into internal flags
+    # Initialize internal output flags from --format
+    args.sarif = False
+    args.sarif_output = None
+    args.json_output = False
+    args.json_output_file = None
     args._suppress_console = False
     if args.output_format == "sarif":
         args.sarif = True
@@ -4039,12 +4038,6 @@ Examples:
         args.json_output = True
         args.json_output_file = f"{base}.json"
         args.output = f"{base}.md"
-
-    # Handle legacy flags (backward compat)
-    if args.sarif_output:
-        args.sarif = True
-    if args.json_output_file:
-        args.json_output = True
 
     # Handle --comprehensive flag (enables all scans)
     if args.all:

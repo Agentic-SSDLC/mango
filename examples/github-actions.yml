@@ -61,11 +61,11 @@ jobs:
         run: |
           python3 kubectl-recon.py \
             -n production \
-            --all \
+            --comprehensive \
             --offline-only \
             --verbose \
-            --sarif-output results.sarif \
-            --json-output results.json \
+            --format sarif -o results.sarif \
+            --format json -o results.json \
             -o security-report.md \
             --fail-on CRITICAL
         continue-on-error: true

@@ -137,16 +137,16 @@ Modify the kubectl-recon command flags:
 
 ```bash
 # Default (comprehensive)
-kubectl-recon -n production --all --offline-only --sarif -o results.sarif
+kubectl-recon -n production --comprehensive --offline-only --format sarif -o results.sarif
 
 # Pods only (faster)
-kubectl-recon -n production --scan-pods --offline-only --sarif -o results.sarif
+kubectl-recon -n production --scan-pods --offline-only --format sarif -o results.sarif
 
 # Full output (no truncation)
-kubectl-recon -n production --all --offline-only --full-output --sarif -o results.sarif
+kubectl-recon -n production --comprehensive --offline-only --full-output --format sarif -o results.sarif
 
 # Multiple namespaces
-kubectl-recon -A --all --offline-only --sarif -o results.sarif
+kubectl-recon -A --comprehensive --offline-only --format sarif -o results.sarif
 ```
 
 ## Integration Features
@@ -194,7 +194,7 @@ strategy:
   matrix:
     namespace: [production, staging, development]
 steps:
-  - run: kubectl-recon -n ${{ matrix.namespace }} --all --offline-only --sarif -o results-${{ matrix.namespace }}.sarif
+  - run: kubectl-recon -n ${{ matrix.namespace }} --comprehensive --offline-only --format sarif -o results-${{ matrix.namespace }}.sarif
 ```
 
 ### Scheduled Scans
@@ -218,10 +218,10 @@ Track improvements over time:
 
 ```bash
 # Save baseline
-kubectl-recon -n prod --all --offline-only --sarif -o baseline.sarif
+kubectl-recon -n prod --comprehensive --offline-only --format sarif -o baseline.sarif
 
 # Later, compare
-kubectl-recon -n prod --all --offline-only --sarif -o current.sarif
+kubectl-recon -n prod --comprehensive --offline-only --format sarif -o current.sarif
 
 # Count differences
 BASELINE_ISSUES=$(jq '.runs[0].results | length' baseline.sarif)
@@ -247,7 +247,7 @@ Ensure your CI/CD pipeline has:
 For offline mode, no API key is needed. If you see this error:
 ```bash
 # Make sure you're using --offline-only
-kubectl-recon -n prod --all --offline-only --sarif -o results.sarif
+kubectl-recon -n prod --comprehensive --offline-only --format sarif -o results.sarif
 ```
 
 ### SARIF not uploaded to GitHub

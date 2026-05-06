@@ -14,7 +14,7 @@ That's it! No need to specify flags - the tool detects your cluster size and opt
 
 ```
 🔍 Detected 45 pods in cluster
-💡 Auto-enabling --all (pod+log scanning) for comprehensive cluster audit
+💡 Auto-enabling --comprehensive (pod+log scanning) for comprehensive cluster audit
 
 ⚡ Running offline analysis on cluster events...
 🕵️  Scanning pod logs for sensitive patterns (Tail: 50 lines)...
@@ -32,14 +32,14 @@ That's it! No need to specify flags - the tool detects your cluster size and opt
 
 **Effective command:**
 ```bash
-kubectl recon -A --all -o cluster-scan.md
+kubectl recon -A --comprehensive -o cluster-scan.md
 ```
 
 ## Example Output - Medium Cluster (150 pods)
 
 ```
 🔍 Detected 150 pods in cluster
-💡 Auto-enabling --all (pod+log scanning) for comprehensive cluster audit
+💡 Auto-enabling --comprehensive (pod+log scanning) for comprehensive cluster audit
 💡 Auto-enabling --offline-only mode (cluster has 150 pods)
    AI analysis is slow for large clusters. Use --pods-only for AI on specific issues.
 💡 Auto-tuning parallel workers to 15 (medium cluster)
@@ -60,14 +60,14 @@ kubectl recon -A --all -o cluster-scan.md
 
 **Effective command:**
 ```bash
-kubectl recon -A --all --offline-only --parallel-workers 15 -o cluster-scan.md
+kubectl recon -A --comprehensive --offline-only --parallel-workers 15 -o cluster-scan.md
 ```
 
 ## Example Output - Large Cluster (350 pods)
 
 ```
 🔍 Detected 350 pods in cluster
-💡 Auto-enabling --all (pod+log scanning) for comprehensive cluster audit
+💡 Auto-enabling --comprehensive (pod+log scanning) for comprehensive cluster audit
 💡 Auto-enabling --offline-only mode (cluster has 350 pods)
    AI analysis is slow for large clusters. Use --pods-only for AI on specific issues.
 💡 Auto-enabling --namespace-batch mode for optimal performance (350 pods)
@@ -106,14 +106,14 @@ kubectl recon -A --all --offline-only --parallel-workers 15 -o cluster-scan.md
 
 **Effective command:**
 ```bash
-kubectl recon -A --all --offline-only --namespace-batch --parallel-workers 15 -o cluster-scan.md
+kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 -o cluster-scan.md
 ```
 
 ## Example Output - Very Large Cluster (750 pods)
 
 ```
 🔍 Detected 750 pods in cluster
-💡 Auto-enabling --all (pod+log scanning) for comprehensive cluster audit
+💡 Auto-enabling --comprehensive (pod+log scanning) for comprehensive cluster audit
 💡 Auto-enabling --offline-only mode (cluster has 750 pods)
    AI analysis is slow for large clusters. Use --pods-only for AI on specific issues.
 💡 Auto-enabling --namespace-batch mode for optimal performance (750 pods)
@@ -145,7 +145,7 @@ kubectl recon -A --all --offline-only --namespace-batch --parallel-workers 15 -o
 
 **Effective command:**
 ```bash
-kubectl recon -A --all --offline-only --namespace-batch --parallel-workers 20 -o cluster-scan.md
+kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20 -o cluster-scan.md
 ```
 
 ## Overriding Smart Defaults
@@ -156,7 +156,7 @@ If you want to force specific behavior:
 
 ```bash
 # Skip auto-enabling --offline-only (requires API key)
-kubectl recon -A --all -o audit.md
+kubectl recon -A --comprehensive -o audit.md
 ```
 
 This will try to send all pods to Gemini AI. May fail for large clusters due to rate limits.
@@ -194,7 +194,7 @@ User runs: kubectl recon -A
    └─> kubectl get pods -A | wc -l
 
 2. If user didn't specify scan flags (--scan-pods, --scan-logs, etc):
-   └─> Auto-enable --all (comprehensive scanning)
+   └─> Auto-enable --comprehensive (comprehensive scanning)
 
 3. If cluster >= 100 pods AND user didn't specify AI/offline mode:
    └─> Auto-enable --offline-only (AI doesn't scale)
@@ -222,16 +222,16 @@ User runs: kubectl recon -A
 # - When to use namespace-batch
 
 # Small cluster
-kubectl recon -A --all -o scan.md
+kubectl recon -A --comprehensive -o scan.md
 
 # Medium cluster
-kubectl recon -A --all --offline-only --parallel-workers 15 -o scan.md
+kubectl recon -A --comprehensive --offline-only --parallel-workers 15 -o scan.md
 
 # Large cluster
-kubectl recon -A --all --offline-only --namespace-batch --parallel-workers 15 -o scan.md
+kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 -o scan.md
 
 # Very large cluster
-kubectl recon -A --all --offline-only --namespace-batch --parallel-workers 20 -o scan.md
+kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20 -o scan.md
 ```
 
 ### After (Smart Defaults)
@@ -282,7 +282,7 @@ kubectl recon -n production -o scan.md
 A: Yes! The tool prints them:
 ```
 🔍 Detected 350 pods in cluster
-💡 Auto-enabling --all (pod+log scanning) for comprehensive cluster audit
+💡 Auto-enabling --comprehensive (pod+log scanning) for comprehensive cluster audit
 💡 Auto-enabling --offline-only mode (cluster has 350 pods)
 💡 Auto-enabling --namespace-batch mode for optimal performance (350 pods)
 💡 Auto-tuning parallel workers to 15 (medium cluster)
@@ -296,7 +296,7 @@ A: No, smart defaults only enable `--all` (scanning). For AI analysis, you need 
 
 A: Yes, specify `--all` explicitly (without `--offline-only`):
 ```bash
-kubectl recon -A --all -o scan.md
+kubectl recon -A --comprehensive -o scan.md
 ```
 
 But this will be slow and may hit rate limits.

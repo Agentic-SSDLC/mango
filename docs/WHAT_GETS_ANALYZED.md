@@ -11,7 +11,7 @@ This guide clearly explains what gets analyzed depending on which flags you use.
 | `kubectl recon -n ns --scan-logs` | ❌ | ✅ | ✅ | ✅ | Required |
 | `kubectl recon -n ns --all` ⭐ | ✅ | ✅ | ✅ | ✅ | Required |
 | `kubectl recon -n ns --pods-only` | ✅ | ❌ | ❌ | ✅ | Required |
-| `kubectl recon -n ns --all --offline-only` | ✅ | ✅ | ❌ | ❌ | Not needed |
+| `kubectl recon -n ns --comprehensive --offline-only` | ✅ | ✅ | ❌ | ❌ | Not needed |
 | `kubectl recon -n ns --recon` | ❌ | ❌ | Limited | ❌ | Not needed |
 
 ## Detailed Breakdown
@@ -138,7 +138,7 @@ CRITICAL: Credentials are being logged in plaintext!
 ### 4. Comprehensive Audit (--all) ⭐
 
 ```bash
-kubectl recon -n production --all
+kubectl recon -n production --comprehensive
 # Equivalent to:
 kubectl recon -n production --scan-pods --scan-logs
 ```
@@ -202,7 +202,7 @@ kubectl recon -n production --pods-only
 ### 6. Offline Mode (No AI)
 
 ```bash
-kubectl recon -n production --all --offline-only --verbose
+kubectl recon -n production --comprehensive --offline-only --verbose
 ```
 
 **What Gets Analyzed:**
@@ -308,7 +308,7 @@ kubectl recon -n production --recon
 **Q: Does basic mode check pod security at all?**
 - It analyzes Pod resources (which containers exist, images used, etc.)
 - It does NOT perform the 40+ detailed security checks
-- For pod security, use --scan-pods or --all
+- For pod security, use --scan-pods or --comprehensive
 
 **Q: What's included in "Kubernetes resources"?**
 - Deployments, Services, ConfigMaps, Secrets (metadata)
@@ -322,7 +322,7 @@ kubectl recon -n production --recon
 **Q: Do I always need --all?**
 - No! Use basic mode for quick RBAC/NetworkPolicy reviews
 - Use --pods-only for pod-focused audits
-- Use --all for comprehensive compliance audits
+- Use --comprehensive for comprehensive compliance audits
 
 **Q: Can I do pod security scanning without AI?**
 - Yes: `kubectl recon -n ns --scan-pods --offline-only --verbose`
@@ -342,7 +342,7 @@ kubectl recon -n prod --scan-pods --offline-only --verbose
 ### Monthly Compliance Audit
 ```bash
 # Everything with AI analysis
-kubectl recon -n prod --all -o monthly-audit.md
+kubectl recon -n prod --comprehensive -o monthly-audit.md
 ```
 
 ### RBAC Review
@@ -389,7 +389,7 @@ kubectl recon -n staging --scan-pods --offline-only -o scan.txt
 └─────────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────────┐
-│ --all Mode: kubectl recon -n ns --all ⭐ RECOMMENDED           │
+│ --comprehensive Mode: kubectl recon -n ns --comprehensive ⭐ RECOMMENDED           │
 ├─────────────────────────────────────────────────────────────────┤
 │ ✅ RBAC Analysis                                                │
 │ ✅ NetworkPolicy Analysis                                       │

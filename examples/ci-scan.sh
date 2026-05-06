@@ -39,11 +39,11 @@ fi
 echo "Running security scan..."
 python3 kubectl-recon.py \
     -n "$NAMESPACE" \
-    --all \
+    --comprehensive \
     --offline-only \
     --verbose \
-    --sarif-output "$OUTPUT_DIR/results-${DATE}.sarif" \
-    --json-output "$OUTPUT_DIR/results-${DATE}.json" \
+    --format sarif -o "$OUTPUT_DIR/results-${DATE}.sarif" \
+    --format json -o "$OUTPUT_DIR/results-${DATE}.json" \
     -o "$OUTPUT_DIR/report-${DATE}.md" \
     --fail-on "$FAIL_SEVERITY"
 
