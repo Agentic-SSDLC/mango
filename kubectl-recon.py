@@ -4196,8 +4196,14 @@ Examples:
         help="Output format. 'all' with -o produces .md, .json, and .sarif files. "
              "json/sarif go to stdout if -o is not set. Default: markdown.",
     )
-    parser.add_argument("--batch-size", type=int, default=0, help=argparse.SUPPRESS)
-    parser.add_argument("--concurrency", type=int, default=3, help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--batch-size", type=int, default=0,
+        help="Split AI analysis into chunks of N resources for large clusters. Default: 0 (disabled).",
+    )
+    parser.add_argument(
+        "--concurrency", type=int, default=3,
+        help="Number of concurrent AI batch requests. Default: 3.",
+    )
     parser.add_argument(
         "--parallel-workers",
         type=int,
@@ -4210,7 +4216,10 @@ Examples:
         default=0,
         help="Maximum pods to scan (0=unlimited). Useful for sampling large clusters. Random sampling used if exceeded.",
     )
-    parser.add_argument("--namespace-batch", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--namespace-batch", action="store_true",
+        help="Process namespaces one at a time for -A scans. Auto-enabled for large clusters.",
+    )
     parser.add_argument("-o", "--output", help="Save the report to a specific file path.")
     parser.add_argument("--model", help=f"Gemini model to use.")
     parser.add_argument(
