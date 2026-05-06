@@ -1,130 +1,56 @@
 # kubectl-recon Documentation
 
-Comprehensive documentation for kubectl-recon - Lightning-fast OpenShift/OpenShift/Kubernetes security scanner for pentesters and security teams.
+Comprehensive documentation for kubectl-recon — OpenShift/Kubernetes security scanner for pentesters, security auditors, and DevSecOps teams.
 
 ## Getting Started
 
 - [Main README](../README.md) - Overview, quick start, and basic usage
-- [What Gets Analyzed](WHAT_GETS_ANALYZED.md) - Detailed breakdown of what each mode analyzes
 - [Usage Examples](USAGE_EXAMPLES.md) - Common workflows and usage patterns
 
 ## Feature Guides
 
-### Analysis Modes
-
-- [Modes Comparison](MODES_COMPARISON.md) - Complete comparison of all analysis modes
-- [Pods-Only Mode](PODS_ONLY_EXAMPLE.md) - AI-enhanced pod security analysis
-- [Recon Mode](RECON_MODE.md) - Penetration testing reconnaissance
-- [Verbose Mode](VERBOSE_MODE_EXAMPLE.md) - Enhanced offline reporting
-
-### Security Scanning
+### Scanning
 
 - [Pod Security Scan](POD_SECURITY_SCAN.md) - 40+ pod security checks explained
-- [Output Truncation](OUTPUT_TRUNCATION.md) - Understanding and controlling output
-- [Performance Optimization](PERFORMANCE_OPTIMIZATION.md) - Optimizing large cluster scans
-- [Smart Defaults](SMART_DEFAULTS_EXAMPLE.md) - Auto-optimization examples
+- [Recon Mode](RECON_MODE.md) - Penetration testing reconnaissance
+- [Verbose Mode](VERBOSE_MODE_EXAMPLE.md) - Enhanced offline reporting with compliance context
+- [Pods-Only Mode](PODS_ONLY_EXAMPLE.md) - AI-enhanced pod security analysis
 
-### CI/CD Integration
+### Output & Integration
 
 - [SARIF Output](SARIF_OUTPUT.md) - CI/CD integration with GitHub, GitLab, Azure DevOps
+- [Output Truncation](OUTPUT_TRUNCATION.md) - Understanding and controlling output
 - [Example Workflows](../examples/) - Ready-to-use CI/CD configurations
 
-## Quick Navigation by Use Case
+### Performance
 
-### I want to...
-
-**...audit my Kubernetes cluster quickly**
-→ See [Quick Start](../README.md#tldr---quick-commands)
-
-**...integrate with GitHub Actions**
-→ See [SARIF Output - GitHub Actions](SARIF_OUTPUT.md#github-actions)
-
-**...understand what gets scanned**
-→ See [What Gets Analyzed](WHAT_GETS_ANALYZED.md)
-
-**...run penetration tests**
-→ See [Recon Mode](RECON_MODE.md)
-
-**...use in CI/CD without API costs**
-→ See [Usage Examples - CI/CD](USAGE_EXAMPLES.md#ci-cd-integration)
-
-**...get detailed security insights**
-→ See [Verbose Mode](VERBOSE_MODE_EXAMPLE.md)
-
-**...compare different scan modes**
-→ See [Modes Comparison](MODES_COMPARISON.md)
-
-**...scan a large cluster (100+ pods)**
-→ See [Performance Optimization](PERFORMANCE_OPTIMIZATION.md)
-
-## Documentation Organization
-
-```
-kubectl-recon/
-├── README.md                    # Main documentation (start here!)
-├── kubectl-recon.py            # Main script
-├── docs/                        # Detailed documentation
-│   ├── README.md                # This file
-│   ├── WHAT_GETS_ANALYZED.md    # Analysis breakdown
-│   ├── MODES_COMPARISON.md      # Mode comparison guide
-│   ├── USAGE_EXAMPLES.md        # Usage patterns
-│   ├── POD_SECURITY_SCAN.md     # Pod scanning details
-│   ├── PODS_ONLY_EXAMPLE.md     # Pods-only mode guide
-│   ├── RECON_MODE.md            # Recon mode guide
-│   ├── VERBOSE_MODE_EXAMPLE.md  # Verbose mode guide
-│   ├── OUTPUT_TRUNCATION.md     # Output control
-│   └── SARIF_OUTPUT.md          # CI/CD integration
-└── examples/                    # Example configurations
-    └── github-actions.yml       # GitHub Actions workflow
-```
+- [Performance Optimization](PERFORMANCE_OPTIMIZATION.md) - Tuning for large cluster scans
 
 ## Quick Reference
 
-### Command Cheat Sheet
-
 ```bash
-# ⭐ EASIEST: Full cluster scan (auto-optimized)
-oc recon -A -o cluster-scan.md
+# Default scan (all checks, AI analysis if API key set)
+oc recon -n production -o report --format all
 
-# Single namespace comprehensive audit (AI)
-oc recon -n production -o audit.md
+# Offline (no AI)
+oc recon -n production --offline-only -o report --format all
 
-# Pod security only (AI, faster)
-oc recon -n production --pods-only
+# Operator scanning
+oc recon --operator cluster-monitoring-operator --offline-only
 
-# Offline scan (no AI, free)
-oc recon -n production --offline-only --verbose
+# Active recon (deploys ephemeral pod)
+oc recon -n production --active-recon --offline-only
 
-# CI/CD integration (SARIF)
-oc recon -n production --offline-only --format sarif -o results.sarif
+# Specific checks only
+oc recon -n production --checks pods,rbac --offline-only
 
-# Penetration testing recon
-oc recon -n production --recon
+# Pipeline gate
+oc recon -n production --offline-only --fail-on CRITICAL
 ```
-
-### Mode Decision Tree
-
-```
-Do you have an API key?
-├─ No → Use --offline-only or --recon
-└─ Yes
-   ├─ Need RBAC/NetworkPolicy analysis?
-   │  ├─ Yes → Use full audit (default)
-   │  └─ No → Use --pods-only
-   └─ For CI/CD?
-      └─ Use --offline-only --format sarif
-```
-
-## Contributing
-
-Found an issue or have a suggestion? Please:
-1. Check existing [issues](https://github.com/anthropics/kubectl-recon/issues)
-2. Create a new issue with details
-3. For documentation improvements, submit a PR
 
 ## Additional Resources
 
-- [Kubernetes Security Best Practices](https://kubernetes.io/docs/concepts/security/overview/)
+- [OpenShift Security Best Practices](https://docs.openshift.com/container-platform/latest/security/index.html)
 - [Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/)
 - [RBAC Documentation](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)
 - [SARIF Specification](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)

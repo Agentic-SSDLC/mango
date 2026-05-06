@@ -65,7 +65,6 @@ oc recon -n production --recon -o recon.txt
 
 **Just run `oc recon -A` and get optimal performance automatically!**
 
-[What gets analyzed in each mode? →](docs/WHAT_GETS_ANALYZED.md)
 [How to optimize large cluster scans? →](docs/PERFORMANCE_OPTIMIZATION.md)
 
 ## Quick Start
@@ -282,7 +281,6 @@ oc recon -n my-namespace --log-patterns patterns.txt
 
 💡 **Important**: All checks run by default. Use `--skip` to exclude specific checks or `--checks` to run only specific ones.
 
-[Detailed breakdown of what gets analyzed →](WHAT_GETS_ANALYZED.md)
 
 **Perfect for:**
 - Weekly security reviews
@@ -305,7 +303,6 @@ oc recon -n my-namespace --log-patterns patterns.txt
 - Full compliance audit? → Use full audit
 - CI/CD pipeline? → Use `--offline-only`
 
-[Detailed mode comparison →](docs/MODES_COMPARISON.md)
 
 ## What Gets Checked
 

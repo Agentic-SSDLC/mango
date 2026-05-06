@@ -153,7 +153,6 @@ oc recon -n my-namespace --log-patterns ./my-patterns.txt
 
 💡 **Important**: All checks run by default. Use `--skip` to exclude specific checks or `--checks` to run only specific ones.
 
-[Detailed breakdown of what gets analyzed →](WHAT_GETS_ANALYZED.md)
 
 **What's included in cluster resources:**
 - ✅ RBAC roles and bindings

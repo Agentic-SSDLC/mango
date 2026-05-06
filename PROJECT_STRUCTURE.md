@@ -17,8 +17,6 @@ kubectl-recon/
 │
 ├── docs/                          # Detailed documentation
 │   ├── README.md                  # Documentation index
-│   ├── WHAT_GETS_ANALYZED.md      # Analysis breakdown by mode
-│   ├── MODES_COMPARISON.md        # Comparison of all modes
 │   ├── USAGE_EXAMPLES.md          # Common workflows and patterns
 │   ├── POD_SECURITY_SCAN.md       # Pod security checks reference
 │   ├── PODS_ONLY_EXAMPLE.md       # Pods-only mode guide
@@ -52,8 +50,6 @@ kubectl-recon/
 Detailed documentation organized by feature and use case. Each file focuses on a specific aspect:
 
 - **README.md** - Documentation navigation and index
-- **WHAT_GETS_ANALYZED.md** - Explains what each mode analyzes
-- **MODES_COMPARISON.md** - Side-by-side comparison of all modes
 - **USAGE_EXAMPLES.md** - Real-world usage patterns and workflows
 - **POD_SECURITY_SCAN.md** - Complete reference of 40+ pod security checks
 - **PODS_ONLY_EXAMPLE.md** - Deep dive into pods-only mode with examples
@@ -105,7 +101,6 @@ Following Python packaging best practices:
 
 Start here:
 1. [README.md](README.md) - Understand what the tool does
-2. [docs/WHAT_GETS_ANALYZED.md](docs/WHAT_GETS_ANALYZED.md) - Learn what gets scanned
 3. [docs/USAGE_EXAMPLES.md](docs/USAGE_EXAMPLES.md) - See practical examples
 
 ### For CI/CD Integration
@@ -119,7 +114,6 @@ Path:
 
 Focus on:
 1. [docs/POD_SECURITY_SCAN.md](docs/POD_SECURITY_SCAN.md) - What gets checked
-2. [docs/MODES_COMPARISON.md](docs/MODES_COMPARISON.md) - Choose right mode
 3. [docs/VERBOSE_MODE_EXAMPLE.md](docs/VERBOSE_MODE_EXAMPLE.md) - Get details
 
 ### For Penetration Testers
