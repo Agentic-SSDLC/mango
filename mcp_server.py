@@ -757,5 +757,48 @@ def scan_operator(
     return _make_envelope("scan_operator", data, metadata, warnings)
 
 
+@mcp.tool()
+def active_recon(
+    namespace: str | None = None,
+    image: str | None = None,
+    timeout: int = 120,
+    dry_run: bool = False,
+) -> str:
+    """Deploy an ephemeral pod inside the cluster to run active security checks.
+
+    This deploys a short-lived pod into the target namespace and runs probes
+    from inside the cluster network: cloud metadata service access, SA token
+    permissions, egress testing, kubelet API probing, cross-namespace access,
+    TLS validation, and plaintext service detection.
+
+    The pod is automatically cleaned up after checks complete.
+    Use dry_run=True to see what would happen without deploying.
+    """
+    metadata = _collect_metadata(namespace, False)
+    warnings = []
+
+    summary, findings, warning = kr.run_active_recon(
+        namespace=namespace or "default",
+        image=image,
+        timeout=timeout,
+        dry_run=dry_run,
+    )
+    if warning:
+        warnings.append(warning)
+
+    ns_info = _namespace_info(namespace, False)
+    json_result = kr.convert_to_json(findings, "", ns_info)
+
+    data = {
+        "summary": summary,
+        "findings": json_result["findings"],
+        "counts": json_result["summary"]["by_severity"],
+        "total_findings": json_result["summary"]["total"],
+        "dry_run": dry_run,
+    }
+
+    return _make_envelope("active_recon", data, metadata, warnings)
+
+
 if __name__ == "__main__":
     mcp.run(transport="stdio")
