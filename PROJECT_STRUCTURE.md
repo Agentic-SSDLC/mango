@@ -19,7 +19,6 @@ kubectl-recon/
 │   ├── README.md                  # Documentation index
 │   ├── USAGE_EXAMPLES.md          # Common workflows and patterns
 │   ├── POD_SECURITY_SCAN.md       # Pod security checks reference
-│   ├── PODS_ONLY_EXAMPLE.md       # Pods-only mode guide
 │   ├── RECON_MODE.md              # Penetration testing recon guide
 │   ├── VERBOSE_MODE_EXAMPLE.md    # Verbose mode usage
 │   ├── OUTPUT_TRUNCATION.md       # Output control guide
@@ -52,7 +51,6 @@ Detailed documentation organized by feature and use case. Each file focuses on a
 - **README.md** - Documentation navigation and index
 - **USAGE_EXAMPLES.md** - Real-world usage patterns and workflows
 - **POD_SECURITY_SCAN.md** - Complete reference of 40+ pod security checks
-- **PODS_ONLY_EXAMPLE.md** - Deep dive into pods-only mode with examples
 - **RECON_MODE.md** - Penetration testing reconnaissance guide
 - **VERBOSE_MODE_EXAMPLE.md** - Enhanced offline reporting examples
 - **OUTPUT_TRUNCATION.md** - Understanding and controlling output

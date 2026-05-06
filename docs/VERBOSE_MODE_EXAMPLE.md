@@ -350,7 +350,6 @@ watch -n 300 'oc recon -n dev --offline-only --verbose'
 **Q: Does --verbose require an API key?**
 A: No, it works with --offline-only which is completely free.
 
-**Q: Can I use --verbose with --pods-only (AI mode)?**
 A: No, --verbose only enhances --offline-only mode.
 
 **Q: How much detail does --verbose add?**

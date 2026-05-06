@@ -4525,9 +4525,6 @@ Examples:
   # Operator scanning
   %(prog)s --operator cluster-monitoring-operator --offline-only -o report --format all
 
-  # Pod security with AI (faster, skips resource gathering)
-  %(prog)s -n my-namespace --pods-only -o pod-report.md
-
   # Penetration testing reconnaissance
   %(prog)s -n my-namespace --recon -o recon-report.txt
 
@@ -4572,11 +4569,6 @@ Examples:
     parser.add_argument("--log-patterns", help="Path to a file containing custom regex patterns for log scanning.")
     parser.add_argument(
         "--log-tail", type=int, default=50, help="Number of lines to scan from the end of each log (default: 50)."
-    )
-    parser.add_argument(
-        "--pods-only",
-        action="store_true",
-        help="Quick AI-focused pod security analysis using Gemini (skips resource gathering for speed). In Claude Code, use the MCP tools instead.",
     )
     parser.add_argument(
         "--offline-only",
@@ -4707,10 +4699,6 @@ Examples:
     args.scan_pods = "pods" in args._enabled_checks
     args.scan_logs = "logs" in args._enabled_checks
 
-    # pods-only implies pods check
-    if args.pods_only:
-        args._enabled_checks.add("pods")
-        args.scan_pods = True
 
     config = load_config(args.config)
     model = args.model or config.get("model") or DEFAULT_MODEL
@@ -4729,9 +4717,8 @@ Examples:
         print(f"\n🔍 Detected {total_pods} pods in cluster", file=sys.stderr)
 
         # Auto-enable offline mode for large clusters (AI doesn't scale well to 100+ pods)
-        if total_pods >= 100 and not args.offline_only and not args.pods_only:
+        if total_pods >= 100 and not args.offline_only:
             print(f"💡 Auto-enabling --offline-only mode (cluster has {total_pods} pods)", file=sys.stderr)
-            print(f"   AI analysis is slow for large clusters. Use --pods-only for AI on specific issues.", file=sys.stderr)
             args.offline_only = True
 
         # Auto-enable namespace-batch for large clusters
@@ -5071,68 +5058,6 @@ Examples:
             run_active_recon(ns_arg or "default", args.recon_image, args.recon_timeout, dry_run=True)
             sys.exit(0)
         _merge_findings(*run_active_recon(ns_arg or "default", args.recon_image, args.recon_timeout))
-
-    # PODS-ONLY MODE: AI analysis of pods without full resource gathering
-    if args.pods_only:
-        if not pod_security_summary:
-            print("❌ Error: Pod security scan produced no results.", file=sys.stderr)
-            sys.exit(1)
-
-        # Determine namespace context for reporting
-        if args.all_namespaces:
-            namespace_info = "All namespaces (cluster-wide scan)"
-        else:
-            namespace_info = f"Namespace: {args.namespace}"
-
-        print(f"\n🤖 Analyzing pod security findings with AI (Gemini)...", file=sys.stderr)
-
-        # Query Gemini with pods-only prompt
-        ai_report = query_gemini_pods_only(api_key, model, pod_security_summary, pod_security_findings, namespace_info)
-
-        # Print results
-        print("\n" + "=" * 70)
-        print("POD SECURITY ANALYSIS REPORT (AI-Enhanced)")
-        print("=" * 70 + "\n")
-        print(ai_report)
-
-        # Generate SARIF output if requested (pods-only mode)
-        if args.sarif:
-            sarif_output = convert_to_sarif(pod_security_findings, "", namespace_info, scan_metadata)
-            write_sarif_output(sarif_output, args.sarif_output)
-
-        if args.json_output:
-            write_json_output(args, pod_security_findings, "", namespace_info, scan_metadata)
-
-        # Save to file if requested
-        if args.output:
-            try:
-                with open(args.output, "w") as f:
-                    f.write(f"# Pod Security Analysis Report\n\n")
-                    scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
-                    f.write(format_metadata_header(scan_metadata) + "\n")
-                    f.write("---\n\n")
-                    f.write(ai_report)
-                    f.write("\n\n---\n\n")
-                    f.write("## Raw Scan Results\n\n")
-                    f.write(pod_security_summary)
-                print(f"\n✅ Report saved to: {args.output}")
-            except IOError as e:
-                print(f"\n❌ Error saving file: {e}", file=sys.stderr)
-
-        print("\n" + "=" * 70)
-        if audit_warnings:
-            print(f"⚠️  {len(audit_warnings)} warning(s) during scan:")
-            for warning in audit_warnings:
-                print(f"   {warning}")
-        print("=" * 70)
-
-        if args.fail_on:
-            should_fail, fail_msg = check_fail_on_policy(args.fail_on, pod_security_findings)
-            if should_fail:
-                print(f"\n{fail_msg}", file=sys.stderr)
-                sys.exit(2)
-
-        sys.exit(0)
 
     # RECON MODE: Generate penetration testing reconnaissance report
     if args.recon:

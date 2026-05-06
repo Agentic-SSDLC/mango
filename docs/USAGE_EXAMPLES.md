@@ -8,26 +8,20 @@ Fast pod security analysis with AI-enhanced reporting:
 
 ```bash
 # Basic pod security audit with AI
-oc recon -n my-namespace --pods-only
 
 # Full cluster pod security
-oc recon -A --pods-only
 
 # Save detailed report
-oc recon -n production --pods-only -o pod-security-$(date +%Y%m%d).md
 
 # With namespace-only permissions
-oc recon -n my-namespace --pods-only --no-cluster-scope
 ```
 
-**Benefits of pods-only mode:**
 - 🤖 **AI-Powered**: Get attack scenarios and remediation guidance
 - ⚡ **Fast**: 3-5x faster than full cluster audit (skips resource gathering)
 - 🎯 **Focused**: Deep dive into pod security only
 - 📊 **Actionable**: Specific YAML configs for hardening
 - 💰 **Cost-Effective**: Lower API usage than full audit
 
-**What gets analyzed in pods-only mode:**
 - ✅ All 40+ pod security checks
 - ✅ AI explains HOW vulnerabilities can be exploited
 - ✅ Prioritized by attack vector severity
@@ -184,7 +178,6 @@ oc recon -n my-namespace --offline-only --no-cluster-scope
 
 | Mode | API Key Required | Speed | Privacy | Analysis Depth | Cost |
 |------|------------------|-------|---------|----------------|------|
-| **--pods-only** | ✅ Yes | ⚡⚡ Fast | ⚠️ Pod data sent | Deep pod analysis | $ |
 | **--offline-only** | ❌ No | ⚡⚡⚡ Fastest | 🔒 100% Private | Basic findings | Free |
 | **Full AI Analysis** | ✅ Yes | 🐢 Slow | ⚠️ All data sent | Comprehensive | $$$ |
 
@@ -201,7 +194,6 @@ oc recon -n dev --offline-only
 ### 2. Pod Hardening Review (Security Team)
 ```bash
 # AI-powered pod security analysis
-oc recon -n production --pods-only -o pod-hardening-$(date +%Y%m%d).md
 
 # Review the report and apply remediation
 ```

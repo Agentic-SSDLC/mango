@@ -14,7 +14,6 @@ Comprehensive documentation for kubectl-recon — OpenShift/Kubernetes security 
 - [Pod Security Scan](POD_SECURITY_SCAN.md) - 40+ pod security checks explained
 - [Recon Mode](RECON_MODE.md) - Penetration testing reconnaissance
 - [Verbose Mode](VERBOSE_MODE_EXAMPLE.md) - Enhanced offline reporting with compliance context
-- [Pods-Only Mode](PODS_ONLY_EXAMPLE.md) - AI-enhanced pod security analysis
 
 ### Output & Integration
 

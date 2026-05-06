@@ -32,7 +32,6 @@ oc recon -A -o cluster-scan.md
 oc recon -n production -o resources-audit.md
 
 # Pod security with AI (faster, focused)
-oc recon -n production --pods-only -o pod-audit.md
 
 # Offline scan (free, no API key)
 oc recon -n production --offline-only --verbose
@@ -151,13 +150,10 @@ Fast pod security analysis with AI-enhanced reporting, skipping full resource ga
 
 ```bash
 # Pod security scan with AI analysis
-oc recon -n my-namespace --pods-only
 
 # Full cluster pod security audit
-oc recon -A --pods-only -o pod-report.md
 
 # With namespace-only permissions
-oc recon -n my-namespace --pods-only --no-cluster-scope
 ```
 
 **Perfect for:**
@@ -173,7 +169,6 @@ oc recon -n my-namespace --pods-only --no-cluster-scope
 - ✅ Defense-in-depth recommendations
 - ⚡ 3-5x faster than full cluster audit
 
-[See example output →](docs/PODS_ONLY_EXAMPLE.md)
 
 ### Recon Mode (For Penetration Testers) 🎯
 
@@ -293,12 +288,10 @@ oc recon -n my-namespace --log-patterns patterns.txt
 
 | Mode | Command | Speed | API Key | Use Case | Analysis Depth |
 |------|---------|-------|---------|----------|----------------|
-| **Pods-Only AI** | `--pods-only` | ⚡⚡ Fast | ✅ Required | Pod security audit with AI | Deep pod analysis |
 | **Offline-Only** | `--offline-only` | ⚡⚡⚡ Fastest | ❌ Not needed | Quick checks, CI/CD | Raw findings only |
 | **Full AI Audit** | (default) | 🐢 Slow | ✅ Required | Comprehensive compliance | Complete cluster analysis |
 
 **Quick Decision:**
-- Need AI insights on pods? → Use `--pods-only` ⭐ **Recommended**
 - No API key available? → Use `--offline-only`
 - Full compliance audit? → Use full audit
 - CI/CD pipeline? → Use `--offline-only`
@@ -355,7 +348,6 @@ usage: kubectl-recon.py [-h] [-n NAMESPACE] [-A] [--no-cluster-scope]
                          [--operator OPERATOR] [--list-operators]
                          [--checks CHECKS] [--skip SKIP]
                          [--log-patterns FILE] [--log-tail N]
-                         [--pods-only] [--offline-only] [--recon]
                          [--verbose] [--full-output]
                          [--format {markdown,json,sarif,all}]
                          [--batch-size N] [--concurrency N]
@@ -383,7 +375,6 @@ Scan Options:
 
 Analysis Modes:
   (default)             AI analysis of OpenShift/Kubernetes resources (RBAC, NetworkPolicies, etc.)
-  --pods-only           Analyze ONLY pods with AI (fast, skips resource gathering)
   --offline-only        Run scans without AI analysis (no API key needed)
   --recon               Generate penetration testing recon report (no API key needed)
   --verbose             Enhanced offline reporting with detailed explanations
@@ -444,10 +435,8 @@ oc recon -n production -o resources-audit.md
 ### Pod Security Audit
 ```bash
 # AI-enhanced pod security analysis (faster than full audit)
-oc recon -n production --pods-only -o pod-report.md
 
 # Cluster-wide pod audit
-oc recon -A --pods-only
 ```
 
 ### Penetration Testing Reconnaissance

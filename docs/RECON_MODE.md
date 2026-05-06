@@ -321,7 +321,6 @@ Generate baseline reconnaissance for:
 
 ## Comparison with Other Modes
 
-| Feature | --recon | --offline-only | --pods-only | Full Audit |
 |---------|---------|----------------|-------------|------------|
 | **Target Audience** | Pentesters | DevOps | Security team | Compliance |
 | **Output Format** | Testing guide | Security findings | Pod security | Complete audit |
