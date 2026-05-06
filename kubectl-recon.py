@@ -216,6 +216,228 @@ COMPLIANCE_MAP = {
     },
 }
 
+# Offline reference for compliance controls — title, description, and documentation URL
+# Used by --verbose reports and MCP tools to provide authoritative context
+COMPLIANCE_REFERENCE = {
+    # NIST 800-53 Controls
+    "AC-3": {
+        "framework": "NIST 800-53",
+        "title": "Access Enforcement",
+        "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/",
+    },
+    "AC-4": {
+        "framework": "NIST 800-53",
+        "title": "Information Flow Enforcement",
+        "description": "Enforce approved authorizations for controlling the flow of information within the system and between connected systems based on information flow control policies.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/",
+    },
+    "AC-6": {
+        "framework": "NIST 800-53",
+        "title": "Least Privilege",
+        "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/",
+    },
+    "AC-6(2)": {
+        "framework": "NIST 800-53",
+        "title": "Least Privilege: Non-Privileged Access for Nonsecurity Functions",
+        "description": "Require that users of system accounts (or roles) with access to security functions or security-relevant information use non-privileged accounts or roles when accessing nonsecurity functions.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-2/",
+    },
+    "AC-6(9)": {
+        "framework": "NIST 800-53",
+        "title": "Least Privilege: Log Use of Privileged Functions",
+        "description": "Log the execution of privileged functions.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/",
+    },
+    "AC-6(10)": {
+        "framework": "NIST 800-53",
+        "title": "Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions",
+        "description": "Prevent non-privileged users from executing privileged functions.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/",
+    },
+    "AU-3": {
+        "framework": "NIST 800-53",
+        "title": "Content of Audit Records",
+        "description": "Ensure that audit records contain information that establishes the type of event, when and where it occurred, the source, the outcome, and the identity of any individuals or subjects associated with the event.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/au/au-3/",
+    },
+    "AU-12": {
+        "framework": "NIST 800-53",
+        "title": "Audit Record Generation",
+        "description": "Provide audit record generation capability for the event types the system is capable of auditing. Allow designated organizational personnel to select the event types that are to be audited.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/au/au-12/",
+    },
+    "CM-2": {
+        "framework": "NIST 800-53",
+        "title": "Baseline Configuration",
+        "description": "Develop, document, and maintain a current baseline configuration of the system under configuration control.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-2/",
+    },
+    "CM-7": {
+        "framework": "NIST 800-53",
+        "title": "Least Functionality",
+        "description": "Configure the system to provide only mission-essential capabilities. Prohibit or restrict the use of functions, ports, protocols, and services as defined by organizational policy.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/",
+    },
+    "CM-7(1)": {
+        "framework": "NIST 800-53",
+        "title": "Least Functionality: Periodic Review",
+        "description": "Review the system periodically to identify unnecessary and/or nonsecure functions, ports, protocols, and services. Disable or remove those deemed unnecessary.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/cm-7-1/",
+    },
+    "CP-2": {
+        "framework": "NIST 800-53",
+        "title": "Contingency Plan",
+        "description": "Develop a contingency plan for the system that identifies essential mission and business functions, provides recovery objectives and restoration priorities, and addresses contingency roles and responsibilities.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/cp/cp-2/",
+    },
+    "IA-5": {
+        "framework": "NIST 800-53",
+        "title": "Authenticator Management",
+        "description": "Manage system authenticators by verifying the identity of the individual, group, role, service, or device receiving the authenticator as part of the initial authenticator distribution.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/",
+    },
+    "IA-5(7)": {
+        "framework": "NIST 800-53",
+        "title": "Authenticator Management: No Embedded Unencrypted Static Authenticators",
+        "description": "Ensure that unencrypted static authenticators are not embedded in applications or other forms of static storage.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/ia-5-7/",
+    },
+    "SA-12": {
+        "framework": "NIST 800-53",
+        "title": "Supply Chain Protection",
+        "description": "Protect against supply chain threats by employing security safeguards as part of a comprehensive, defense-in-breadth information security strategy.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/sa/sa-12/",
+    },
+    "SC-4": {
+        "framework": "NIST 800-53",
+        "title": "Information in Shared System Resources",
+        "description": "Prevent unauthorized and unintended information transfer via shared system resources.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-4/",
+    },
+    "SC-5": {
+        "framework": "NIST 800-53",
+        "title": "Denial-of-Service Protection",
+        "description": "Protect against or limit the effects of denial-of-service attacks by employing security safeguards.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-5/",
+    },
+    "SC-6": {
+        "framework": "NIST 800-53",
+        "title": "Resource Availability",
+        "description": "Protect the availability of resources by allocating resources by priority, quota, or combination thereof.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-6/",
+    },
+    "SC-7": {
+        "framework": "NIST 800-53",
+        "title": "Boundary Protection",
+        "description": "Monitor and control communications at the external managed interfaces to the system and at key internal managed interfaces within the system.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/",
+    },
+    "SC-7(5)": {
+        "framework": "NIST 800-53",
+        "title": "Boundary Protection: Deny by Default / Allow by Exception",
+        "description": "Deny network communications traffic by default and allow network communications traffic by exception.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/",
+    },
+    "SC-28": {
+        "framework": "NIST 800-53",
+        "title": "Protection of Information at Rest",
+        "description": "Protect the confidentiality and integrity of information at rest.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/",
+    },
+    "SC-28(1)": {
+        "framework": "NIST 800-53",
+        "title": "Protection of Information at Rest: Cryptographic Protection",
+        "description": "Implement cryptographic mechanisms to prevent unauthorized disclosure and modification of information at rest.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/sc-28-1/",
+    },
+    "SC-39": {
+        "framework": "NIST 800-53",
+        "title": "Process Isolation",
+        "description": "Maintain a separate execution domain for each executing system process.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/",
+    },
+    "SI-4": {
+        "framework": "NIST 800-53",
+        "title": "System Monitoring",
+        "description": "Monitor the system to detect attacks and indicators of potential attacks, unauthorized local, network, and remote connections.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-4/",
+    },
+    "SI-7": {
+        "framework": "NIST 800-53",
+        "title": "Software, Firmware, and Information Integrity",
+        "description": "Employ integrity verification tools to detect unauthorized changes to software, firmware, and information.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/",
+    },
+    "SI-7(1)": {
+        "framework": "NIST 800-53",
+        "title": "Software Integrity: Integrity Checks",
+        "description": "Perform an integrity check of software, firmware, and information at startup, at transitional states, or at regular intervals.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/",
+    },
+    "SI-11": {
+        "framework": "NIST 800-53",
+        "title": "Error Handling",
+        "description": "Generate error messages that provide information necessary for corrective actions without revealing information that could be exploited.",
+        "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-11/",
+    },
+    # CIS Kubernetes Benchmark Sections
+    "CIS-5.1.2": {
+        "framework": "CIS Kubernetes Benchmark",
+        "title": "Minimize access to secrets",
+        "description": "Restrict access to secrets to only those service accounts and users that require them. Use RBAC policies to limit which subjects can access Secret resources.",
+        "url": "https://www.cisecurity.org/benchmark/kubernetes",
+    },
+    "CIS-5.2.1": {
+        "framework": "CIS Kubernetes Benchmark",
+        "title": "Minimize the admission of privileged containers",
+        "description": "Do not generally permit containers to be run with the privileged flag set to true. Privileged containers have access to all Linux kernel capabilities and devices.",
+        "url": "https://www.cisecurity.org/benchmark/kubernetes",
+    },
+    "CIS-5.3.2": {
+        "framework": "CIS Kubernetes Benchmark",
+        "title": "Ensure that all namespaces have NetworkPolicies defined",
+        "description": "Use network policies to isolate traffic in your cluster network. Running different applications on the same Kubernetes cluster creates a risk of one compromised application attacking a neighboring application.",
+        "url": "https://www.cisecurity.org/benchmark/kubernetes",
+    },
+    "CIS-5.7.1": {
+        "framework": "CIS Kubernetes Benchmark",
+        "title": "Create administrative boundaries between resources using namespaces",
+        "description": "Use namespaces to isolate your Kubernetes objects and to enable the application of RBAC and network policies.",
+        "url": "https://www.cisecurity.org/benchmark/kubernetes",
+    },
+    # FedRAMP Reference
+    "FedRAMP": {
+        "framework": "FedRAMP",
+        "title": "Federal Risk and Authorization Management Program",
+        "description": "FedRAMP provides a standardized approach to security authorizations for cloud service offerings. Control baselines (Low, Moderate, High) define the minimum set of NIST 800-53 controls required for authorization at each impact level.",
+        "url": "https://www.fedramp.gov/program-basics/",
+    },
+    "FedRAMP-Moderate": {
+        "framework": "FedRAMP",
+        "title": "FedRAMP Moderate Baseline",
+        "description": "The Moderate baseline applies to cloud systems where the loss of confidentiality, integrity, or availability would have a serious adverse effect on organizational operations, assets, or individuals. Requires 325 controls from NIST 800-53.",
+        "url": "https://www.fedramp.gov/baselines/",
+    },
+    "FedRAMP-High": {
+        "framework": "FedRAMP",
+        "title": "FedRAMP High Baseline",
+        "description": "The High baseline applies to cloud systems where the loss of confidentiality, integrity, or availability would have a severe or catastrophic adverse effect. Requires 421 controls from NIST 800-53.",
+        "url": "https://www.fedramp.gov/baselines/",
+    },
+}
+
+
+def get_compliance_context(control_id):
+    """Look up a compliance control and return its reference info, or None."""
+    ref = COMPLIANCE_REFERENCE.get(control_id)
+    if ref:
+        return ref
+    base_id = control_id.split("(")[0] if "(" in control_id else control_id
+    return COMPLIANCE_REFERENCE.get(base_id)
+
+
 SEVERITY_ORDER = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 
 
@@ -524,6 +746,21 @@ def enhance_offline_findings(findings, verbose=False):
                     enhanced += f"  💥 Potential impact: {exp['impact']}\n"
                     enhanced += f"  🎯 Attack technique: {exp['attack']}\n"
                     enhanced += f"  ✅ Quick fix: {exp['fix']}\n"
+
+                    rule_id = classify_finding(finding)
+                    compliance = COMPLIANCE_MAP.get(rule_id, {})
+                    ctrl_refs = []
+                    for ctrl_list in compliance.values():
+                        for ctrl_str in ctrl_list:
+                            ctrl_id = ctrl_str.split(" - ")[0].split(" [")[0].strip()
+                            ref = get_compliance_context(ctrl_id)
+                            if ref and ref["title"] not in [r["title"] for r in ctrl_refs]:
+                                ctrl_refs.append(ref)
+                    if ctrl_refs:
+                        enhanced += f"  📋 Compliance:\n"
+                        for ref in ctrl_refs[:4]:
+                            enhanced += f"     - {ref['framework']}: {ref['title']} ({ref['url']})\n"
+
                     shown_explanations.add(explanation_key)
             enhanced += "\n"
 
@@ -2214,6 +2451,16 @@ def convert_to_json(pod_security_findings, log_summary, namespace_info, scan_met
                     entry["container"] = container
                 if rule_id in COMPLIANCE_MAP:
                     entry["compliance"] = COMPLIANCE_MAP[rule_id]
+                    controls = []
+                    for ctrl_list in COMPLIANCE_MAP[rule_id].values():
+                        for ctrl_str in ctrl_list:
+                            ctrl_id = ctrl_str.split(" - ")[0].split(" [")[0].strip()
+                            ref = get_compliance_context(ctrl_id)
+                            if ref:
+                                controls.append(ref)
+                    if controls:
+                        seen = set()
+                        entry["compliance_details"] = [c for c in controls if c["title"] not in seen and not seen.add(c["title"])]
                 findings.append(entry)
 
     if log_summary:
