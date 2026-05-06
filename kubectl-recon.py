@@ -4119,7 +4119,11 @@ Examples:
     # LIST OPERATORS: enumerate and exit
     if args.list_operators:
         try:
-            cmd = ["kubectl", "get", "deployments", "-A", "-o", "json"]
+            cmd = ["kubectl", "get", "deployments", "-o", "json"]
+            if args.namespace and args.namespace != "default":
+                cmd.extend(["-n", args.namespace])
+            else:
+                cmd.append("-A")
             output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
             deployments = json.loads(output).get("items", [])
             operators = []
@@ -4129,15 +4133,16 @@ Examples:
                 if "operator" in name.lower():
                     sa = dep.get("spec", {}).get("template", {}).get("spec", {}).get("serviceAccountName", "default")
                     operators.append((ns, name, sa))
+            scope = f"in namespace '{args.namespace}'" if args.namespace and args.namespace != "default" else "cluster-wide"
             if operators:
-                print(f"Available operator deployments ({len(operators)}):\n")
+                print(f"Available operator deployments {scope} ({len(operators)}):\n")
                 print(f"  {'NAMESPACE':<45} {'DEPLOYMENT':<45} {'SERVICE ACCOUNT'}")
                 print(f"  {'-'*44} {'-'*44} {'-'*30}")
                 for ns, name, sa in sorted(operators):
                     print(f"  {ns:<45} {name:<45} {sa}")
                 print(f"\nUse: kubectl recon --operator <DEPLOYMENT> [--offline-only]")
             else:
-                print("No operator deployments found.", file=sys.stderr)
+                print(f"No operator deployments found {scope}.", file=sys.stderr)
         except Exception as e:
             print(f"❌ Error listing deployments: {e}", file=sys.stderr)
             sys.exit(1)
