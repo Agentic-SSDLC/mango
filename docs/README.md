@@ -1,6 +1,6 @@
 # kubectl-recon Documentation
 
-Comprehensive documentation for kubectl-recon - Lightning-fast Kubernetes security scanner for pentesters and security teams.
+Comprehensive documentation for kubectl-recon - Lightning-fast OpenShift/OpenShift/Kubernetes security scanner for pentesters and security teams.
 
 ## Getting Started
 

@@ -4,14 +4,14 @@ The `--recon` flag generates a comprehensive reconnaissance report specifically 
 
 ## Overview
 
-Recon mode gathers intelligence about the target Kubernetes/OpenShift environment and presents it in a format optimized for penetration testing workflows. It includes:
+Recon mode gathers intelligence about the target OpenShift/Kubernetes environment and presents it in a format optimized for penetration testing workflows. It includes:
 
 - 🎯 External attack surface mapping
 - 🔍 Internal resource enumeration
 - 🛠️ Technology stack detection
 - 📋 Step-by-step testing guidance
 - 🔧 Recommended tools and commands
-- 📖 Kubernetes-specific attack techniques
+- 📖 OpenShift/Kubernetes-specific attack techniques
 
 ## Usage
 
@@ -92,7 +92,7 @@ EXECUTIVE SUMMARY
 ================================================================================
 
 This report provides reconnaissance data for penetration testing of the target
-Kubernetes/OpenShift environment. Information is organized for efficient testing
+OpenShift/Kubernetes environment. Information is organized for efficient testing
 by junior to mid-level penetration testers.
 
 Attack Surface Overview:
@@ -307,7 +307,7 @@ Quick target profiling before engagement:
 
 ### 3. Bug Bounty Hunting
 
-Efficient reconnaissance for Kubernetes targets:
+Efficient reconnaissance for OpenShift/Kubernetes targets:
 - Find exposed endpoints
 - Identify testing priorities
 - Get testing commands
@@ -461,7 +461,7 @@ echo "Recon complete. Reports saved to $OUTPUT_DIR"
 A: No, recon mode is completely offline and free.
 
 **Q: Does it perform active scanning?**
-A: No, it only gathers data from Kubernetes API. No network scanning.
+A: No, it only gathers data from the cluster API. No network scanning.
 
 **Q: Will it alert defenders?**
 A: No more than normal kubectl commands. It's passive reconnaissance.

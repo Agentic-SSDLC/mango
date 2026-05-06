@@ -1712,7 +1712,7 @@ EXECUTIVE SUMMARY
 {'=' * 80}
 
 This report provides reconnaissance data for penetration testing of the target
-Kubernetes/OpenShift environment. Information is organized for efficient testing
+OpenShift/Kubernetes environment. Information is organized for efficient testing
 by junior to mid-level penetration testers.
 
 Attack Surface Overview:
@@ -3519,7 +3519,7 @@ You MUST acknowledge these limitations prominently in your Executive Summary and
         completeness_warning = ""
 
     # Modified introduction for batch mode
-    role_play_intro = "You are a Senior-level ethical penetration tester with specialized expertise in Kubernetes and OpenShift security."
+    role_play_intro = "You are a Senior-level ethical penetration tester with specialized expertise in OpenShift and Kubernetes security."
     if is_batch:
         context_intro = f"**NOTE:** This is **Batch {batch_idx} of {total_batches}** from a large cluster audit. Focus strictly on the findings within THIS batch of resources. Do not hallucinate resources from other batches."
     else:
@@ -4507,7 +4507,7 @@ def scan_namespace_batched(args, api_key, model):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Perform a security audit on a K8s/OpenShift namespace. Works with namespace-level or cluster-admin permissions.",
+        description="Perform a security audit on a OpenShift/K8s namespace. Works with namespace-level or cluster-admin permissions.",
         epilog="""
 Examples:
   # Default scan (all checks, with AI analysis)

@@ -146,7 +146,7 @@ oc recon -n my-namespace --comprehensive --log-patterns ./my-patterns.txt
 
 | Command | Analyzes |
 |---------|----------|
-| `oc recon -n ns` | Kubernetes resources ONLY (RBAC, NetworkPolicies, Services, Secrets) |
+| `oc recon -n ns` | OpenShift/Kubernetes resources ONLY (RBAC, NetworkPolicies, Services, Secrets) |
 | `oc recon -n ns --scan-pods` | Resources + Pod Security (40+ checks) |
 | `oc recon -n ns --scan-logs` | Resources + Log Scanning (credential leaks) |
 | `oc recon -n ns --comprehensive` ⭐ | Resources + Pod Security + Logs (everything!) |
@@ -155,7 +155,7 @@ oc recon -n my-namespace --comprehensive --log-patterns ./my-patterns.txt
 
 [Detailed breakdown of what gets analyzed →](WHAT_GETS_ANALYZED.md)
 
-**What's included in Kubernetes resources:**
+**What's included in cluster resources:**
 - ✅ RBAC roles and bindings
 - ✅ Network policies
 - ✅ Secrets management
@@ -295,7 +295,7 @@ oc recon -n my-namespace --no-cluster-scope --scan-pods --offline-only
 
 ## Integration Examples
 
-### Kubernetes CronJob (Automated Scanning)
+### OpenShift/Kubernetes CronJob (Automated Scanning)
 ```yaml
 apiVersion: batch/v1
 kind: CronJob

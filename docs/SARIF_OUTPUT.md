@@ -62,7 +62,7 @@ This will:
 Create `.github/workflows/k8s-security.yml`:
 
 ```yaml
-name: Kubernetes Security Scan
+name: OpenShift/Kubernetes Security Scan
 
 on:
   pull_request:
@@ -185,7 +185,7 @@ steps:
         --offline-only \
         --format sarif \
         -o results.sarif
-    displayName: 'Run Kubernetes Security Scan'
+    displayName: 'Run OpenShift/Kubernetes Security Scan'
     continueOnError: true
 
   - task: PublishBuildArtifacts@1

@@ -1,4 +1,4 @@
-As a senior-level ethical penetration tester specializing in Kubernetes and OpenShift, I have analyzed the provided cluster state information, event summaries, and log analysis reports. My findings are detailed below, with a focus on identifying attack paths and providing actionable remediation.
+As a senior-level ethical penetration tester specializing in OpenShift and Kubernetes, I have analyzed the provided cluster state information, event summaries, and log analysis reports. My findings are detailed below, with a focus on identifying attack paths and providing actionable remediation.
 
 ### Executive Summary
 
@@ -259,7 +259,7 @@ An attacker performing initial reconnaissance would identify the following resou
 ### Appendix
 
 #### **Methodology**
-The analysis was performed by systematically reviewing each provided Kubernetes and OpenShift resource against a comprehensive security checklist. The key areas of focus were:
+The analysis was performed by systematically reviewing each provided OpenShift and Kubernetes resource against a comprehensive security checklist. The key areas of focus were:
 *   **Secrets Management:** Scrutinized pod specifications for the injection of secrets, prioritizing the detection of secrets used as environment variables.
 *   **Role-Based Access Control (RBAC):** Examined all `Roles`, `ClusterRoles`, `RoleBindings`, and `ClusterRoleBindings` for excessive permissions, such as wildcards, and risky subjects, such as the `default` service account or broad groups.
 *   **Pod and Container Security:** Inspected the `securityContext` of all pods and containers for insecure configurations like running as root, allowing privilege escalation, or lacking security profiles like Seccomp.

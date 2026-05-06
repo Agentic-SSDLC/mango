@@ -12,7 +12,7 @@ Every feature across all phases is designed to work in both modes. CLI flags and
 
 ## Current State (v1.1.0)
 
-kubectl-recon is a Kubernetes/OpenShift security scanner with offline checks (40+ pod security rules, log secret scanning, event monitoring), AI-powered analysis via Gemini, SARIF/JSON/Markdown output, CI/CD pipeline gating (`--fail-on`), compliance framework mapping (CIS, NIST, NSA/CISA), and an MCP server for Claude integration.
+kubectl-recon is a OpenShift/Kubernetes security scanner with offline checks (40+ pod security rules, log secret scanning, event monitoring), AI-powered analysis via Gemini, SARIF/JSON/Markdown output, CI/CD pipeline gating (`--fail-on`), compliance framework mapping (CIS, NIST, NSA/CISA), and an MCP server for Claude integration.
 
 ---
 

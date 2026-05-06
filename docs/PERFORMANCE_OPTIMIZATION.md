@@ -1,6 +1,6 @@
 # Performance Optimization Guide
 
-This guide helps you scan large Kubernetes clusters efficiently.
+This guide helps you scan large OpenShift/Kubernetes clusters efficiently.
 
 ## TL;DR - Just Use Smart Defaults
 
@@ -56,7 +56,7 @@ oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 
 Scanning a full cluster with `-A/--all-namespaces` can be slow due to:
 
 1. **Sequential pod processing** - Each pod is scanned one at a time
-2. **API rate limits** - Kubernetes API throttles excessive requests
+2. **API rate limits** - Cluster API throttles excessive requests
 3. **Large payloads** - Sending 1000s of resources to Gemini AI
 4. **Memory usage** - Loading all cluster resources at once
 

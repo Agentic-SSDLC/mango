@@ -23,7 +23,7 @@ oc recon -n production
 ```
 
 **What Gets Analyzed:**
-- ✅ **Kubernetes Resources**: Deployments, Services, ConfigMaps, Secrets (metadata only)
+- ✅ **Cluster Resources**: Deployments, Services, ConfigMaps, Secrets (metadata only)
 - ✅ **RBAC**: Roles, RoleBindings, ClusterRoles, ClusterRoleBindings
 - ✅ **Network Policies**: NetworkPolicy resources
 - ✅ **Service Exposure**: Services (LoadBalancer, NodePort), Ingresses, Routes
@@ -144,7 +144,7 @@ oc recon -n production --scan-pods --scan-logs
 ```
 
 **What Gets Analyzed:**
-- ✅ **EVERYTHING**: All Kubernetes resources
+- ✅ **EVERYTHING**: All OpenShift/Kubernetes resources
 - ✅ **Pod Security**: All 40+ security checks
 - ✅ **Log Scanning**: Credential leak detection
 - ✅ **AI Analysis**: Complete attack surface analysis
@@ -185,7 +185,7 @@ oc recon -n production --pods-only
 **What Does NOT Get Analyzed:**
 - ❌ RBAC, Network Policies, Secrets
 - ❌ Logs
-- ❌ Other Kubernetes resources
+- ❌ Other OpenShift/Kubernetes resources
 
 **Best For:**
 - Weekly pod security reviews
@@ -212,7 +212,7 @@ oc recon -n production --comprehensive --offline-only --verbose
 - ✅ **Enhanced Explanations**: With --verbose flag
 
 **What Does NOT Get Analyzed:**
-- ❌ Kubernetes resources (RBAC, NetworkPolicies, etc.)
+- ❌ OpenShift/Kubernetes resources (RBAC, NetworkPolicies, etc.)
 - ❌ NO AI analysis
 
 **Best For:**
@@ -252,7 +252,7 @@ oc recon -n production --recon
 
 ---
 
-## Kubernetes Resources Analyzed (When Not Using --pods-only or --recon)
+## Cluster Resources Analyzed (When Not Using --pods-only or --recon)
 
 ### Always Analyzed:
 - Deployments, StatefulSets, DaemonSets
@@ -296,7 +296,7 @@ oc recon -n production --recon
 
 | Mode | Command | What's Analyzed |
 |------|---------|-----------------|
-| **Basic** | `oc recon -n ns` | Just Kubernetes resources (RBAC, NetworkPolicies, Services, etc.) |
+| **Basic** | `oc recon -n ns` | Just OpenShift/Kubernetes resources (RBAC, NetworkPolicies, Services, etc.) |
 | **--comprehensive** | `oc recon -n ns --comprehensive` | Resources + Pod Security + Log Scanning |
 
 **Q: Why would I use basic mode instead of --comprehensive?**
@@ -310,7 +310,7 @@ oc recon -n production --recon
 - It does NOT perform the 40+ detailed security checks
 - For pod security, use --scan-pods or --comprehensive
 
-**Q: What's included in "Kubernetes resources"?**
+**Q: What's included in "OpenShift/Kubernetes resources"?**
 - Deployments, Services, ConfigMaps, Secrets (metadata)
 - RBAC: Roles, RoleBindings, ClusterRoles, ClusterRoleBindings
 - NetworkPolicies

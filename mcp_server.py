@@ -1,4 +1,4 @@
-"""MCP server for kubectl-recon — exposes Kubernetes security scanning as Claude tools."""
+"""MCP server for kubectl-recon — exposes OpenShift/Kubernetes security scanning as Claude tools."""
 
 import importlib.util
 import json
@@ -22,7 +22,7 @@ _spec.loader.exec_module(kr)
 mcp = FastMCP(
     name="kubectl-recon",
     instructions=(
-        "Kubernetes and OpenShift security scanner. When used as a Claude plugin, "
+        "OpenShift and Kubernetes security scanner. When used as a Claude plugin, "
         "Claude provides the AI-powered security analysis — no Gemini API key needed. "
         "The MCP tools return structured scan data (pod security, RBAC, network policies, "
         "log secrets, recon, operator access mapping) and Claude analyzes the findings, "
@@ -183,7 +183,7 @@ def check_events(
     namespace: str | None = None,
     all_namespaces: bool = False,
 ) -> str:
-    """Check for Kubernetes warning events (CrashLoopBackOff, OOMKilled, etc.).
+    """Check for OpenShift/Kubernetes warning events (CrashLoopBackOff, OOMKilled, etc.).
 
     Fetches active warning-type events and summarizes them by reason and
     involved object. Useful for identifying failing workloads and instability.
@@ -325,7 +325,7 @@ def get_cluster_info(
 ) -> str:
     """Get a resource inventory and identify permission gaps.
 
-    Lists all accessible Kubernetes resource types with counts, and reports
+    Lists all accessible OpenShift/Kubernetes resource types with counts, and reports
     which resources were skipped due to insufficient RBAC permissions.
     Useful for understanding the scope and completeness of a security audit.
     """

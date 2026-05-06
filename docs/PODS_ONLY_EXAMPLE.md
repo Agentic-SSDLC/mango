@@ -343,7 +343,7 @@ from load balancing when unhealthy.
 6. 🔒 Regular image scanning with Trivy in CI/CD
 7. 🔒 Service mesh with mTLS (Istio/Linkerd)
 
-**Kubernetes-Native Controls:**
+**OpenShift/Kubernetes-Native Controls:**
 
 ```yaml
 # Enforce Pod Security Standards at namespace level

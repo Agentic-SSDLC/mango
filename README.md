@@ -1,6 +1,6 @@
 # kubectl-recon
 
-Lightning-fast Kubernetes and OpenShift security scanner for pentesters, security auditors, and DevSecOps teams.
+Lightning-fast OpenShift and Kubernetes security scanner for pentesters, security auditors, and DevSecOps teams.
 
 > **📢 Project Renamed:** This project was previously called `kubectl-gemini`. See [MIGRATION.md](MIGRATION.md) for upgrade instructions.
 
@@ -205,7 +205,7 @@ oc recon --operator cert-manager --recon
 - 🔍 Internal resources (ServiceAccounts, Secrets, Technologies)
 - 🛠️ Ready-to-use testing commands (nmap, gobuster, nuclei, etc.)
 - 📋 Step-by-step penetration testing workflow
-- 🎯 Kubernetes-specific attack techniques
+- 🎯 OpenShift/Kubernetes-specific attack techniques
 - 📚 Tool recommendations and guidance
 
 [See recon mode guide →](docs/RECON_MODE.md)
@@ -261,7 +261,7 @@ oc recon -n my-namespace --comprehensive -o full-audit.md
 # Same as above (--comprehensive enables both --scan-pods and --scan-logs)
 oc recon -n my-namespace --scan-pods --scan-logs -o full-audit.md
 
-# Basic audit (Kubernetes resources ONLY - no pod/log scanning)
+# Basic audit (OpenShift/Kubernetes resources ONLY - no pod/log scanning)
 oc recon -n my-namespace -o resources-only.md
 
 # Full cluster audit with batching
@@ -280,7 +280,7 @@ oc recon -n my-namespace --comprehensive --log-patterns patterns.txt
 | `oc recon -n ns --scan-logs` | ❌ No | ✅ Yes | ✅ Yes |
 | `oc recon -n ns --comprehensive` ⭐ | ✅ Yes | ✅ Yes | ✅ Yes |
 
-💡 **Important**: Without `--scan-pods` or `--scan-logs`, you get AI analysis of Kubernetes resources (RBAC, NetworkPolicies, Secrets, Services, etc.) but NOT detailed pod security checks or log scanning.
+💡 **Important**: Without `--scan-pods` or `--scan-logs`, you get AI analysis of OpenShift/Kubernetes resources (RBAC, NetworkPolicies, Secrets, Services, etc.) but NOT detailed pod security checks or log scanning.
 
 [Detailed breakdown of what gets analyzed →](WHAT_GETS_ANALYZED.md)
 
@@ -385,7 +385,7 @@ Scan Options:
   --log-tail N          Number of log lines to scan (default: 50)
 
 Analysis Modes:
-  (default)             AI analysis of Kubernetes resources (RBAC, NetworkPolicies, etc.)
+  (default)             AI analysis of OpenShift/Kubernetes resources (RBAC, NetworkPolicies, etc.)
   --pods-only           Analyze ONLY pods with AI (fast, skips resource gathering)
   --offline-only        Run scans without AI analysis (no API key needed)
   --recon               Generate penetration testing recon report (no API key needed)
@@ -439,7 +439,7 @@ oc recon -A --comprehensive --batch-size 50 -o cluster-audit-$(date +%Y%m%d).md
 
 ### Basic Resource Analysis (Fast)
 ```bash
-# Analyze ONLY Kubernetes resources (RBAC, NetworkPolicies, Secrets, etc.)
+# Analyze ONLY OpenShift/Kubernetes resources (RBAC, NetworkPolicies, Secrets, etc.)
 # Does NOT scan pod security configs or logs
 oc recon -n production -o resources-audit.md
 ```
@@ -772,6 +772,6 @@ MIT License - see LICENSE file
 
 ## Credits
 
-Created for security professionals, DevOps engineers, and SREs managing Kubernetes and OpenShift clusters.
+Created for security professionals, DevOps engineers, and SREs managing OpenShift and Kubernetes clusters.
 
 Powered by [Google Gemini AI](https://ai.google.dev/).
