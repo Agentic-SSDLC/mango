@@ -82,6 +82,18 @@ UNTRUSTED_REGISTRIES = [
     "index.docker.io",
 ]
 
+# OpenShift SCCs that grant elevated privileges
+PERMISSIVE_SCCS = {
+    "privileged": "CRITICAL",
+    "anyuid": "HIGH",
+    "hostaccess": "HIGH",
+    "hostmount-anyuid": "HIGH",
+    "hostmount-anyuid-v2": "HIGH",
+    "hostnetwork": "MEDIUM",
+    "hostnetwork-v2": "MEDIUM",
+    "node-exporter": "CRITICAL",
+}
+
 # Finding explanations for offline mode
 FINDING_EXPLANATIONS = {
     "privileged": {
@@ -213,6 +225,35 @@ COMPLIANCE_MAP = {
         "nsa_cisa": ["Section 5 - Secrets Management: Prevent secret leakage in logs"],
         "nist_800_53": ["AU-3 - Content of Audit Records", "AU-12 - Audit Record Generation", "SI-4 - System Monitoring", "SI-11 - Error Handling"],
         "fedramp": ["AU-3 [Low, Moderate, High]", "AU-12 [Low, Moderate, High]", "SI-4 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-011": {
+        "cis_benchmark": ["5.3.2 - Ensure NetworkPolicy is configured for all namespaces"],
+        "nist_800_190": ["SC-7 - Boundary Protection", "AC-4 - Information Flow Enforcement"],
+        "nsa_cisa": ["Section 6 - Network Separation: Use NetworkPolicies to restrict traffic"],
+        "nist_800_53": ["SC-7 - Boundary Protection", "SC-7(5) - Deny by Default / Allow by Exception", "AC-4 - Information Flow Enforcement"],
+        "fedramp": ["SC-7 [Low, Moderate, High]", "SC-7(5) [Moderate, High]", "AC-4 [Moderate, High]"],
+    },
+    "K8S-SEC-012": {
+        "cis_benchmark": [],
+        "nist_800_190": ["AC-6 - Least Privilege", "CM-7 - Least Functionality"],
+        "nsa_cisa": ["Section 3 - Pod Security: Use restricted SCCs where possible"],
+        "openshift": ["Use restricted or restricted-v2 SCC; avoid privileged, anyuid, hostaccess"],
+        "nist_800_53": ["AC-6 - Least Privilege", "AC-6(9) - Least Privilege: Log Use of Privileged Functions", "CM-7 - Least Functionality"],
+        "fedramp": ["AC-6 [Moderate, High]", "CM-7 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-013": {
+        "cis_benchmark": ["5.7.1 - Create administrative boundaries using namespaces"],
+        "nist_800_190": ["CM-6 - Configuration Settings", "AC-3 - Access Enforcement"],
+        "nsa_cisa": ["Section 3 - Pod Security: Enforce Pod Security Standards at namespace level"],
+        "nist_800_53": ["CM-6 - Configuration Settings", "CM-6(1) - Automated Management, Application, and Verification", "AC-3 - Access Enforcement"],
+        "fedramp": ["CM-6 [Low, Moderate, High]", "AC-3 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-014": {
+        "cis_benchmark": ["5.5.1 - Configure Image Provenance using ImagePolicyWebhook"],
+        "nist_800_190": ["SI-7 - Software Integrity", "CM-3 - Configuration Change Control"],
+        "nsa_cisa": ["Section 4 - Image Security: Ensure images are pulled from trusted sources"],
+        "nist_800_53": ["SI-7 - Software, Firmware, and Information Integrity", "SI-7(1) - Integrity Checks", "CM-3 - Configuration Change Control"],
+        "fedramp": ["SI-7 [Moderate, High]", "SI-7(1) [Moderate, High]", "CM-3 [Moderate, High]"],
     },
 }
 
@@ -1632,6 +1673,21 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
                     )
                     break
 
+            # --- IMAGE PULL POLICY CHECK ---
+
+            pull_policy = container.get("imagePullPolicy", "")
+            has_digest = "@sha256:" in image
+            has_mutable_tag = image.endswith(":latest") or ":" not in image.split("/")[-1]
+
+            if pull_policy == "Never":
+                findings["MEDIUM"].append(
+                    f"⚠️  {container_id}: imagePullPolicy 'Never' - Container will never pull security updates"
+                )
+            elif pull_policy == "IfNotPresent" and has_mutable_tag and not has_digest:
+                findings["LOW"].append(
+                    f"ℹ️  {container_id}: imagePullPolicy 'IfNotPresent' on mutable tag - May run stale image"
+                )
+
             # --- RESOURCE LIMITS CHECKS ---
 
             resources = container.get("resources", {})
@@ -1800,6 +1856,163 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
     summary += "✓ AppArmor, SELinux, and seccomp profiles\n"
     summary += "\n(Note: This offline scan checks pod configurations. Runtime behavior analysis requires additional tools.)\n"
 
+    return summary, findings, None
+
+
+def scan_network_policies(namespace=None, all_namespaces=False):
+    """Scan for missing or incomplete NetworkPolicy coverage."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+
+    try:
+        cmd = ["kubectl", "get", "networkpolicies", "-o", "json"]
+        if all_namespaces:
+            cmd.append("--all-namespaces")
+        elif namespace:
+            cmd.extend(["-n", namespace])
+        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        policies = json.loads(output).get("items", [])
+    except Exception as e:
+        return "", findings, f"Could not fetch NetworkPolicies: {e}"
+
+    ns_scope = namespace or "default"
+    if all_namespaces:
+        ns_scope = "cluster"
+
+    if not policies:
+        findings["MEDIUM"].append(
+            f"⚠️  {ns_scope}: No NetworkPolicies found - All pod-to-pod traffic is unrestricted"
+        )
+    else:
+        has_default_deny = False
+        for pol in policies:
+            selector = pol.get("spec", {}).get("podSelector", {})
+            if not selector.get("matchLabels") and not selector.get("matchExpressions"):
+                has_default_deny = True
+                break
+        if not has_default_deny:
+            findings["MEDIUM"].append(
+                f"⚠️  {ns_scope}: No default-deny NetworkPolicy - Pods without matching policies have unrestricted access"
+            )
+
+    summary_parts = []
+    if findings["MEDIUM"]:
+        summary_parts.append(f"{len(findings['MEDIUM'])} network policy issue(s)")
+    else:
+        summary_parts.append("NetworkPolicy coverage OK")
+
+    summary = f"--- NETWORK POLICY SCAN ---\n{', '.join(summary_parts)}\n"
+    return summary, findings, None
+
+
+def scan_psa_labels(namespace=None, all_namespaces=False):
+    """Check Pod Security Admission labels on namespaces."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+
+    namespaces_to_check = []
+    if all_namespaces:
+        try:
+            cmd = ["kubectl", "get", "namespaces", "-o", "json"]
+            output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+            ns_list = json.loads(output).get("items", [])
+            for ns in ns_list:
+                name = ns.get("metadata", {}).get("name", "")
+                if not name.startswith("kube-") and name not in ["default"]:
+                    namespaces_to_check.append(ns)
+        except Exception as e:
+            return "", findings, f"Could not fetch namespaces: {e}"
+    else:
+        ns_name = namespace or "default"
+        try:
+            cmd = ["kubectl", "get", "namespace", ns_name, "-o", "json"]
+            output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+            namespaces_to_check.append(json.loads(output))
+        except Exception as e:
+            return "", findings, f"Could not fetch namespace {ns_name}: {e}"
+
+    for ns in namespaces_to_check:
+        name = ns.get("metadata", {}).get("name", "unknown")
+        labels = ns.get("metadata", {}).get("labels", {})
+        enforce = labels.get("pod-security.kubernetes.io/enforce", "")
+
+        if not enforce:
+            findings["HIGH"].append(
+                f"⚠️  {name}: No Pod Security Admission enforce label - No PSA enforcement on this namespace"
+            )
+        elif enforce == "privileged":
+            findings["MEDIUM"].append(
+                f"⚠️  {name}: Pod Security Admission enforce='privileged' - Effectively no PSA restriction"
+            )
+        elif enforce == "baseline":
+            findings["LOW"].append(
+                f"ℹ️  {name}: Pod Security Admission enforce='baseline' - Consider upgrading to 'restricted'"
+            )
+
+    total = sum(len(v) for v in findings.values())
+    summary = f"--- POD SECURITY ADMISSION SCAN ---\n"
+    if total:
+        summary += f"Found {total} PSA issue(s)\n"
+    else:
+        summary += "PSA labels OK\n"
+    return summary, findings, None
+
+
+def scan_scc_usage(namespace=None, all_namespaces=False, pods_cache=None):
+    """Check which OpenShift SCCs pods are using (skips silently on vanilla K8s)."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+
+    if pods_cache is not None:
+        pods = pods_cache
+    else:
+        try:
+            cmd = ["kubectl", "get", "pods", "-o", "json"]
+            if all_namespaces:
+                cmd.append("--all-namespaces")
+            elif namespace:
+                cmd.extend(["-n", namespace])
+            output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+            pods = json.loads(output).get("items", [])
+        except Exception as e:
+            return "", findings, f"Could not fetch pods: {e}"
+
+    scc_counts = {}
+    has_scc = False
+
+    for pod in pods:
+        annotations = pod.get("metadata", {}).get("annotations", {})
+        scc = annotations.get("openshift.io/scc", "")
+        if not scc:
+            continue
+
+        has_scc = True
+        scc_counts[scc] = scc_counts.get(scc, 0) + 1
+        pod_ns = pod.get("metadata", {}).get("namespace", "unknown")
+        pod_name = pod.get("metadata", {}).get("name", "unknown")
+        pod_id = f"{pod_ns}/{pod_name}"
+
+        severity = PERMISSIVE_SCCS.get(scc)
+        if severity == "CRITICAL":
+            findings["CRITICAL"].append(
+                f"🚨 {pod_id}: Using SCC '{scc}' - Grants full host access and elevated privileges"
+            )
+        elif severity == "HIGH":
+            findings["HIGH"].append(
+                f"⚠️  {pod_id}: Using SCC '{scc}' - Relaxed security constraints"
+            )
+        elif severity == "MEDIUM":
+            findings["MEDIUM"].append(
+                f"⚠️  {pod_id}: Using SCC '{scc}' - Grants some elevated network access"
+            )
+
+    if not has_scc:
+        return "", findings, None
+
+    total = sum(len(v) for v in findings.values())
+    summary = f"--- OPENSHIFT SCC SCAN ---\n"
+    summary += f"SCC usage: {', '.join(f'{scc}({n})' for scc, n in sorted(scc_counts.items()))}\n"
+    if total:
+        summary += f"Found {total} permissive SCC issue(s)\n"
+    else:
+        summary += "All pods using restricted SCCs\n"
     return summary, findings, None
 
 
@@ -2425,7 +2638,11 @@ These files represent the current state of the cluster's configuration."
 def classify_finding(message):
     """Classify a finding message into a rule ID."""
     msg_upper = message.upper()
-    if "PRIVILEGED" in msg_upper:
+    if "POD SECURITY ADMISSION" in msg_upper or "PSA " in msg_upper:
+        return "K8S-SEC-013"
+    elif " SCC " in msg_upper or "SCC '" in msg_upper:
+        return "K8S-SEC-012"
+    elif "PRIVILEGED" in msg_upper:
         return "K8S-SEC-001"
     elif "HOST NETWORK" in msg_upper:
         return "K8S-SEC-002"
@@ -2443,12 +2660,16 @@ def classify_finding(message):
         return "K8S-SEC-008"
     elif "SECRET" in msg_upper and "ENV" in msg_upper:
         return "K8S-SEC-009"
+    elif "NETWORKPOLIC" in msg_upper or "NETWORK POLIC" in msg_upper:
+        return "K8S-SEC-011"
+    elif "PULLPOLICY" in msg_upper or "PULL POLICY" in msg_upper:
+        return "K8S-SEC-014"
     return "K8S-SEC-999"
 
 
 def parse_finding_location(finding):
     """Parse a finding string into (namespace, pod, container, message) or None."""
-    match = re.match(r"^[🚨⚠️ℹ️]\s*([^:]+):\s*(.+)$", finding)
+    match = re.match(r"^[🚨⚠️ℹ️️]+\s*([^:]+):\s*(.+)$", finding)
     if not match:
         return None
 
@@ -2471,6 +2692,9 @@ def parse_finding_location(finding):
                 container = pod_match.group(2)
         else:
             pod = remainder
+    else:
+        namespace = location_str
+        pod = ""
 
     return namespace, pod, container, message
 
@@ -2486,6 +2710,10 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-008": "NoResourceLimits",
     "K8S-SEC-009": "SecretInEnvVar",
     "K8S-SEC-010": "LogSecretExposure",
+    "K8S-SEC-011": "MissingNetworkPolicy",
+    "K8S-SEC-012": "PermissiveSCC",
+    "K8S-SEC-013": "WeakPodSecurityAdmission",
+    "K8S-SEC-014": "InsecurePullPolicy",
 }
 
 
@@ -2722,6 +2950,42 @@ def convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_me
             "defaultConfiguration": {"level": "error"},
             "properties": {"tags": ["security", "secrets", "data-exposure"]}
         },
+        "K8S-SEC-011": {
+            "id": "K8S-SEC-011",
+            "name": "MissingNetworkPolicy",
+            "shortDescription": {"text": "Missing Network Policy"},
+            "fullDescription": {"text": "Namespace has no NetworkPolicies or pods are not covered by any policy, allowing unrestricted network traffic."},
+            "help": {"text": "Create NetworkPolicies to restrict ingress and egress traffic. Start with a default-deny policy."},
+            "defaultConfiguration": {"level": "warning"},
+            "properties": {"tags": ["security", "network", "segmentation"]}
+        },
+        "K8S-SEC-012": {
+            "id": "K8S-SEC-012",
+            "name": "PermissiveSCC",
+            "shortDescription": {"text": "Permissive Security Context Constraint (OpenShift)"},
+            "fullDescription": {"text": "Pod is running under a permissive OpenShift SCC that grants elevated privileges."},
+            "help": {"text": "Use restricted or restricted-v2 SCC. Avoid privileged, anyuid, and hostaccess SCCs."},
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"tags": ["security", "openshift", "scc"]}
+        },
+        "K8S-SEC-013": {
+            "id": "K8S-SEC-013",
+            "name": "WeakPodSecurityAdmission",
+            "shortDescription": {"text": "Weak Pod Security Admission"},
+            "fullDescription": {"text": "Namespace PSA enforce label is missing, set to privileged, or set to baseline instead of restricted."},
+            "help": {"text": "Set pod-security.kubernetes.io/enforce to 'restricted' on the namespace."},
+            "defaultConfiguration": {"level": "warning"},
+            "properties": {"tags": ["security", "admission", "namespace"]}
+        },
+        "K8S-SEC-014": {
+            "id": "K8S-SEC-014",
+            "name": "InsecurePullPolicy",
+            "shortDescription": {"text": "Insecure Image Pull Policy"},
+            "fullDescription": {"text": "Container image pull policy may allow stale or unverified images to run."},
+            "help": {"text": "Use imagePullPolicy: Always with digest-pinned images, or IfNotPresent only with immutable tags."},
+            "defaultConfiguration": {"level": "warning"},
+            "properties": {"tags": ["security", "image", "supply-chain"]}
+        },
     }
 
     for rule_id, rule in rules.items():
@@ -2888,10 +3152,13 @@ def scan_namespace_batched(args, api_key, model):
             if pod_warning:
                 all_warnings.append(f"{ns}: {pod_warning}")
 
-            # Aggregate findings
-            for severity in all_pod_findings.keys():
-                if severity in pod_findings:
-                    all_pod_findings[severity].extend(pod_findings[severity])
+            # Network policy + PSA + SCC scans for this namespace
+            _, netpol_f, _ = scan_network_policies(namespace=ns)
+            _, psa_f, _ = scan_psa_labels(namespace=ns)
+            _, scc_f, _ = scan_scc_usage(namespace=ns, pods_cache=pods)
+            for extra_findings in [pod_findings, netpol_f, psa_f, scc_f]:
+                for severity in all_pod_findings.keys():
+                    all_pod_findings[severity].extend(extra_findings.get(severity, []))
 
         # Log scan
         if args.scan_logs:
@@ -3318,6 +3585,42 @@ Examples:
         )
         if pod_warning:
             audit_warnings.append(pod_warning)
+
+        # Network policy scan
+        netpol_summary, netpol_findings, netpol_warning = scan_network_policies(
+            namespace=args.namespace if not args.all_namespaces else None,
+            all_namespaces=args.all_namespaces,
+        )
+        if netpol_warning:
+            audit_warnings.append(netpol_warning)
+        for sev in pod_security_findings:
+            pod_security_findings[sev].extend(netpol_findings.get(sev, []))
+        if netpol_summary:
+            pod_security_summary += "\n" + netpol_summary
+
+        # PSA label scan
+        psa_summary, psa_findings, psa_warning = scan_psa_labels(
+            namespace=args.namespace if not args.all_namespaces else None,
+            all_namespaces=args.all_namespaces,
+        )
+        if psa_warning:
+            audit_warnings.append(psa_warning)
+        for sev in pod_security_findings:
+            pod_security_findings[sev].extend(psa_findings.get(sev, []))
+        if psa_summary:
+            pod_security_summary += "\n" + psa_summary
+
+        # OpenShift SCC scan
+        scc_summary, scc_findings, scc_warning = scan_scc_usage(
+            namespace=args.namespace if not args.all_namespaces else None,
+            all_namespaces=args.all_namespaces,
+        )
+        if scc_warning:
+            audit_warnings.append(scc_warning)
+        for sev in pod_security_findings:
+            pod_security_findings[sev].extend(scc_findings.get(sev, []))
+        if scc_summary:
+            pod_security_summary += "\n" + scc_summary
 
     # PODS-ONLY MODE: AI analysis of pods without full resource gathering
     if args.pods_only:
