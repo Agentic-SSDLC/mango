@@ -22,11 +22,12 @@ _spec.loader.exec_module(kr)
 mcp = FastMCP(
     name="kubectl-recon",
     instructions=(
-        "Kubernetes and OpenShift security scanner. Scans pod configurations "
-        "for 40+ security misconfigurations, checks logs for leaked secrets and "
-        "credentials, monitors warning events, and gathers penetration testing "
-        "reconnaissance data. Requires kubectl to be configured with cluster access. "
-        "All scanning is offline — no external AI calls are made."
+        "Kubernetes and OpenShift security scanner. When used as a Claude plugin, "
+        "Claude provides the AI-powered security analysis — no Gemini API key needed. "
+        "The MCP tools return structured scan data (pod security, RBAC, network policies, "
+        "log secrets, recon, operator access mapping) and Claude analyzes the findings, "
+        "identifies attack paths, and provides remediation guidance. "
+        "Requires kubectl/oc to be configured with cluster access."
     ),
 )
 

@@ -6,7 +6,7 @@ Lightning-fast Kubernetes and OpenShift security scanner for pentesters, securit
 
 ## Features
 
-- 🤖 **AI-Powered Analysis**: Uses Gemini AI to provide intelligent security insights with attack scenarios
+- 🤖 **AI-Powered Analysis**: Claude (via MCP plugin) or Gemini (via API) provide intelligent security insights with attack scenarios
 - 🔍 **Comprehensive Scanning**: Analyzes RBAC, network policies, secrets, pod security, and more
 - 🚀 **Offline Mode**: Run pod and log scans locally without AI (no API key needed)
 - 🔒 **Pod Security Scanner**: Checks for 40+ security misconfigurations and vulnerabilities
@@ -16,7 +16,7 @@ Lightning-fast Kubernetes and OpenShift security scanner for pentesters, securit
 - 📊 **Batch Processing**: Handles large clusters with parallel processing
 - 💾 **Report Generation**: Save detailed Markdown reports
 - 🔧 **SARIF Output**: Native CI/CD integration (GitHub, GitLab, Azure DevOps)
-- 🔌 **MCP Server**: Integrates with AI assistants via Model Context Protocol
+- 🔌 **Claude Code Plugin**: MCP server lets Claude analyze scan data directly — no Gemini API key needed
 
 ## TL;DR - Quick Commands
 
@@ -487,9 +487,24 @@ kubectl recon -n staging --comprehensive --offline-only --format sarif -o result
 [Complete SARIF/CI/CD integration guide →](docs/SARIF_OUTPUT.md)
 [Ready-to-use CI/CD examples →](examples/)
 
-### MCP Server
+### Claude Code Plugin (MCP Server)
 
-kubectl-recon includes a Model Context Protocol (MCP) server (`mcp_server.py`) with 8 tools for integrating with AI assistants. Configure it via `.mcp.json` in the project root.
+When used in Claude Code, Claude provides the AI analysis — no Gemini API key needed. The MCP server (`mcp_server.py`) exposes 9 tools that return structured scan data, and Claude analyzes the findings, chains attack paths, and provides remediation guidance.
+
+```bash
+# Register with Claude Code
+claude mcp add kubectl-recon -- python /path/to/mcp_server.py
+
+# Or auto-discovered via .mcp.json when working in the project directory
+```
+
+**Two ways to use AI analysis:**
+| Method | AI Provider | Setup | Best For |
+|--------|------------|-------|----------|
+| Claude Code + MCP | Claude | Just register the MCP server | Interactive analysis, agentic workflows |
+| Standalone CLI | Gemini | Set `GEMINI_API_KEY` | CI/CD pipelines, batch reports |
+
+Both paths use the same scanning engine. The MCP tools return structured JSON; the CLI can output markdown, SARIF, or JSON.
 
 ### Custom Log Patterns
 

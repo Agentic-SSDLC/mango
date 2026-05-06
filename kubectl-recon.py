@@ -4166,12 +4166,12 @@ Examples:
     parser.add_argument(
         "--pods-only",
         action="store_true",
-        help="Quick AI-focused pod security analysis (skips resource gathering for speed). Requires API key.",
+        help="Quick AI-focused pod security analysis using Gemini (skips resource gathering for speed). In Claude Code, use the MCP tools instead.",
     )
     parser.add_argument(
         "--offline-only",
         action="store_true",
-        help="Run only offline scans without Gemini AI analysis. No API key needed.",
+        help="Run offline scans only (no Gemini API calls). In Claude Code, Claude provides the AI analysis via MCP tools.",
     )
     parser.add_argument(
         "--recon",
@@ -4221,7 +4221,7 @@ Examples:
         help="Process namespaces one at a time for -A scans. Auto-enabled for large clusters.",
     )
     parser.add_argument("-o", "--output", help="Save the report to a specific file path.")
-    parser.add_argument("--model", help=f"Gemini model to use.")
+    parser.add_argument("--model", help=f"Gemini model to use (only for standalone CLI, not needed in Claude Code).")
     parser.add_argument(
         "--config", help=f"Path to configuration file (default: {DEFAULT_CONFIG_PATH})", default=DEFAULT_CONFIG_PATH
     )
@@ -4342,7 +4342,7 @@ Examples:
     else:
         api_key = get_api_key(config)
         if not api_key:
-            print("ℹ️  No GEMINI_API_KEY found. Running offline. Set the key for AI-powered analysis.", file=sys.stderr)
+            print("ℹ️  No GEMINI_API_KEY found. Running offline. In Claude Code, use MCP tools for AI analysis.", file=sys.stderr)
             args.offline_only = True
 
     scan_metadata = collect_scan_metadata(args, scan_start)
@@ -4653,7 +4653,7 @@ Examples:
         else:
             namespace_info = f"Namespace: {args.namespace}"
 
-        print(f"\n🤖 Analyzing pod security findings with Gemini AI...", file=sys.stderr)
+        print(f"\n🤖 Analyzing pod security findings with AI (Gemini)...", file=sys.stderr)
 
         # Query Gemini with pods-only prompt
         ai_report = query_gemini_pods_only(api_key, model, pod_security_summary, pod_security_findings, namespace_info)
@@ -4839,7 +4839,7 @@ Examples:
 
         if not args._suppress_console:
             print("=" * 70)
-            print("ℹ️  Offline-only mode: Gemini AI analysis was not performed.")
+            print("ℹ️  Offline-only mode: no AI API calls were made.")
             print("   Run without --offline-only to enable AI-powered security analysis.")
             if args.verbose:
                 print("   ✅ Verbose mode enabled: Enhanced explanations included.")
