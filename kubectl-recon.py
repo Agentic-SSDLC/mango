@@ -3315,6 +3315,20 @@ def convert_to_json(pod_security_findings, log_summary, namespace_info, scan_met
     }
 
 
+def write_sarif_output(sarif_data, sarif_output_file=None):
+    """Write SARIF output to file or stdout."""
+    if sarif_output_file:
+        try:
+            with open(sarif_output_file, "w") as f:
+                json.dump(sarif_data, f, indent=2)
+            print(f"✅ SARIF report saved to: {sarif_output_file}", file=sys.stderr)
+            print(f"   Total findings: {len(sarif_data['runs'][0]['results'])}", file=sys.stderr)
+        except IOError as e:
+            print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
+    else:
+        print(json.dumps(sarif_data, indent=2))
+
+
 def write_json_output(args, pod_security_findings, log_summary, namespace_info, scan_metadata):
     """Write JSON output to file or stdout."""
     scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -3808,13 +3822,7 @@ def scan_namespace_batched(args, api_key, model):
         log_summary_combined = "\n".join(all_log_findings) if all_log_findings else ""
         sarif_output = convert_to_sarif(all_pod_findings, log_summary_combined, namespace_info, scan_metadata)
 
-        try:
-            with open(args.sarif_output, "w") as f:
-                json.dump(sarif_output, f, indent=2)
-            print(f"✅ SARIF report saved to: {args.sarif_output}", file=sys.stderr)
-            print(f"   Total findings: {len(sarif_output['runs'][0]['results'])}", file=sys.stderr)
-        except IOError as e:
-            print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
+        write_sarif_output(sarif_output, args.sarif_output)
 
     if args.json_output:
         log_summary_for_json = "\n".join(all_log_findings) if all_log_findings else ""
@@ -3868,8 +3876,8 @@ def main():
         epilog="""
 Examples:
   # COMPREHENSIVE AI AUDIT (everything enabled - recommended)
-  %(prog)s -n my-namespace --all -o full-audit.md
-  %(prog)s -A --all --batch-size 50 -o cluster-audit.md
+  %(prog)s -n my-namespace --comprehensive -o full-audit.md
+  %(prog)s -A --comprehensive --batch-size 50 -o cluster-audit.md
 
   # AI analysis of Kubernetes resources ONLY (no pod/log scans)
   %(prog)s -n my-namespace -o resources-only.md
@@ -3884,7 +3892,7 @@ Examples:
   %(prog)s -n my-namespace --recon -o recon-report.txt
 
   # Quick offline scans (no AI, no API key needed)
-  %(prog)s -n my-namespace --all --offline-only --verbose -o offline-report.md
+  %(prog)s -n my-namespace --comprehensive --offline-only --verbose -o offline-report.md
 
   # Namespace-only access
   %(prog)s --no-cluster-scope -n my-namespace --all
@@ -3905,10 +3913,17 @@ Examples:
              "Includes access mapping, RBAC drift detection, and supply chain assessment.",
     )
     parser.add_argument(
-        "--all",
+        "--list-operators",
         action="store_true",
-        help="Enable ALL scans (equivalent to --scan-pods --scan-logs). Recommended for comprehensive audits.",
+        help="List available operator deployments in the cluster and exit.",
     )
+    parser.add_argument(
+        "--comprehensive",
+        action="store_true",
+        dest="all",
+        help="Enable all scans (pod security + log scanning). Recommended for thorough audits.",
+    )
+    parser.add_argument("--all", action="store_true", dest="all", help=argparse.SUPPRESS)
     parser.add_argument(
         "--scan-logs", action="store_true", help="Enable offline scanning of pod logs for sensitive patterns."
     )
@@ -3947,25 +3962,18 @@ Examples:
         help="Show complete output without truncation (can be very large). Default: truncates long lists for readability.",
     )
     parser.add_argument(
-        "--sarif",
-        action="store_true",
-        help="Enable SARIF output (Static Analysis Results Interchange Format) for CI/CD integration.",
+        "--format",
+        choices=["markdown", "json", "sarif", "all"],
+        default="markdown",
+        dest="output_format",
+        help="Output format. 'all' with -o produces .md, .json, and .sarif files. "
+             "json/sarif go to stdout if -o is not set. Default: markdown.",
     )
-    parser.add_argument(
-        "--sarif-output",
-        help="Save SARIF results to a specific file path. Implies --sarif. When used with -o, both markdown and SARIF reports are generated.",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output findings as structured JSON for programmatic/agentic consumption.",
-    )
-    parser.add_argument(
-        "--json-output",
-        dest="json_output_file",
-        help="Save JSON results to a specific file path. Implies --json. When used with -o, both markdown and JSON are generated.",
-    )
+    # Hidden backward-compat aliases
+    parser.add_argument("--sarif", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--sarif-output", help=argparse.SUPPRESS)
+    parser.add_argument("--json", action="store_true", dest="json_output", help=argparse.SUPPRESS)
+    parser.add_argument("--json-output", dest="json_output_file", help=argparse.SUPPRESS)
     parser.add_argument(
         "--batch-size",
         type=int,
@@ -4008,30 +4016,42 @@ Examples:
 
     scan_start = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    # Handle --sarif-output implying --sarif
+    # Translate --format into internal flags
+    args._suppress_console = False
+    if args.output_format == "sarif":
+        args.sarif = True
+        if args.output:
+            args.sarif_output = args.output
+            args.output = None
+        else:
+            args._suppress_console = True
+    elif args.output_format == "json":
+        args.json_output = True
+        if args.output:
+            args.json_output_file = args.output
+            args.output = None
+        else:
+            args._suppress_console = True
+    elif args.output_format == "all" and args.output:
+        base = args.output.rsplit(".", 1)[0] if "." in args.output else args.output
+        args.sarif = True
+        args.sarif_output = f"{base}.sarif"
+        args.json_output = True
+        args.json_output_file = f"{base}.json"
+        args.output = f"{base}.md"
+
+    # Handle legacy flags (backward compat)
     if args.sarif_output:
         args.sarif = True
-
-    # Handle --json-output implying --json
     if args.json_output_file:
         args.json_output = True
 
-    # Validate SARIF mode
-    if args.sarif:
-        if not args.sarif_output and not args.output:
-            print("❌ Error: --sarif requires --sarif-output or -o/--output to specify output file", file=sys.stderr)
-            sys.exit(1)
-        if not args.sarif_output:
-            args.sarif_output = args.output
-        if not args.offline_only:
-            print("ℹ️  Note: --sarif works best with --offline-only mode", file=sys.stderr)
-
-    # Handle --all flag (enables all scans)
+    # Handle --comprehensive flag (enables all scans)
     if args.all:
         args.scan_pods = True
         args.scan_logs = True
         if not args.sarif:
-            print("ℹ️  --all flag enabled: Running with --scan-pods and --scan-logs", file=sys.stderr)
+            print("ℹ️  Comprehensive mode: Running with --scan-pods and --scan-logs", file=sys.stderr)
 
     # Validate conflicting options
     if args.offline_only and args.pods_only:
@@ -4068,7 +4088,7 @@ Examples:
 
         # Auto-enable --all for full cluster scans (most common use case)
         if not args.scan_pods and not args.scan_logs and not args.pods_only and not args.recon and not args.offline_only:
-            print(f"💡 Auto-enabling --all (pod+log scanning) for comprehensive cluster audit", file=sys.stderr)
+            print(f"💡 Auto-enabling comprehensive mode (pod+log scanning) for cluster audit", file=sys.stderr)
             args.all = True
             args.scan_pods = True
             args.scan_logs = True
@@ -4096,12 +4116,39 @@ Examples:
         print(f"", file=sys.stderr)
 
     # Only get API key if we're doing AI analysis
-    if not args.offline_only:
+    if not args.offline_only and not args.list_operators and not args.operator:
         api_key = get_api_key(config)
     else:
         api_key = None
 
     scan_metadata = collect_scan_metadata(args, scan_start)
+
+    # LIST OPERATORS: enumerate and exit
+    if args.list_operators:
+        try:
+            cmd = ["kubectl", "get", "deployments", "-A", "-o", "json"]
+            output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+            deployments = json.loads(output).get("items", [])
+            operators = []
+            for dep in deployments:
+                name = dep.get("metadata", {}).get("name", "")
+                ns = dep.get("metadata", {}).get("namespace", "")
+                if "operator" in name.lower():
+                    sa = dep.get("spec", {}).get("template", {}).get("spec", {}).get("serviceAccountName", "default")
+                    operators.append((ns, name, sa))
+            if operators:
+                print(f"Available operator deployments ({len(operators)}):\n")
+                print(f"  {'NAMESPACE':<45} {'DEPLOYMENT':<45} {'SERVICE ACCOUNT'}")
+                print(f"  {'-'*44} {'-'*44} {'-'*30}")
+                for ns, name, sa in sorted(operators):
+                    print(f"  {ns:<45} {name:<45} {sa}")
+                print(f"\nUse: kubectl recon --operator <DEPLOYMENT> [--offline-only]")
+            else:
+                print("No operator deployments found.", file=sys.stderr)
+        except Exception as e:
+            print(f"❌ Error listing deployments: {e}", file=sys.stderr)
+            sys.exit(1)
+        sys.exit(0)
 
     # OPERATOR MODE: Discover operator scope, then run scans across all discovered namespaces
     if args.operator:
@@ -4163,6 +4210,35 @@ Examples:
 
         print(f"📋 Scanning {len(operator_info['all_namespaces'])} namespaces: {', '.join(operator_info['all_namespaces'])}", file=sys.stderr)
 
+        # Recon mode for operator — gather recon across all namespaces
+        if args.recon:
+            print(f"\n🎯 Generating operator reconnaissance report...", file=sys.stderr)
+            combined_recon = {
+                "exposed_services": [], "ingresses_routes": [], "service_accounts": [],
+                "secrets": [], "pods": [], "technologies": set(), "attack_surface": [],
+                "network_policies": [],
+            }
+            for ns in operator_info["all_namespaces"]:
+                ns_recon = gather_recon_data(namespace=ns)
+                for key in ["exposed_services", "ingresses_routes", "service_accounts", "secrets", "pods", "attack_surface", "network_policies"]:
+                    combined_recon[key].extend(ns_recon.get(key, []))
+                combined_recon["technologies"].update(ns_recon.get("technologies", set()))
+
+            namespace_info = f"Operator: {args.operator} ({len(operator_info['all_namespaces'])} namespaces)"
+            recon_report = format_recon_report(combined_recon, namespace_info, include_guidance=True, full_output=args.full_output)
+            print(recon_report)
+
+            if args.output:
+                try:
+                    with open(args.output, "w") as f:
+                        f.write(format_operator_report(operator_info, full_output=args.full_output))
+                        f.write("\n\n")
+                        f.write(recon_report)
+                    print(f"\n✅ Operator recon report saved to: {args.output}", file=sys.stderr)
+                except IOError as e:
+                    print(f"\n❌ Error saving file: {e}", file=sys.stderr)
+            sys.exit(0)
+
         all_pod_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
         all_log_summary_parts = []
         audit_warnings = []
@@ -4210,12 +4286,7 @@ Examples:
 
         if args.sarif:
             sarif_output = convert_to_sarif(all_pod_findings, log_summary, namespace_info, scan_metadata)
-            try:
-                with open(args.sarif_output, "w") as f:
-                    json.dump(sarif_output, f, indent=2)
-                print(f"✅ SARIF report saved to: {args.sarif_output}", file=sys.stderr)
-            except IOError as e:
-                print(f"❌ Error saving SARIF: {e}", file=sys.stderr)
+            write_sarif_output(sarif_output, args.sarif_output)
 
         if args.json_output:
             write_json_output(args, all_pod_findings, log_summary, namespace_info, scan_metadata)
@@ -4378,13 +4449,7 @@ Examples:
         # Generate SARIF output if requested (pods-only mode)
         if args.sarif:
             sarif_output = convert_to_sarif(pod_security_findings, "", namespace_info, scan_metadata)
-            try:
-                with open(args.sarif_output, "w") as f:
-                    json.dump(sarif_output, f, indent=2)
-                print(f"✅ SARIF report saved to: {args.sarif_output}", file=sys.stderr)
-                print(f"   Total findings: {len(sarif_output['runs'][0]['results'])}", file=sys.stderr)
-            except IOError as e:
-                print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
+            write_sarif_output(sarif_output, args.sarif_output)
 
         if args.json_output:
             write_json_output(args, pod_security_findings, "", namespace_info, scan_metadata)
@@ -4463,17 +4528,9 @@ Examples:
                 namespace_info = f"Namespace: {args.namespace}"
 
             sarif_output = convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_metadata)
+            write_sarif_output(sarif_output, args.sarif_output)
 
-            try:
-                with open(args.sarif_output, "w") as f:
-                    json.dump(sarif_output, f, indent=2)
-                print(f"✅ SARIF report saved to: {args.sarif_output}", file=sys.stderr)
-                print(f"   Total findings: {len(sarif_output['runs'][0]['results'])}", file=sys.stderr)
-            except IOError as e:
-                print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
-                sys.exit(1)
-
-            if not args.output and not args.json_output:
+            if not args.output and not args.json_output and args.sarif_output:
                 if args.fail_on:
                     should_fail, fail_msg = check_fail_on_policy(args.fail_on, pod_security_findings, log_summary)
                     if should_fail:
@@ -4496,43 +4553,44 @@ Examples:
                         sys.exit(2)
                 sys.exit(0)
 
-        # Normal offline output
-        print("\n" + "=" * 70)
-        print("OFFLINE SECURITY SCAN RESULTS")
-        print("=" * 70 + "\n")
+        # Normal offline output (suppressed when --format json/sarif without -o)
+        if not args._suppress_console:
+            print("\n" + "=" * 70)
+            print("OFFLINE SECURITY SCAN RESULTS")
+            print("=" * 70 + "\n")
 
-        results_found = False
+            results_found = False
 
-        if args.scan_pods and pod_security_summary:
-            print(pod_security_summary)
+            if args.scan_pods and pod_security_summary:
+                print(pod_security_summary)
 
-            # Add enhanced explanations if verbose mode
-            if args.verbose and pod_security_findings:
-                enhanced = enhance_offline_findings(pod_security_findings, verbose=True)
-                print(enhanced)
+                # Add enhanced explanations if verbose mode
+                if args.verbose and pod_security_findings:
+                    enhanced = enhance_offline_findings(pod_security_findings, verbose=True)
+                    print(enhanced)
 
-            print("\n" + "-" * 70 + "\n")
-            results_found = True
+                print("\n" + "-" * 70 + "\n")
+                results_found = True
 
-        if args.scan_logs and log_summary:
-            print(log_summary)
-            print("\n" + "-" * 70 + "\n")
-            results_found = True
+            if args.scan_logs and log_summary:
+                print(log_summary)
+                print("\n" + "-" * 70 + "\n")
+                results_found = True
 
-        # Also show events in offline mode
-        if event_summary and "Unable to fetch" not in event_summary:
-            print(event_summary)
-            print("\n" + "-" * 70 + "\n")
-            results_found = True
+            # Also show events in offline mode
+            if event_summary and "Unable to fetch" not in event_summary:
+                print(event_summary)
+                print("\n" + "-" * 70 + "\n")
+                results_found = True
 
-        if not results_found:
-            print("ℹ️  No security issues detected in offline scans.\n")
+            if not results_found:
+                print("ℹ️  No security issues detected in offline scans.\n")
 
-        if audit_warnings:
-            print(f"⚠️  {len(audit_warnings)} warning(s):")
-            for warning in audit_warnings:
-                print(f"   {warning}")
-            print()
+            if audit_warnings:
+                print(f"⚠️  {len(audit_warnings)} warning(s):")
+                for warning in audit_warnings:
+                    print(f"   {warning}")
+                print()
 
         # Save to file if requested
         if args.output:
@@ -4561,12 +4619,13 @@ Examples:
             except IOError as e:
                 print(f"❌ Error saving file: {e}", file=sys.stderr)
 
-        print("=" * 70)
-        print("ℹ️  Offline-only mode: Gemini AI analysis was not performed.")
-        print("   Run without --offline-only to enable AI-powered security analysis.")
-        if args.verbose:
-            print("   ✅ Verbose mode enabled: Enhanced explanations included.")
-        print("=" * 70)
+        if not args._suppress_console:
+            print("=" * 70)
+            print("ℹ️  Offline-only mode: Gemini AI analysis was not performed.")
+            print("   Run without --offline-only to enable AI-powered security analysis.")
+            if args.verbose:
+                print("   ✅ Verbose mode enabled: Enhanced explanations included.")
+            print("=" * 70)
 
         if args.fail_on:
             should_fail, fail_msg = check_fail_on_policy(args.fail_on, pod_security_findings, log_summary)
@@ -4700,14 +4759,7 @@ Examples:
             namespace_info = f"Namespace: {args.namespace}"
 
         sarif_output = convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_metadata)
-
-        try:
-            with open(args.sarif_output, "w") as f:
-                json.dump(sarif_output, f, indent=2)
-            print(f"✅ SARIF report saved to: {args.sarif_output}", file=sys.stderr)
-            print(f"   Total findings: {len(sarif_output['runs'][0]['results'])}", file=sys.stderr)
-        except IOError as e:
-            print(f"❌ Error saving SARIF file: {e}", file=sys.stderr)
+        write_sarif_output(sarif_output, args.sarif_output)
 
     if args.json_output:
         if args.all_namespaces:
