@@ -72,6 +72,37 @@ Blast Radius: HIGH — cluster-wide read access + manages operands in 2 namespac
 - Recon mode maps the operator's full attack surface across namespace boundaries
 - Findings are grouped by namespace in the report
 
+**RBAC drift detection:**
+Compare the operator's declared permissions (from CSV `spec.install.spec.clusterPermissions`) against actual RBAC in the cluster. Operators accumulate permissions over upgrades that may not be cleaned up:
+```
+RBAC Drift:
+  DECLARED (CSV): get/list/watch pods, services, endpoints
+  ACTUAL (ClusterRole): get/list/watch/create/delete pods, services, endpoints, secrets
+  DRIFT: +create/delete on pods, services, endpoints; +full access to secrets (UNDECLARED)
+```
+
+**Operator supply chain assessment:**
+- Image source: is the operator from a certified/Red Hat catalog, community, or custom?
+- Image signature verification: is the operator image signed and verified?
+- Subscription channel: is it tracking `stable`, `fast`, or a development channel?
+- InstallPlan approval: `Automatic` (risky — untrusted code auto-deploys) vs `Manual`
+- Operator dependency chain: what other operators does it depend on? Compromising a dependency (e.g., cert-manager) compromises all dependents
+
+**Privilege escalation via CR creation:**
+If a user with limited RBAC can create Custom Resources that the operator reconciles, the operator acts on their behalf with the operator's own elevated privileges. Map which CRs trigger what actions:
+```
+Escalation Paths:
+  User creates ServiceMonitor CR → Operator creates RBAC (ClusterRole, ClusterRoleBinding) with its SA
+  User creates PrometheusRule CR → Operator writes to Prometheus config (potential injection)
+  User creates Alertmanager CR → Operator creates StatefulSet with secrets access
+```
+
+**Operand security posture:**
+The resources an operator creates (its operands) often have different — sometimes weaker — security posture than the operator itself. Scan operand pods and compare:
+- Does the operator create pods with more privileges than itself?
+- Are operand service accounts overpermissioned relative to their function?
+- Do operand pods mount secrets they don't need?
+
 **OpenShift OLM integration:**
 On OLM-managed clusters, the operator's ClusterServiceVersion (CSV) provides rich metadata:
 - `spec.installModes` — which namespace scopes are supported
@@ -284,9 +315,14 @@ kubectl recon -n production --active-recon --recon-image registry.company.com/re
 *Operator-Specific Lateral Movement:*
 - **Operator CRD enumeration** — list Custom Resource Definitions the operator manages and test if the recon pod can read/modify them
 - **Operator webhook endpoints** — identify and probe admission/conversion webhooks the operator exposes (misconfigured webhooks = cluster-wide impact)
+- **Conversion webhook exploitation** — CRD version conversion webhooks handle all resource migration; a compromised webhook can modify any resource being converted
 - **Shared secret access** — test if secrets from other namespaces are accessible (e.g., via overpermissioned ClusterRoles the operator uses)
 - **Operator service account impersonation** — if the operator's SA has impersonation rights, test what identities it can assume
 - **Cross-namespace resource access** — test if the operator's RBAC grants read/write to resources in namespaces it shouldn't touch
+- **Leader election hijacking** — the operator's leader election lease (ConfigMap or Lease object) may be writable; hijacking it can disrupt HA or inject a rogue leader
+- **Finalizer abuse** — test if the recon pod can add/modify finalizers on resources the operator manages; finalizers can block deletion (DoS) or trigger unexpected reconciliation loops
+- **Operator config injection** — test if ConfigMaps/Secrets the operator reads for configuration are writable; modifying them can change operator behavior (e.g., change a registry URL, disable TLS verification, alter reconciliation parameters)
+- **Reconciliation trigger testing** — create/modify a CR and observe what resources the operator creates in response; map the blast radius of a single CR change (does one ServiceMonitor CR cause the operator to create ClusterRoles?)
 
 *Runtime Environment:*
 - **Mounted filesystem inspection** — enumerate what's actually mounted in the pod (hostPath leaks, projected volumes, configmaps with sensitive data)
@@ -346,8 +382,10 @@ After identifying potential issues, have the agent attempt safe verification:
 
 ### Attack Path Chaining
 
-Chain findings into attack graphs:
+Chain findings into operator-aware attack graphs:
 - "SA X has secret-read → Pod Y mounts host docker socket → container escape path to cluster admin"
+- "User creates CR → operator creates ClusterRoleBinding → privilege escalation to cluster-admin"
+- "Operator config ConfigMap writable → change image registry URL → supply chain injection on next reconciliation"
 - Prioritize by exploitability, not just individual severity
 - Output attack paths as structured data for agentic consumption
 
@@ -355,7 +393,17 @@ Chain findings into attack graphs:
 
 Agent runs initial scan → identifies gaps → decides what additional data to gather → re-analyzes:
 - Finds overpermissioned SA → checks what pods use it → checks network egress → assesses exfiltration risk
+- Maps operator reconciliation: creates test CR → observes what operator does → identifies escalation paths
+- Compares operator audit logs against declared RBAC → finds unused permissions or unexpected access patterns
 - Uses Claude tool-use / ReAct pattern for multi-step reasoning
+
+### Operator Availability & Resilience Assessment
+
+Assess what happens when the operator is disrupted:
+- Is the operator a single point of failure (single replica, no PDB)?
+- What happens to operands when the operator pod is killed? Do they keep running or degrade?
+- Can resource starvation of the operator pod (no resource limits) be used as a DoS vector?
+- Does the operator handle its own restart gracefully (idempotent reconciliation)?
 
 **Depends on:** MCP server (already built), Phase 2 (finding management), Phase 6 (active recon)
 
