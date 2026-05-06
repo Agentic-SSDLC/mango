@@ -6,7 +6,87 @@ kubectl-recon is a Kubernetes/OpenShift security scanner with offline checks (40
 
 ---
 
-## Phase 1: Finding Management (Next)
+## Phase 1: Operator-Aware Scanning (Next)
+
+### Scan by Operator Name
+
+Currently the tool targets namespaces (`-n production`). But operators span multiple namespaces — the operator pod runs in one namespace while it manages resources, watches CRDs, and holds RBAC across many others. Scanning a single namespace misses the full blast radius.
+
+```bash
+# Scan by operator name — automatically discovers all relevant namespaces
+kubectl recon --operator cluster-monitoring-operator
+kubectl recon --operator elasticsearch-operator --all --offline-only -o report.md
+
+# List what an operator can reach
+kubectl recon --operator cluster-monitoring-operator --map-access
+```
+
+**Operator discovery:**
+1. Find the operator's Deployment/Pod by name, label (`app.kubernetes.io/name`), or CSV (ClusterServiceVersion) in OLM-managed clusters
+2. Identify the operator's ServiceAccount(s)
+3. Map the full scope from there
+
+**Namespace & access mapping (`--map-access`):**
+
+Enumerate everywhere the operator has reach and how:
+
+| Access Vector | How to Discover | Example |
+|--------------|----------------|---------|
+| **Operator namespace** | Where the operator pod runs | `openshift-monitoring` |
+| **Operand namespaces** | Namespaces containing CRs the operator manages | `openshift-user-workload-monitoring` |
+| **RBAC grants** | ClusterRoleBindings and RoleBindings referencing the operator's SA | Read secrets in `kube-system`, patch deployments in `openshift-*` |
+| **CRD scope** | CRDs the operator owns (from CSV or CRD `.spec.group`) — cluster-scoped CRDs mean cluster-wide impact | `prometheuses.monitoring.coreos.com` |
+| **Watched namespaces** | Operator's `WATCH_NAMESPACE` env var, or CSV `spec.installModes` (OwnNamespace, SingleNamespace, MultiNamespace, AllNamespaces) | Watches all namespaces |
+| **Webhook reach** | ValidatingWebhookConfigurations / MutatingWebhookConfigurations the operator registers — these intercept API calls cluster-wide | Validates all Pod creates |
+| **Secret access** | Secrets the operator's SA can read across namespaces (potential credential exposure) | TLS certs in 5 namespaces |
+| **Network reach** | Services/endpoints the operator connects to (discovered from env vars, ConfigMaps, CRD specs) | Prometheus scrapes 12 namespaces |
+
+**Output: operator access report**
+```
+Operator: cluster-monitoring-operator
+Namespace: openshift-monitoring
+ServiceAccount: cluster-monitoring-operator
+
+Namespace Access Map:
+  openshift-monitoring          — operator home, full access
+  openshift-user-workload-monitoring — manages Prometheus/Alertmanager operands
+  kube-system                   — reads endpoints, configmaps
+  openshift-config              — reads configmaps (cluster config)
+  openshift-config-managed      — reads configmaps
+  [cluster-wide]                — ClusterRole: monitoring-edit (get/list/watch on pods, services, endpoints in ALL namespaces)
+
+CRDs Owned (cluster-scoped):
+  - prometheuses.monitoring.coreos.com
+  - alertmanagers.monitoring.coreos.com
+  - servicemonitors.monitoring.coreos.com
+  - prometheusrules.monitoring.coreos.com
+
+Webhooks: none
+
+Blast Radius: HIGH — cluster-wide read access + manages operands in 2 namespaces
+```
+
+**When `--operator` is used with scan flags:**
+- `--scan-pods` scans pods in ALL discovered namespaces (operator + operand namespaces)
+- `--scan-logs` scans logs across all relevant namespaces
+- Recon mode maps the operator's full attack surface across namespace boundaries
+- Findings are grouped by namespace in the report
+
+**OpenShift OLM integration:**
+On OLM-managed clusters, the operator's ClusterServiceVersion (CSV) provides rich metadata:
+- `spec.installModes` — which namespace scopes are supported
+- `spec.install.spec.permissions` / `clusterPermissions` — declared RBAC
+- `spec.customresourcedefinitions.owned` — CRDs the operator manages
+- `spec.webhookdefinitions` — webhooks the operator registers
+
+```bash
+# Use OLM CSV as the source of truth
+kubectl recon --operator cluster-monitoring-operator --use-csv
+```
+
+---
+
+## Phase 2: Finding Management
 
 ### Mute / Ignore / Acknowledge Findings
 
@@ -40,7 +120,7 @@ rules:
 
 ---
 
-## Phase 2: Issue Tracker Integration
+## Phase 3: Issue Tracker Integration
 
 ### JIRA Integration
 
@@ -93,11 +173,11 @@ export JIRA_TOKEN="your-api-token"
 export JIRA_PAT="your-personal-access-token"
 ```
 
-**Depends on:** Phase 1 (finding management / `.recon-ignore`)
+**Depends on:** Phase 2 (finding management / `.recon-ignore`)
 
 ---
 
-## Phase 3: Baseline Comparison & Trending
+## Phase 4: Baseline Comparison & Trending
 
 ### Delta Reporting
 
@@ -125,7 +205,7 @@ kubectl recon -n production --all --offline-only --baseline baseline.json -o del
 
 ---
 
-## Phase 4: Custom Rules & Policy Engine
+## Phase 5: Custom Rules & Policy Engine
 
 ### User-Defined Security Rules
 
@@ -161,7 +241,7 @@ rules:
 
 ---
 
-## Phase 5: In-Cluster Active Reconnaissance
+## Phase 6: In-Cluster Active Reconnaissance
 
 ### Ephemeral Recon Pod
 
@@ -248,11 +328,11 @@ kubectl recon -n production --active-recon --recon-image registry.company.com/re
 - K8S-SEC-028: `SidecarBypass` — traffic can bypass service mesh proxy
 - K8S-SEC-029: `OperatorCRDExposure` — operator CRDs readable/writable from unauthorized context
 
-**Depends on:** Phase 1 (finding management), Phase 3 (baseline comparison for before/after NetworkPolicy deployment)
+**Depends on:** Phase 2 (finding management), Phase 4 (baseline comparison for before/after NetworkPolicy deployment)
 
 ---
 
-## Phase 6: Agentic Penetration Testing
+## Phase 7: Agentic Penetration Testing
 
 ### Verification Agent
 
@@ -277,7 +357,7 @@ Agent runs initial scan → identifies gaps → decides what additional data to 
 - Finds overpermissioned SA → checks what pods use it → checks network egress → assesses exfiltration risk
 - Uses Claude tool-use / ReAct pattern for multi-step reasoning
 
-**Depends on:** MCP server (Phase 0, already built), Phase 1 (finding management), Phase 5 (active recon)
+**Depends on:** MCP server (already built), Phase 2 (finding management), Phase 6 (active recon)
 
 ---
 
