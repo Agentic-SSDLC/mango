@@ -42,10 +42,10 @@ Be respectful, constructive, and professional in all interactions.
 4. **Test your changes**
    ```bash
    # Test basic functionality
-   python3 kubectl-recon.py -n default --scan-pods --offline-only
+   python3 kubectl-recon.py -n default --offline-only
 
    # Test SARIF output
-   python3 kubectl-recon.py -n default --comprehensive --offline-only --format sarif -o test.sarif
+   python3 kubectl-recon.py -n default --offline-only --format sarif -o test.sarif
    ```
 
 5. **Commit your changes**
@@ -105,8 +105,8 @@ if security_issue_detected:
 ### Testing Checklist
 
 Before submitting a PR, test:
-- [ ] Basic scan works: `--scan-pods --offline-only`
-- [ ] Log scan works: `--scan-logs --offline-only`
+- [ ] Basic scan works: `--offline-only`
+- [ ] Log scan works: `--offline-only`
 - [ ] SARIF output valid: `--format sarif -o test.sarif`
 - [ ] Recon mode works: `--recon`
 - [ ] Verbose mode works: `--verbose`

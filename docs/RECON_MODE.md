@@ -351,7 +351,7 @@ oc recon -n production --recon -o prod-recon.txt
 oc recon -n prod --recon -o recon.txt
 
 # Then check pod security
-oc recon -n prod --scan-pods --offline-only --verbose -o pod-scan.txt
+oc recon -n prod --offline-only --verbose -o pod-scan.txt
 ```
 
 ### 3. Update Regularly

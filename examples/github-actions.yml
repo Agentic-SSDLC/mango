@@ -61,7 +61,7 @@ jobs:
         run: |
           python3 kubectl-recon.py \
             -n production \
-            --comprehensive \
+            \
             --offline-only \
             --verbose \
             --format all \

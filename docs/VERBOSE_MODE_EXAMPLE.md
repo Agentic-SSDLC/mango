@@ -6,16 +6,16 @@ The `--verbose` flag enhances offline mode (`--offline-only`) with detailed expl
 
 ```bash
 # Basic offline scan (just findings)
-oc recon -n production --scan-pods --offline-only
+oc recon -n production --offline-only
 
 # Enhanced with verbose mode
-oc recon -n production --scan-pods --offline-only --verbose
+oc recon -n production --offline-only --verbose
 
 # Save to file
-oc recon -n production --scan-pods --offline-only --verbose -o report.md
+oc recon -n production --offline-only --verbose -o report.md
 
 # Complete output (no truncation) - for large clusters
-oc recon -n production --scan-pods --offline-only --verbose --full-output -o complete-report.md
+oc recon -n production --offline-only --verbose --full-output -o complete-report.md
 ```
 
 **Note:** By default, output is truncated (20 findings per severity level) for readability. Use `--full-output` to see all findings. [Learn more →](OUTPUT_TRUNCATION.md)
@@ -172,7 +172,7 @@ Instead of just identifying issues, verbose mode provides:
 ### Verbose + Log Scanning
 
 ```bash
-oc recon -n prod --scan-pods --scan-logs --offline-only --verbose
+oc recon -n prod --offline-only --verbose
 ```
 
 Gets you:
@@ -186,7 +186,7 @@ Gets you:
 ```bash
 #!/bin/bash
 for ns in prod staging dev; do
-  oc recon -n $ns --scan-pods --offline-only --verbose -o "${ns}-report.md"
+  oc recon -n $ns --offline-only --verbose -o "${ns}-report.md"
 done
 ```
 
@@ -198,7 +198,7 @@ Note: `--verbose` only works with `--offline-only`, not with `--recon`:
 
 ```bash
 # This works
-oc recon -n prod --scan-pods --offline-only --verbose
+oc recon -n prod --offline-only --verbose
 
 # This does NOT use verbose (recon has its own detailed format)
 oc recon -n prod --recon --verbose  # --verbose is ignored
@@ -211,7 +211,7 @@ Based on verbose output:
 ### 1. Read the Report
 
 ```bash
-oc recon -n production --scan-pods --offline-only --verbose -o report.md
+oc recon -n production --offline-only --verbose -o report.md
 cat report.md
 ```
 
@@ -242,7 +242,7 @@ securityContext:
 
 ```bash
 # Re-scan to confirm fixes
-oc recon -n production --scan-pods --offline-only --verbose
+oc recon -n production --offline-only --verbose
 ```
 
 ### 5. Track Progress
@@ -272,7 +272,7 @@ The extra time is negligible - just formatting additional text.
 # .git/hooks/pre-commit
 
 echo "Running security scan..."
-oc recon -n staging --scan-pods --offline-only --verbose -o scan.txt
+oc recon -n staging --offline-only --verbose -o scan.txt
 
 if grep -q "🚨 URGENT" scan.txt; then
     echo "❌ CRITICAL security issues found! Review scan.txt"
@@ -293,7 +293,7 @@ rm scan.txt
 DATE=$(date +%Y-%m-%d)
 REPORT="security-report-${DATE}.md"
 
-oc recon -n production --scan-pods --offline-only --verbose -o "$REPORT"
+oc recon -n production --offline-only --verbose -o "$REPORT"
 
 # Email the report
 mail -s "Weekly Security Report - $DATE" \
@@ -307,7 +307,7 @@ mail -s "Weekly Security Report - $DATE" \
 #!/bin/bash
 # Scan and send critical findings to Slack
 
-oc recon -n prod --scan-pods --offline-only --verbose -o scan.txt
+oc recon -n prod --offline-only --verbose -o scan.txt
 
 CRITICAL_COUNT=$(grep -c "🚨 URGENT" scan.txt)
 
@@ -325,24 +325,24 @@ fi
 ```bash
 # Create timestamped reports
 DATE=$(date +%Y%m%d-%H%M%S)
-oc recon -n prod --scan-pods --offline-only --verbose -o "reports/scan-${DATE}.md"
+oc recon -n prod --offline-only --verbose -o "reports/scan-${DATE}.md"
 ```
 
 ### 2. Use Grep to Extract Specific Info
 
 ```bash
 # Get only CRITICAL issues
-oc recon -n prod --scan-pods --offline-only --verbose | grep -A 5 "🚨"
+oc recon -n prod --offline-only --verbose | grep -A 5 "🚨"
 
 # Get checklist only
-oc recon -n prod --scan-pods --offline-only --verbose | grep -A 20 "REMEDIATION CHECKLIST"
+oc recon -n prod --offline-only --verbose | grep -A 20 "REMEDIATION CHECKLIST"
 ```
 
 ### 3. Combine with Watch
 
 ```bash
 # Continuous monitoring (not recommended for production)
-watch -n 300 'oc recon -n dev --scan-pods --offline-only --verbose'
+watch -n 300 'oc recon -n dev --offline-only --verbose'
 ```
 
 ## FAQ

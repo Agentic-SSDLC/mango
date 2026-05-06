@@ -14,7 +14,7 @@ That's it! No need to specify flags - the tool detects your cluster size and opt
 
 ```
 🔍 Detected 45 pods in cluster
-💡 Auto-enabling --comprehensive (pod+log scanning) for comprehensive cluster audit
+💡 Auto-enabling (pod+log scanning) for comprehensive cluster audit
 
 ⚡ Running offline analysis on cluster events...
 🕵️  Scanning pod logs for sensitive patterns (Tail: 50 lines)...
@@ -26,20 +26,20 @@ That's it! No need to specify flags - the tool detects your cluster size and opt
 
 **What happened:**
 - ✅ Detected 45 pods (small cluster)
-- ✅ Auto-enabled `--comprehensive` for comprehensive scanning
+- ✅ Auto-enabled all checks for comprehensive scanning
 - ✅ Standard mode (no batching needed for small cluster)
 - ✅ Default 10 parallel workers
 
 **Effective command:**
 ```bash
-oc recon -A --comprehensive -o cluster-scan.md
+oc recon -A -o cluster-scan.md
 ```
 
 ## Example Output - Medium Cluster (150 pods)
 
 ```
 🔍 Detected 150 pods in cluster
-💡 Auto-enabling --comprehensive (pod+log scanning) for comprehensive cluster audit
+💡 Auto-enabling (pod+log scanning) for comprehensive cluster audit
 💡 Auto-enabling --offline-only mode (cluster has 150 pods)
    AI analysis is slow for large clusters. Use --pods-only for AI on specific issues.
 💡 Auto-tuning parallel workers to 15 (medium cluster)
@@ -54,20 +54,20 @@ oc recon -A --comprehensive -o cluster-scan.md
 
 **What happened:**
 - ✅ Detected 150 pods (medium cluster)
-- ✅ Auto-enabled `--comprehensive` for comprehensive scanning
+- ✅ Auto-enabled all checks for comprehensive scanning
 - ✅ Auto-enabled `--offline-only` (AI doesn't scale well past 100 pods)
 - ✅ Auto-tuned workers to 15 for better performance
 
 **Effective command:**
 ```bash
-oc recon -A --comprehensive --offline-only --parallel-workers 15 -o cluster-scan.md
+oc recon -A --offline-only --parallel-workers 15 -o cluster-scan.md
 ```
 
 ## Example Output - Large Cluster (350 pods)
 
 ```
 🔍 Detected 350 pods in cluster
-💡 Auto-enabling --comprehensive (pod+log scanning) for comprehensive cluster audit
+💡 Auto-enabling (pod+log scanning) for comprehensive cluster audit
 💡 Auto-enabling --offline-only mode (cluster has 350 pods)
    AI analysis is slow for large clusters. Use --pods-only for AI on specific issues.
 💡 Auto-enabling --namespace-batch mode for optimal performance (350 pods)
@@ -98,7 +98,7 @@ oc recon -A --comprehensive --offline-only --parallel-workers 15 -o cluster-scan
 
 **What happened:**
 - ✅ Detected 350 pods (large cluster)
-- ✅ Auto-enabled `--comprehensive` for comprehensive scanning
+- ✅ Auto-enabled all checks for comprehensive scanning
 - ✅ Auto-enabled `--offline-only` (AI doesn't scale)
 - ✅ Auto-enabled `--namespace-batch` (5-10x faster for 200+ pods)
 - ✅ Auto-tuned workers to 15
@@ -106,14 +106,14 @@ oc recon -A --comprehensive --offline-only --parallel-workers 15 -o cluster-scan
 
 **Effective command:**
 ```bash
-oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 -o cluster-scan.md
+oc recon -A --offline-only --namespace-batch --parallel-workers 15 -o cluster-scan.md
 ```
 
 ## Example Output - Very Large Cluster (750 pods)
 
 ```
 🔍 Detected 750 pods in cluster
-💡 Auto-enabling --comprehensive (pod+log scanning) for comprehensive cluster audit
+💡 Auto-enabling (pod+log scanning) for comprehensive cluster audit
 💡 Auto-enabling --offline-only mode (cluster has 750 pods)
    AI analysis is slow for large clusters. Use --pods-only for AI on specific issues.
 💡 Auto-enabling --namespace-batch mode for optimal performance (750 pods)
@@ -138,14 +138,14 @@ oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 
 
 **What happened:**
 - ✅ Detected 750 pods (very large cluster)
-- ✅ Auto-enabled `--comprehensive` for comprehensive scanning
+- ✅ Auto-enabled all checks for comprehensive scanning
 - ✅ Auto-enabled `--offline-only` (AI doesn't scale)
 - ✅ Auto-enabled `--namespace-batch` (essential for this size)
 - ✅ Auto-tuned workers to 20 (maximum parallelization)
 
 **Effective command:**
 ```bash
-oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20 -o cluster-scan.md
+oc recon -A --offline-only --namespace-batch --parallel-workers 20 -o cluster-scan.md
 ```
 
 ## Overriding Smart Defaults
@@ -156,7 +156,7 @@ If you want to force specific behavior:
 
 ```bash
 # Skip auto-enabling --offline-only (requires API key)
-oc recon -A --comprehensive -o audit.md
+oc recon -A -o audit.md
 ```
 
 This will try to send all pods to Gemini AI. May fail for large clusters due to rate limits.
@@ -165,7 +165,7 @@ This will try to send all pods to Gemini AI. May fail for large clusters due to 
 
 ```bash
 # Explicitly specify what to scan
-oc recon -A --scan-pods -o pod-scan.md
+oc recon -A -o pod-scan.md
 ```
 
 Smart defaults only apply when you don't specify scan flags.
@@ -180,7 +180,7 @@ oc recon -A --parallel-workers 30 -o scan.md
 oc recon -A --namespace-batch -o scan.md
 
 # Disable namespace-batch for large clusters (not recommended)
-oc recon -A --scan-pods --scan-logs --offline-only -o scan.md
+oc recon -A --offline-only -o scan.md
 ```
 
 ## Smart Defaults Logic
@@ -193,8 +193,8 @@ User runs: oc recon -A
 1. Count pods in cluster
    └─> kubectl get pods -A | wc -l
 
-2. If user didn't specify scan flags (--scan-pods, --scan-logs, etc):
-   └─> Auto-enable --comprehensive (comprehensive scanning)
+2. If using -A (all namespaces):
+   └─> Auto-enable (comprehensive scanning)
 
 3. If cluster >= 100 pods AND user didn't specify AI/offline mode:
    └─> Auto-enable --offline-only (AI doesn't scale)
@@ -222,16 +222,16 @@ User runs: oc recon -A
 # - When to use namespace-batch
 
 # Small cluster
-oc recon -A --comprehensive -o scan.md
+oc recon -A -o scan.md
 
 # Medium cluster
-oc recon -A --comprehensive --offline-only --parallel-workers 15 -o scan.md
+oc recon -A --offline-only --parallel-workers 15 -o scan.md
 
 # Large cluster
-oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 -o scan.md
+oc recon -A --offline-only --namespace-batch --parallel-workers 15 -o scan.md
 
 # Very large cluster
-oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20 -o scan.md
+oc recon -A --offline-only --namespace-batch --parallel-workers 20 -o scan.md
 ```
 
 ### After (Smart Defaults)
@@ -248,9 +248,9 @@ oc recon -A -o scan.md
 Smart defaults are **NOT** applied when:
 
 1. You specify any scan flag explicitly:
-   - `--scan-pods`
-   - `--scan-logs`
-   - `--comprehensive`
+   - All checks enabled by default
+
+   - All checks enabled
    - `--pods-only`
    - `--recon`
    - `--offline-only`
@@ -268,8 +268,8 @@ Smart defaults are **NOT** applied when:
 # Smart defaults apply (no flags specified)
 oc recon -A -o scan.md
 
-# Smart defaults DON'T apply (--scan-pods specified)
-oc recon -A --scan-pods -o scan.md
+# Smart defaults DON'T apply (specified)
+oc recon -A -o scan.md
 
 # Smart defaults DON'T apply (single namespace)
 oc recon -n production -o scan.md
@@ -282,7 +282,7 @@ oc recon -n production -o scan.md
 A: Yes! The tool prints them:
 ```
 🔍 Detected 350 pods in cluster
-💡 Auto-enabling --comprehensive (pod+log scanning) for comprehensive cluster audit
+💡 Auto-enabling (pod+log scanning) for comprehensive cluster audit
 💡 Auto-enabling --offline-only mode (cluster has 350 pods)
 💡 Auto-enabling --namespace-batch mode for optimal performance (350 pods)
 💡 Auto-tuning parallel workers to 15 (medium cluster)
@@ -290,13 +290,13 @@ A: Yes! The tool prints them:
 
 **Q: Will smart defaults enable AI analysis for small clusters?**
 
-A: No, smart defaults only enable `--comprehensive` (scanning). For AI analysis, you need to have your API key configured. For clusters < 100 pods, AI analysis is enabled if you have an API key. For clusters >= 100 pods, AI is auto-disabled because it's too slow.
+A: No, smart defaults enable all checks. For AI analysis, you need to have your API key configured. For clusters < 100 pods, AI analysis is enabled if you have an API key. For clusters >= 100 pods, AI is auto-disabled because it's too slow.
 
 **Q: Can I force AI for a large cluster?**
 
-A: Yes, specify `--comprehensive` explicitly (without `--offline-only`):
+A: Yes, omit `--offline-only` to enable AI:
 ```bash
-oc recon -A --comprehensive -o scan.md
+oc recon -A -o scan.md
 ```
 
 But this will be slow and may hit rate limits.

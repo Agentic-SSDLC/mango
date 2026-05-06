@@ -24,13 +24,13 @@ All commands are the same, just replace `kubectl-gemini` or `kubectl gemini` wit
 
 **Before:**
 ```bash
-kubectl gemini -n production --comprehensive -o audit.md
+kubectl gemini -n production -o audit.md
 kubectl gemini -A --recon
 ```
 
 **After:**
 ```bash
-oc recon -n production --comprehensive -o audit.md
+oc recon -n production -o audit.md
 oc recon -A --recon
 ```
 
@@ -96,10 +96,10 @@ Update your CI/CD scripts to use the new name:
 **Shell Scripts:**
 ```bash
 # Before
-python3 kubectl-gemini.py -n production --comprehensive --offline-only --format sarif -o results.sarif
+python3 kubectl-gemini.py -n production --offline-only --format sarif -o results.sarif
 
 # After
-python3 kubectl-recon.py -n production --comprehensive --offline-only --format sarif -o results.sarif
+python3 kubectl-recon.py -n production --offline-only --format sarif -o results.sarif
 ```
 
 ### 3. For Aliases and Wrappers

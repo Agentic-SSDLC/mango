@@ -22,7 +22,7 @@ Lightning-fast OpenShift and Kubernetes security scanner for pentesters, securit
 
 ```bash
 # 🌟 RECOMMENDED: Single namespace comprehensive audit
-oc recon -n production --comprehensive -o full-audit.md
+oc recon -n production -o full-audit.md
 
 # ⚡ EASIEST: Full cluster scan with smart defaults
 # Automatically optimizes based on cluster size!
@@ -35,16 +35,16 @@ oc recon -n production -o resources-audit.md
 oc recon -n production --pods-only -o pod-audit.md
 
 # Offline scan (free, no API key)
-oc recon -n production --comprehensive --offline-only --verbose
+oc recon -n production --offline-only --verbose
 
 # CI/CD: SARIF output for GitHub/GitLab/Azure DevOps
-oc recon -n production --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n production --offline-only --format sarif -o results.sarif
 
 # All outputs in one run (markdown + SARIF + JSON, nmap -oA style)
-oc recon -n production --comprehensive --offline-only --format all -o results
+oc recon -n production --offline-only --format all -o results
 
 # CI/CD pipeline gate (exit 2 on CRITICAL findings)
-oc recon -n production --comprehensive --offline-only --fail-on CRITICAL -o report.md
+oc recon -n production --offline-only --fail-on CRITICAL -o report.md
 
 # Operator-scoped scan (across all namespaces the operator touches)
 oc recon --operator cert-manager -o operator-audit.md
@@ -58,7 +58,7 @@ oc recon -n production --recon -o recon.txt
 
 **🎯 Smart Defaults:** When you use `-A` (full cluster scan), the tool automatically:
 - Detects your cluster size
-- Enables `--comprehensive` (pod + log scanning) for comprehensive coverage
+- Enables all checks for comprehensive coverage
 - Enables `--offline-only` for clusters with 100+ pods (AI doesn't scale)
 - Enables `--namespace-batch` for clusters with 200+ pods (5-10x faster)
 - Tunes `--parallel-workers` based on cluster size
@@ -216,16 +216,16 @@ Run fast, local security scans without sending data to AI:
 
 ```bash
 # Pod security scan only
-oc recon -n my-namespace --scan-pods --offline-only
+oc recon -n my-namespace --offline-only
 
 # Enhanced with detailed explanations
-oc recon -n my-namespace --scan-pods --offline-only --verbose
+oc recon -n my-namespace --offline-only --verbose
 
 # Pod + log scans with report
-oc recon -n my-namespace --scan-pods --scan-logs --offline-only -o report.md
+oc recon -n my-namespace --offline-only -o report.md
 
 # Full cluster offline scan
-oc recon -A --scan-pods --offline-only --verbose
+oc recon -A --offline-only --verbose
 ```
 
 **Perfect for:**
@@ -256,19 +256,19 @@ Comprehensive security audit with AI-powered insights:
 export GEMINI_API_KEY="your-api-key-here"
 
 # 🌟 RECOMMENDED: Comprehensive audit with ALL scans enabled
-oc recon -n my-namespace --comprehensive -o full-audit.md
+oc recon -n my-namespace -o full-audit.md
 
-# Same as above (--comprehensive enables both --scan-pods and --scan-logs)
-oc recon -n my-namespace --scan-pods --scan-logs -o full-audit.md
+# Same as above (enables both and)
+oc recon -n my-namespace -o full-audit.md
 
 # Basic audit (OpenShift/Kubernetes resources ONLY - no pod/log scanning)
 oc recon -n my-namespace -o resources-only.md
 
 # Full cluster audit with batching
-oc recon -A --comprehensive --batch-size 50 -o cluster-audit.md
+oc recon -A --batch-size 50 -o cluster-audit.md
 
 # With custom log patterns
-oc recon -n my-namespace --comprehensive --log-patterns patterns.txt
+oc recon -n my-namespace --log-patterns patterns.txt
 ```
 
 **What each mode analyzes:**
@@ -276,11 +276,11 @@ oc recon -n my-namespace --comprehensive --log-patterns patterns.txt
 | Command | Pod Security | Log Scanning | K8s Resources (RBAC, NetworkPolicies, etc.) |
 |---------|--------------|--------------|---------------------------------------------|
 | `oc recon -n ns` | ❌ No | ❌ No | ✅ Yes (RBAC, NetworkPolicies, Services, etc.) |
-| `oc recon -n ns --scan-pods` | ✅ Yes | ❌ No | ✅ Yes |
-| `oc recon -n ns --scan-logs` | ❌ No | ✅ Yes | ✅ Yes |
-| `oc recon -n ns --comprehensive` ⭐ | ✅ Yes | ✅ Yes | ✅ Yes |
+| `oc recon -n ns` | ✅ Yes | ❌ No | ✅ Yes |
+| `oc recon -n ns` | ❌ No | ✅ Yes | ✅ Yes |
+| `oc recon -n ns` ⭐ | ✅ Yes | ✅ Yes | ✅ Yes |
 
-💡 **Important**: Without `--scan-pods` or `--scan-logs`, you get AI analysis of OpenShift/Kubernetes resources (RBAC, NetworkPolicies, Secrets, Services, etc.) but NOT detailed pod security checks or log scanning.
+💡 **Important**: All checks run by default. Use `--skip` to exclude specific checks or `--checks` to run only specific ones.
 
 [Detailed breakdown of what gets analyzed →](WHAT_GETS_ANALYZED.md)
 
@@ -296,8 +296,8 @@ oc recon -n my-namespace --comprehensive --log-patterns patterns.txt
 | Mode | Command | Speed | API Key | Use Case | Analysis Depth |
 |------|---------|-------|---------|----------|----------------|
 | **Pods-Only AI** | `--pods-only` | ⚡⚡ Fast | ✅ Required | Pod security audit with AI | Deep pod analysis |
-| **Offline-Only** | `--offline-only --scan-pods` | ⚡⚡⚡ Fastest | ❌ Not needed | Quick checks, CI/CD | Raw findings only |
-| **Full AI Audit** | `--scan-pods --scan-logs` | 🐢 Slow | ✅ Required | Comprehensive compliance | Complete cluster analysis |
+| **Offline-Only** | `--offline-only` | ⚡⚡⚡ Fastest | ❌ Not needed | Quick checks, CI/CD | Raw findings only |
+| **Full AI Audit** | (default) | 🐢 Slow | ✅ Required | Comprehensive compliance | Complete cluster analysis |
 
 **Quick Decision:**
 - Need AI insights on pods? → Use `--pods-only` ⭐ **Recommended**
@@ -309,7 +309,7 @@ oc recon -n my-namespace --comprehensive --log-patterns patterns.txt
 
 ## What Gets Checked
 
-### Offline Pod Security Scan (`--scan-pods`)
+### Offline Pod Security Scan
 
 Checks 40+ security issues including:
 
@@ -328,7 +328,7 @@ Checks 40+ security issues including:
 
 [Full details →](docs/POD_SECURITY_SCAN.md)
 
-### Offline Log Scan (`--scan-logs`)
+### Offline Log Scan
 
 Scans pod logs for sensitive patterns:
 
@@ -356,7 +356,7 @@ Additionally analyzes:
 ```
 usage: kubectl-recon.py [-h] [-n NAMESPACE] [-A] [--no-cluster-scope]
                          [--operator OPERATOR] [--list-operators]
-                         [--comprehensive] [--scan-pods] [--scan-logs]
+                         [--checks CHECKS] [--skip SKIP]
                          [--log-patterns FILE] [--log-tail N]
                          [--pods-only] [--offline-only] [--recon]
                          [--verbose] [--full-output]
@@ -378,9 +378,9 @@ Operator Scanning:
   --list-operators      List available operators
 
 Scan Options:
-  --comprehensive       Enable ALL scans (--scan-pods + --scan-logs). Recommended! ⭐
-  --scan-pods           Scan pod security configurations
-  --scan-logs           Scan pod logs for sensitive patterns (secrets, keys, tokens)
+        Enable ALL scans (+). Recommended! ⭐
+            Scan pod security configurations
+            Scan pod logs for sensitive patterns (secrets, keys, tokens)
   --log-patterns FILE   Custom regex patterns file for log scanning
   --log-tail N          Number of log lines to scan (default: 50)
 
@@ -431,10 +431,10 @@ export GEMINI_API_KEY="your-api-key"
 ### 🌟 Comprehensive Security Audit (Recommended)
 ```bash
 # Complete analysis with everything enabled
-oc recon -n production --comprehensive -o full-audit.md
+oc recon -n production -o full-audit.md
 
 # Cluster-wide comprehensive audit
-oc recon -A --comprehensive --batch-size 50 -o cluster-audit-$(date +%Y%m%d).md
+oc recon -A --batch-size 50 -o cluster-audit-$(date +%Y%m%d).md
 ```
 
 ### Basic Resource Analysis (Fast)
@@ -465,23 +465,23 @@ oc recon -A --recon
 ### Daily Security Check
 ```bash
 # Quick offline check before deploying (no API key)
-oc recon -n production --comprehensive --offline-only --verbose
+oc recon -n production --offline-only --verbose
 
 # Just pod security offline
-oc recon -n production --scan-pods --offline-only
+oc recon -n production --offline-only
 
 # Complete output for file (no truncation)
-oc recon -n production --comprehensive --offline-only --verbose --full-output -o complete-scan.md
+oc recon -n production --offline-only --verbose --full-output -o complete-scan.md
 ```
 
 ### CI/CD Integration
 ```bash
 # Fast offline check in pipeline (no API cost)
-oc recon -n staging --scan-pods --offline-only -o scan.txt
+oc recon -n staging --offline-only -o scan.txt
 if grep -q "CRITICAL" scan.txt; then exit 1; fi
 
 # SARIF output for GitHub/GitLab/Azure DevOps integration
-oc recon -n staging --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n staging --offline-only --format sarif -o results.sarif
 ```
 
 [Complete SARIF/CI/CD integration guide →](docs/SARIF_OUTPUT.md)
@@ -489,7 +489,7 @@ oc recon -n staging --comprehensive --offline-only --format sarif -o results.sar
 
 ### Claude Code Plugin (MCP Server)
 
-When used in Claude Code, Claude provides the AI analysis — no Gemini API key needed. The MCP server (`mcp_server.py`) exposes 9 tools that return structured scan data, and Claude analyzes the findings, chains attack paths, and provides remediation guidance.
+When used in Claude Code, Claude provides the AI analysis — no Gemini API key needed. The MCP server (`mcp_server.py`) exposes 11 tools that return structured scan data, and Claude analyzes the findings, chains attack paths, and provides remediation guidance.
 
 ```bash
 # Register with Claude Code
@@ -518,7 +518,7 @@ STRIPE_KEY.*sk_live_[a-zA-Z0-9]+
 
 Run:
 ```bash
-oc recon -n prod --scan-logs --log-patterns my-patterns.txt --offline-only
+oc recon -n prod --log-patterns my-patterns.txt --offline-only
 ```
 
 [More examples →](docs/USAGE_EXAMPLES.md)
@@ -535,7 +535,7 @@ oc recon -A -o cluster-scan.md
 
 The tool will:
 - 🔍 Detect your cluster size (pod count)
-- 🤖 Auto-enable comprehensive scanning (`--comprehensive`)
+- 🤖 Auto-enable all checks
 - 🚀 Auto-enable offline mode for large clusters (100+ pods)
 - ⚡ Auto-enable namespace batching for very large clusters (200+ pods)
 - 🎯 Auto-tune parallel workers (10-20 based on cluster size)
@@ -544,7 +544,7 @@ The tool will:
 **Example output:**
 ```
 🔍 Detected 347 pods in cluster
-💡 Auto-enabling --comprehensive (pod+log scanning) for comprehensive cluster audit
+💡 Auto-enabling (pod+log scanning) for comprehensive cluster audit
 💡 Auto-enabling --offline-only mode (cluster has 347 pods)
 💡 Auto-enabling --namespace-batch mode for optimal performance (347 pods)
 💡 Auto-tuning parallel workers to 15 (medium cluster)
@@ -560,13 +560,13 @@ Process one namespace at a time for better performance and progress tracking:
 
 ```bash
 # Optimized full cluster scan (FASTEST for large clusters)
-oc recon -A --comprehensive --offline-only --namespace-batch -o report.md
+oc recon -A --offline-only --namespace-batch -o report.md
 
 # With custom worker count
-oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20
+oc recon -A --offline-only --namespace-batch --parallel-workers 20
 
 # Sample large namespaces (scan first 100 pods per namespace)
-oc recon -A --comprehensive --offline-only --namespace-batch --max-pods 100
+oc recon -A --offline-only --namespace-batch --max-pods 100
 ```
 
 **Benefits:**
@@ -581,13 +581,13 @@ Control parallelization and sampling:
 
 ```bash
 # Increase parallel workers (faster, more API load)
-oc recon -A --comprehensive --offline-only --parallel-workers 20
+oc recon -A --offline-only --parallel-workers 20
 
 # Sample pods for very large clusters (e.g., only scan 200 random pods total)
-oc recon -A --scan-pods --offline-only --max-pods 200
+oc recon -A --offline-only --max-pods 200
 
 # Combine for maximum speed
-oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 --max-pods 50
+oc recon -A --offline-only --namespace-batch --parallel-workers 15 --max-pods 50
 ```
 
 ### When to Use Each Option
@@ -595,10 +595,10 @@ oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 
 | Cluster Size | Easiest (Auto-Optimized) | Manual Tuning | Speed | Coverage |
 |--------------|--------------------------|---------------|-------|----------|
 | **Any size** | `oc recon -A` ⭐ | Auto-detected | Auto-tuned | 100% |
-| < 50 pods | `oc recon -A` | `oc recon -A --comprehensive --offline-only` | Fast | 100% |
-| 50-200 pods | `oc recon -A` | `oc recon -A --comprehensive --offline-only --parallel-workers 15` | Faster | 100% |
-| 200-500 pods | `oc recon -A` | `oc recon -A --comprehensive --offline-only --namespace-batch` | Much faster | 100% |
-| 500+ pods | `oc recon -A` | `oc recon -A --comprehensive --offline-only --namespace-batch --max-pods 100` | Fastest | Sampled |
+| < 50 pods | `oc recon -A` | `oc recon -A --offline-only` | Fast | 100% |
+| 50-200 pods | `oc recon -A` | `oc recon -A --offline-only --parallel-workers 15` | Faster | 100% |
+| 200-500 pods | `oc recon -A` | `oc recon -A --offline-only --namespace-batch` | Much faster | 100% |
+| 500+ pods | `oc recon -A` | `oc recon -A --offline-only --namespace-batch --max-pods 100` | Fastest | Sampled |
 
 **⭐ Recommended:** Just use `oc recon -A` - the tool automatically applies optimal settings!
 

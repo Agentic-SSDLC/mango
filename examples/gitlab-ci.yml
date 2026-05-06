@@ -35,7 +35,7 @@ k8s-security-scan:
     - |
       python3 kubectl-recon.py \
         -n $NAMESPACE \
-        --comprehensive \
+        \
         --offline-only \
         --format sarif \
         -o gl-sast-report.json
@@ -44,7 +44,7 @@ k8s-security-scan:
     - |
       python3 kubectl-recon.py \
         -n $NAMESPACE \
-        --comprehensive \
+        \
         --offline-only \
         --verbose \
         -o security-report.md

@@ -7,11 +7,11 @@ This guide clearly explains what gets analyzed depending on which flags you use.
 | Command | Pod Security Scan | Log Scanning | K8s Resources | AI Analysis | API Key |
 |---------|-------------------|--------------|---------------|-------------|---------|
 | `oc recon -n ns` | ❌ | ❌ | ✅ | ✅ | Required |
-| `oc recon -n ns --scan-pods` | ✅ | ❌ | ✅ | ✅ | Required |
-| `oc recon -n ns --scan-logs` | ❌ | ✅ | ✅ | ✅ | Required |
-| `oc recon -n ns --comprehensive` ⭐ | ✅ | ✅ | ✅ | ✅ | Required |
+| `oc recon -n ns` | ✅ | ❌ | ✅ | ✅ | Required |
+| `oc recon -n ns` | ❌ | ✅ | ✅ | ✅ | Required |
+| `oc recon -n ns` ⭐ | ✅ | ✅ | ✅ | ✅ | Required |
 | `oc recon -n ns --pods-only` | ✅ | ❌ | ❌ | ✅ | Required |
-| `oc recon -n ns --comprehensive --offline-only` | ✅ | ✅ | ❌ | ❌ | Not needed |
+| `oc recon -n ns --offline-only` | ✅ | ✅ | ❌ | ❌ | Not needed |
 | `oc recon -n ns --recon` | ❌ | ❌ | Limited | ❌ | Not needed |
 
 ## Detailed Breakdown
@@ -61,7 +61,7 @@ oc recon -n production
 ### 2. With Pod Security Scanning
 
 ```bash
-oc recon -n production --scan-pods
+oc recon -n production
 ```
 
 **What Gets Analyzed:**
@@ -104,7 +104,7 @@ oc recon -n production --scan-pods
 ### 3. With Log Scanning
 
 ```bash
-oc recon -n production --scan-logs
+oc recon -n production
 ```
 
 **What Gets Analyzed:**
@@ -135,12 +135,12 @@ CRITICAL: Credentials are being logged in plaintext!
 
 ---
 
-### 4. Comprehensive Audit (--comprehensive) ⭐
+### 4. Full Audit (Default) ⭐
 
 ```bash
-oc recon -n production --comprehensive
+oc recon -n production
 # Equivalent to:
-oc recon -n production --scan-pods --scan-logs
+oc recon -n production
 ```
 
 **What Gets Analyzed:**
@@ -202,12 +202,12 @@ oc recon -n production --pods-only
 ### 6. Offline Mode (No AI)
 
 ```bash
-oc recon -n production --comprehensive --offline-only --verbose
+oc recon -n production --offline-only --verbose
 ```
 
 **What Gets Analyzed:**
-- ✅ **Pod Security**: All 40+ checks (if --scan-pods or --comprehensive)
-- ✅ **Logs**: Pattern matching (if --scan-logs or --comprehensive)
+- ✅ **Pod Security**: All 40+ checks (if or)
+- ✅ **Logs**: Pattern matching (if or)
 - ✅ **Events**: Warning events
 - ✅ **Enhanced Explanations**: With --verbose flag
 
@@ -292,14 +292,14 @@ oc recon -n production --recon
 
 ## Common Questions
 
-**Q: What's the difference between basic mode and --comprehensive?**
+**Q: What's the difference between basic mode and?**
 
 | Mode | Command | What's Analyzed |
 |------|---------|-----------------|
 | **Basic** | `oc recon -n ns` | Just OpenShift/Kubernetes resources (RBAC, NetworkPolicies, Services, etc.) |
-| **--comprehensive** | `oc recon -n ns --comprehensive` | Resources + Pod Security + Log Scanning |
+| **Default** | `oc recon -n ns` | All checks (Resources + Pod Security + Logs + RBAC + Network + Recon) |
 
-**Q: Why would I use basic mode instead of --comprehensive?**
+**Q: Why would I use basic mode instead of?**
 - Faster (no pod/log scanning)
 - Cheaper (less API tokens)
 - When you only care about RBAC/NetworkPolicy issues
@@ -308,7 +308,7 @@ oc recon -n production --recon
 **Q: Does basic mode check pod security at all?**
 - It analyzes Pod resources (which containers exist, images used, etc.)
 - It does NOT perform the 40+ detailed security checks
-- For pod security, use --scan-pods or --comprehensive
+- For pod security, use or
 
 **Q: What's included in "OpenShift/Kubernetes resources"?**
 - Deployments, Services, ConfigMaps, Secrets (metadata)
@@ -319,13 +319,13 @@ oc recon -n production --recon
 - CRDs, Webhooks
 - See full list above
 
-**Q: Do I always need --comprehensive?**
+**Q: Do I always need?**
 - No! Use basic mode for quick RBAC/NetworkPolicy reviews
 - Use --pods-only for pod-focused audits
-- Use --comprehensive for comprehensive compliance audits
+- Use for comprehensive compliance audits
 
 **Q: Can I do pod security scanning without AI?**
-- Yes: `oc recon -n ns --scan-pods --offline-only --verbose`
+- Yes: `oc recon -n ns --offline-only --verbose`
 - Gets raw findings + explanations
 - No API key needed
 
@@ -336,13 +336,13 @@ oc recon -n production --recon
 ### Daily/Weekly Security Checks
 ```bash
 # Offline pod scan (fast, free)
-oc recon -n prod --scan-pods --offline-only --verbose
+oc recon -n prod --offline-only --verbose
 ```
 
 ### Monthly Compliance Audit
 ```bash
 # Everything with AI analysis
-oc recon -n prod --comprehensive -o monthly-audit.md
+oc recon -n prod -o monthly-audit.md
 ```
 
 ### RBAC Review
@@ -366,7 +366,7 @@ oc recon -n prod --recon -o pentest-recon.txt
 ### CI/CD Pipeline
 ```bash
 # Offline pod scan (fast, free, fails on CRITICAL)
-oc recon -n staging --scan-pods --offline-only -o scan.txt
+oc recon -n staging --offline-only -o scan.txt
 ```
 
 ---
@@ -389,7 +389,7 @@ oc recon -n staging --scan-pods --offline-only -o scan.txt
 └─────────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────────┐
-│ --comprehensive Mode: oc recon -n ns --comprehensive ⭐ RECOMMENDED           │
+│ Mode: oc recon -n ns ⭐ RECOMMENDED           │
 ├─────────────────────────────────────────────────────────────────┤
 │ ✅ RBAC Analysis                                                │
 │ ✅ NetworkPolicy Analysis                                       │

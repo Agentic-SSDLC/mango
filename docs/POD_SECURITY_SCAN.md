@@ -1,21 +1,21 @@
 # Pod Security Scanning Feature
 
-The `--scan-pods` flag enables comprehensive offline pod security analysis that checks running pods for misconfigurations, vulnerabilities, and security weaknesses.
+Pod security analysis checks running pods for misconfigurations, vulnerabilities, and security weaknesses that checks running pods for misconfigurations, vulnerabilities, and security weaknesses.
 
 ## Usage
 
 ```bash
 # Basic pod security scan for a namespace
-oc recon -n my-namespace --scan-pods
+oc recon -n my-namespace
 
 # Combine with log scanning for comprehensive analysis
-oc recon -n my-namespace --scan-pods --scan-logs
+oc recon -n my-namespace
 
 # Full cluster scan with pod security
-oc recon -A --scan-pods --batch-size 50
+oc recon -A --batch-size 50
 
 # Save detailed report to file
-oc recon -n my-namespace --scan-pods -o security-report.md
+oc recon -n my-namespace -o security-report.md
 ```
 
 ## What Gets Checked
@@ -187,7 +187,7 @@ Scanned 15 of 15 pods. Found 42 potential security issues:
 
 ## Integration with AI Analysis
 
-When `--scan-pods` is used, the findings are:
+The pod security findings are:
 
 1. **Sent to Gemini AI** along with other cluster resources
 2. **Prioritized in the report** - AI focuses on CRITICAL and HIGH findings first
@@ -209,7 +209,7 @@ The AI will:
 
 ## Comparison with Other Tools
 
-| Feature | kubectl-recon --scan-pods | kube-bench | kube-hunter | Polaris |
+| Feature | kubectl-recon | kube-bench | kube-hunter | Polaris |
 |---------|---------------------------|------------|-------------|---------|
 | Pod security checks | ✅ | ❌ | ❌ | ✅ |
 | CIS benchmark | ❌ | ✅ | ❌ | ❌ |
@@ -229,7 +229,7 @@ The AI will:
 ## Best Practices
 
 1. **Run regularly**: Include in CI/CD pipeline
-2. **Combine scans**: Use `--scan-pods` + `--scan-logs` together
+2. **Use `--checks pods,logs` to run specific checks
 3. **Save reports**: Always use `-o` to track improvements over time
 4. **Fix CRITICAL first**: Address highest severity findings immediately
 5. **Namespace isolation**: Use `--no-cluster-scope` when testing with limited permissions

@@ -39,7 +39,7 @@ fi
 echo "Running security scan..."
 python3 kubectl-recon.py \
     -n "$NAMESPACE" \
-    --comprehensive \
+    \
     --offline-only \
     --verbose \
     --format all \

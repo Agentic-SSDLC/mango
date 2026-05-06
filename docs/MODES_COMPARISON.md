@@ -67,7 +67,7 @@ oc recon -n my-namespace --pods-only
 
 **Command:**
 ```bash
-oc recon -n my-namespace --scan-pods --offline-only
+oc recon -n my-namespace --offline-only
 ```
 
 **What it does:**
@@ -117,7 +117,7 @@ Scanned 15 pods. Found 42 issues:
 
 **Command:**
 ```bash
-oc recon -n my-namespace --scan-logs --scan-pods
+oc recon -n my-namespace
 ```
 
 **What it does:**
@@ -190,7 +190,7 @@ The production namespace exhibits 3 CRITICAL issues...
 | **Log Scanning** | ❌ No* | ✅ Yes | ✅ Yes |
 | **Best For** | Pod security audits | Daily checks, CI/CD | Compliance audits |
 
-*You can combine with `--scan-logs` in pods-only mode, but it won't be AI-analyzed
+*Use --checks to select specific checks
 
 ---
 
@@ -226,7 +226,7 @@ Start
 ### Development Team
 ```bash
 # Before merge request
-oc recon -n dev-branch --scan-pods --offline-only
+oc recon -n dev-branch --offline-only
 
 # Before deploying to staging
 oc recon -n staging --pods-only
@@ -238,13 +238,13 @@ oc recon -n staging --pods-only
 oc recon -n production --pods-only -o weekly-pods-$(date +%Y%m%d).md
 
 # Monthly compliance audit
-oc recon -n production --scan-logs --scan-pods -o monthly-audit-$(date +%Y%m%d).md
+oc recon -n production -o monthly-audit-$(date +%Y%m%d).md
 ```
 
 ### SRE Team
 ```bash
 # Daily automated check (cron)
-oc recon -A --scan-pods --offline-only -o /reports/daily-$(date +%Y%m%d).txt
+oc recon -A --offline-only -o /reports/daily-$(date +%Y%m%d).txt
 
 # Incident investigation
 oc recon -n compromised-ns --pods-only
@@ -253,7 +253,7 @@ oc recon -n compromised-ns --pods-only
 ### CI/CD Pipeline
 ```bash
 # Gate deployment on critical issues
-oc recon -n $CI_NAMESPACE --scan-pods --offline-only -o scan.txt
+oc recon -n $CI_NAMESPACE --offline-only -o scan.txt
 if grep -q "🚨" scan.txt; then
   echo "CRITICAL security issues found!"
   exit 1
@@ -268,19 +268,19 @@ You **can** combine flags for specific needs:
 
 ### Offline Pod + Log Scan
 ```bash
-oc recon -n prod --scan-pods --scan-logs --offline-only
+oc recon -n prod --offline-only
 # Fast, free, comprehensive offline checks
 ```
 
 ### Pods-Only with Logs (Not Recommended)
 ```bash
-oc recon -n prod --pods-only --scan-logs
+oc recon -n prod --pods-only
 # AI analyzes pods, logs shown separately (not AI-analyzed)
 ```
 
 ### Full Audit is Always
 ```bash
-oc recon -n prod --scan-logs --scan-pods
+oc recon -n prod
 # Runs everything: offline scans + resource gathering + AI
 ```
 
@@ -349,7 +349,7 @@ A: Full audit (most comprehensive) or --pods-only (best for containers).
 A: Yes, ~50-80% cheaper than full audit while keeping AI insights.
 
 **Q: What if I only care about secrets in logs?**
-A: `oc recon -n prod --scan-logs --offline-only`
+A: `oc recon -n prod --offline-only`
 
 **Q: I want everything, what do I use?**
-A: Full audit: `oc recon -A --scan-logs --scan-pods --batch-size 50`
+A: Full audit: `oc recon -A --batch-size 50`

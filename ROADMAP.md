@@ -25,7 +25,7 @@ Currently the tool targets namespaces (`-n production`). But operators span mult
 ```bash
 # Scan by operator name — automatically discovers all relevant namespaces
 oc recon --operator cluster-monitoring-operator
-oc recon --operator elasticsearch-operator --comprehensive --offline-only -o report.md
+oc recon --operator elasticsearch-operator --offline-only -o report.md
 
 # List what an operator can reach
 oc recon --operator cluster-monitoring-operator --map-access
@@ -77,8 +77,8 @@ Blast Radius: HIGH — cluster-wide read access + manages operands in 2 namespac
 ```
 
 **When `--operator` is used with scan flags:**
-- `--scan-pods` scans pods in ALL discovered namespaces (operator + operand namespaces)
-- `--scan-logs` scans logs across all relevant namespaces
+- Scans pods in ALL discovered namespaces (operator + operand namespaces)
+- Scans logs across all relevant namespaces
 - Recon mode maps the operator's full attack surface across namespace boundaries
 - Findings are grouped by namespace in the report
 
@@ -171,13 +171,13 @@ The primary use case is saving complete scan results to a JIRA issue as an audit
 
 ```bash
 # Create a new issue with full scan results attached
-oc recon -n production --comprehensive --offline-only --jira-project SECOPS
+oc recon -n production --offline-only --jira-project SECOPS
 
 # Attach results to an existing issue
-oc recon -n production --comprehensive --offline-only --jira-issue SECOPS-1234
+oc recon -n production --offline-only --jira-issue SECOPS-1234
 
 # Scan and upload with a specific severity threshold for the summary
-oc recon -n production --comprehensive --offline-only --jira-project SECOPS --jira-summary-threshold HIGH
+oc recon -n production --offline-only --jira-project SECOPS --jira-summary-threshold HIGH
 ```
 
 **What gets created/attached:**
@@ -226,10 +226,10 @@ Compare current scan against a previous baseline to show only what changed.
 
 ```bash
 # Save baseline
-oc recon -n production --comprehensive --offline-only --format json -o baseline.json
+oc recon -n production --offline-only --format json -o baseline.json
 
 # Compare against baseline (later)
-oc recon -n production --comprehensive --offline-only --baseline baseline.json -o delta-report.md
+oc recon -n production --offline-only --baseline baseline.json -o delta-report.md
 ```
 
 **Output:**
@@ -250,7 +250,7 @@ oc recon -n production --comprehensive --offline-only --baseline baseline.json -
 
 ### User-Defined Security Rules
 
-Allow organizations to define custom checks beyond the built-in 14 rules.
+Allow organizations to define custom checks beyond the built-in 33 rules (K8S-SEC-001 through K8S-SEC-033).
 
 **`.recon-policy.yaml`:**
 ```yaml
