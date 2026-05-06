@@ -649,12 +649,8 @@ def load_config(config_path):
 
 
 def get_api_key(config):
-    """Retrieves API Key from environment variable or config file."""
-    api_key = os.environ.get(ENV_API_KEY) or config.get("api_key")
-    if not api_key:
-        print(f"Error: API Key not found. Export {ENV_API_KEY} or set in config.", file=sys.stderr)
-        sys.exit(1)
-    return api_key
+    """Retrieves API Key from environment variable or config file. Returns None if not found."""
+    return os.environ.get(ENV_API_KEY) or config.get("api_key") or None
 
 
 def load_custom_patterns(pattern_file):
@@ -4132,8 +4128,8 @@ Examples:
   # Penetration testing reconnaissance
   %(prog)s -n my-namespace --recon -o recon-report.txt
 
-  # Namespace-only access
-  %(prog)s --no-cluster-scope -n my-namespace --all
+  # Namespace-only access (limited RBAC)
+  %(prog)s --no-cluster-scope -n my-namespace --offline-only
         """,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -4170,7 +4166,7 @@ Examples:
     parser.add_argument(
         "--pods-only",
         action="store_true",
-        help="Analyze ONLY pod security with Gemini AI (skips resource gathering). Faster than full audit.",
+        help="Quick AI-focused pod security analysis (skips resource gathering for speed). Requires API key.",
     )
     parser.add_argument(
         "--offline-only",
@@ -4200,16 +4196,8 @@ Examples:
         help="Output format. 'all' with -o produces .md, .json, and .sarif files. "
              "json/sarif go to stdout if -o is not set. Default: markdown.",
     )
-    # Hidden backward-compat aliases
-    parser.add_argument(
-        "--batch-size",
-        type=int,
-        default=0,
-        help="Split analysis into chunks of N resources (recommended for full cluster scans). Default: 0 (disabled).",
-    )
-    parser.add_argument(
-        "--concurrency", type=int, default=3, help="Number of concurrent batches to process (default: 3)."
-    )
+    parser.add_argument("--batch-size", type=int, default=0, help=argparse.SUPPRESS)
+    parser.add_argument("--concurrency", type=int, default=3, help=argparse.SUPPRESS)
     parser.add_argument(
         "--parallel-workers",
         type=int,
@@ -4222,11 +4210,7 @@ Examples:
         default=0,
         help="Maximum pods to scan (0=unlimited). Useful for sampling large clusters. Random sampling used if exceeded.",
     )
-    parser.add_argument(
-        "--namespace-batch",
-        action="store_true",
-        help="Process namespaces one at a time for -A scans. Shows progress and reduces memory usage.",
-    )
+    parser.add_argument("--namespace-batch", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("-o", "--output", help="Save the report to a specific file path.")
     parser.add_argument("--model", help=f"Gemini model to use.")
     parser.add_argument(
@@ -4343,11 +4327,14 @@ Examples:
 
         print(f"", file=sys.stderr)
 
-    # Only get API key if we're doing AI analysis
-    if not args.offline_only and not args.list_operators and not args.operator:
-        api_key = get_api_key(config)
-    else:
+    # Get API key for AI analysis; gracefully fall back to offline if not found
+    if args.offline_only or args.list_operators or args.operator:
         api_key = None
+    else:
+        api_key = get_api_key(config)
+        if not api_key:
+            print("ℹ️  No GEMINI_API_KEY found. Running offline. Set the key for AI-powered analysis.", file=sys.stderr)
+            args.offline_only = True
 
     scan_metadata = collect_scan_metadata(args, scan_start)
 
