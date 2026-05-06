@@ -44,28 +44,53 @@ rules:
 
 ### JIRA Integration
 
-Connect scan findings to JIRA for tracking remediation.
+The primary use case is saving complete scan results to a JIRA issue as an audit artifact, with a human-readable summary for reviewers.
 
-**Capabilities:**
-- Auto-create JIRA tickets for new findings above a severity threshold
-- Auto-close/resolve tickets when findings are remediated
-- Link findings to existing tickets via `.recon-ignore` tracker field
-- Bulk operations: create tickets for all untracked CRITICAL/HIGH findings
-- JIRA ticket status shown in scan output (Open, In Progress, Done)
+**Core capability: scan results → JIRA issue**
 
-**CLI:**
 ```bash
-kubectl recon -n production --all --offline-only --jira-project SECOPS --jira-create HIGH
+# Create a new issue with full scan results attached
+kubectl recon -n production --all --offline-only --jira-project SECOPS
+
+# Attach results to an existing issue
+kubectl recon -n production --all --offline-only --jira-issue SECOPS-1234
+
+# Scan and upload with a specific severity threshold for the summary
+kubectl recon -n production --all --offline-only --jira-project SECOPS --jira-summary-threshold HIGH
 ```
+
+**What gets created/attached:**
+- **Issue summary**: one-line title (e.g., "kubectl-recon: openshift-monitoring — 14 CRITICAL, 2 HIGH, 104 MEDIUM findings")
+- **Description body**: executive summary with severity counts, scan metadata (cluster version, node count, timestamp, scope), top CRITICAL/HIGH findings with remediation guidance, and a link to the full report attachment
+- **Attachments**: full markdown report, JSON results, and optionally SARIF — the same files that `-o`, `--json-output`, and `--sarif-output` produce
+- **Labels**: auto-tagged with namespace, cluster, severity level, scan date
+- **Components/custom fields**: configurable mapping for org-specific JIRA workflows
+
+**Additional capabilities:**
+- Update an existing issue with new scan results (append as comment + replace attachments)
+- Link findings to existing tickets via `.recon-ignore` tracker field
+- JIRA ticket reference shown in scan output when `--jira-issue` is used
+- CI/CD mode: create/update issue silently, return issue key for downstream pipeline steps
 
 **Configuration (`.kubectl-recon.yaml`):**
 ```yaml
 jira:
   url: https://jira.company.com
   project: SECOPS
-  auto_create_severity: HIGH
+  issue_type: Task
   labels: ["kubectl-recon", "security-scan"]
   assignee: security-team
+  # Optional: map to custom fields
+  custom_fields:
+    environment: "production"
+    risk_level_field: "customfield_10042"
+```
+
+**Authentication:**
+```bash
+export JIRA_TOKEN="your-api-token"
+# or
+export JIRA_PAT="your-personal-access-token"
 ```
 
 **Depends on:** Phase 1 (finding management / `.recon-ignore`)
