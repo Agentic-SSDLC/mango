@@ -136,7 +136,58 @@ rules:
 
 ---
 
-## Phase 5: Agentic Penetration Testing
+## Phase 5: In-Cluster Active Reconnaissance
+
+### Ephemeral Recon Pod
+
+Deploy a short-lived container into the target namespace to perform active checks from inside the cluster network — the attacker's perspective that external scanning can never replicate.
+
+```bash
+kubectl recon -n production --active-recon
+kubectl recon -n production --active-recon --recon-image registry.company.com/recon-tools:latest
+```
+
+**How it works:**
+1. Deploys an ephemeral pod (using `kubectl run --rm -i --restart=Never`) with a minimal recon image
+2. Runs active checks from inside the namespace's network context
+3. Streams results back to the scanner
+4. Pod auto-deletes on completion (or on timeout)
+5. Uses the namespace's default ServiceAccount (or `--recon-sa` to specify one) to test actual permissions
+
+**Active checks performed from inside the cluster:**
+- **Internal port scanning** — discover services reachable from the namespace (TCP connect scan, not SYN)
+- **Internal TLS validation** — check certificate chains, expiry, cipher suites, and mTLS enforcement on service-to-service communication
+- **DNS enumeration** — resolve internal service names, discover cross-namespace service access
+- **Metadata service probing** — test access to cloud provider metadata endpoints (169.254.169.254, Azure IMDS, GCP metadata)
+- **Service account token testing** — from within the pod, test what the mounted SA token can actually access via the Kubernetes API
+- **Network policy enforcement verification** — attempt connections to services that should be blocked by NetworkPolicies, confirming policies are enforced (not just declared)
+- **Internal endpoint fingerprinting** — identify versions/technologies on reachable services
+
+**Recon pod spec:**
+- Image: configurable, defaults to a minimal image with `curl`, `nmap`, `openssl`
+- Resources: strict limits (100m CPU, 128Mi memory)
+- Security: `runAsNonRoot`, drop ALL capabilities, read-only root filesystem
+- Timeout: configurable, defaults to 60 seconds
+- Cleanup: `--restart=Never` + `activeDeadlineSeconds` ensures cleanup even on crash
+
+**Safety controls:**
+- `--dry-run` flag to show the pod spec without deploying
+- No exploitation — only TCP connect, DNS, and HTTP/TLS probes
+- Audit log entry: the pod creation is logged in cluster audit logs
+- Requires explicit `--active-recon` flag (never runs by default)
+- Optional `--recon-namespace` to deploy in a separate namespace from the target
+
+**New SARIF rules:**
+- K8S-SEC-020: `MetadataServiceAccessible` — cloud metadata endpoint reachable from pod
+- K8S-SEC-021: `WeakInternalTLS` — expired certs, weak ciphers, no mTLS on internal services
+- K8S-SEC-022: `NetworkPolicyBypass` — connections succeed that NetworkPolicies should block
+- K8S-SEC-023: `ExcessiveServiceAccountPermissions` — SA token has more access than expected
+
+**Depends on:** Phase 1 (finding management), Phase 3 (baseline comparison for before/after NetworkPolicy deployment)
+
+---
+
+## Phase 6: Agentic Penetration Testing
 
 ### Verification Agent
 
@@ -161,7 +212,7 @@ Agent runs initial scan → identifies gaps → decides what additional data to 
 - Finds overpermissioned SA → checks what pods use it → checks network egress → assesses exfiltration risk
 - Uses Claude tool-use / ReAct pattern for multi-step reasoning
 
-**Depends on:** MCP server (Phase 0, already built), finding management (Phase 1)
+**Depends on:** MCP server (Phase 0, already built), Phase 1 (finding management), Phase 5 (active recon)
 
 ---
 
