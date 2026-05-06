@@ -1,5 +1,15 @@
 # kubectl-recon Roadmap
 
+## Vision
+
+kubectl-recon serves two audiences with one tool:
+
+1. **Penetration testers** — aids manual pentesting by automating reconnaissance, mapping attack surfaces, and generating actionable findings with compliance context. A pentester points it at an operator and gets a prioritized list of what to investigate first, with attack scenarios and commands ready to run.
+
+2. **Agentic workflows** — runs autonomously in CI/CD pipelines and AI-driven security assessments. Structured output (JSON, SARIF, MCP tools) enables AI agents to consume findings, chain attack paths, and prioritize what requires human attention. The tool handles the breadth; the human focuses on depth.
+
+Every feature across all phases is designed to work in both modes. CLI flags and markdown reports serve the human pentester. JSON output, MCP tools, and exit codes serve the agent. The goal is to automate identification of low-hanging fruit and surface the highest-value targets for manual testing — so pentesters spend their limited engagement time on exploitation and validation, not enumeration.
+
 ## Current State (v1.1.0)
 
 kubectl-recon is a Kubernetes/OpenShift security scanner with offline checks (40+ pod security rules, log secret scanning, event monitoring), AI-powered analysis via Gemini, SARIF/JSON/Markdown output, CI/CD pipeline gating (`--fail-on`), compliance framework mapping (CIS, NIST, NSA/CISA), and an MCP server for Claude integration.
