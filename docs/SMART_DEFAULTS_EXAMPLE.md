@@ -1,11 +1,11 @@
 # Smart Defaults Example
 
-This document shows what happens when you use the simple `kubectl recon -A` command with smart defaults.
+This document shows what happens when you use the simple `oc recon -A` command with smart defaults.
 
 ## The Command
 
 ```bash
-kubectl recon -A -o cluster-scan.md
+oc recon -A -o cluster-scan.md
 ```
 
 That's it! No need to specify flags - the tool detects your cluster size and optimizes automatically.
@@ -32,7 +32,7 @@ That's it! No need to specify flags - the tool detects your cluster size and opt
 
 **Effective command:**
 ```bash
-kubectl recon -A --comprehensive -o cluster-scan.md
+oc recon -A --comprehensive -o cluster-scan.md
 ```
 
 ## Example Output - Medium Cluster (150 pods)
@@ -60,7 +60,7 @@ kubectl recon -A --comprehensive -o cluster-scan.md
 
 **Effective command:**
 ```bash
-kubectl recon -A --comprehensive --offline-only --parallel-workers 15 -o cluster-scan.md
+oc recon -A --comprehensive --offline-only --parallel-workers 15 -o cluster-scan.md
 ```
 
 ## Example Output - Large Cluster (350 pods)
@@ -106,7 +106,7 @@ kubectl recon -A --comprehensive --offline-only --parallel-workers 15 -o cluster
 
 **Effective command:**
 ```bash
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 -o cluster-scan.md
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 -o cluster-scan.md
 ```
 
 ## Example Output - Very Large Cluster (750 pods)
@@ -145,7 +145,7 @@ kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-wor
 
 **Effective command:**
 ```bash
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20 -o cluster-scan.md
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20 -o cluster-scan.md
 ```
 
 ## Overriding Smart Defaults
@@ -156,7 +156,7 @@ If you want to force specific behavior:
 
 ```bash
 # Skip auto-enabling --offline-only (requires API key)
-kubectl recon -A --comprehensive -o audit.md
+oc recon -A --comprehensive -o audit.md
 ```
 
 This will try to send all pods to Gemini AI. May fail for large clusters due to rate limits.
@@ -165,7 +165,7 @@ This will try to send all pods to Gemini AI. May fail for large clusters due to 
 
 ```bash
 # Explicitly specify what to scan
-kubectl recon -A --scan-pods -o pod-scan.md
+oc recon -A --scan-pods -o pod-scan.md
 ```
 
 Smart defaults only apply when you don't specify scan flags.
@@ -174,13 +174,13 @@ Smart defaults only apply when you don't specify scan flags.
 
 ```bash
 # Override auto-tuned workers
-kubectl recon -A --parallel-workers 30 -o scan.md
+oc recon -A --parallel-workers 30 -o scan.md
 
 # Force namespace-batch even for small clusters
-kubectl recon -A --namespace-batch -o scan.md
+oc recon -A --namespace-batch -o scan.md
 
 # Disable namespace-batch for large clusters (not recommended)
-kubectl recon -A --scan-pods --scan-logs --offline-only -o scan.md
+oc recon -A --scan-pods --scan-logs --offline-only -o scan.md
 ```
 
 ## Smart Defaults Logic
@@ -188,7 +188,7 @@ kubectl recon -A --scan-pods --scan-logs --offline-only -o scan.md
 Here's what happens under the hood:
 
 ```
-User runs: kubectl recon -A
+User runs: oc recon -A
 
 1. Count pods in cluster
    └─> kubectl get pods -A | wc -l
@@ -222,23 +222,23 @@ User runs: kubectl recon -A
 # - When to use namespace-batch
 
 # Small cluster
-kubectl recon -A --comprehensive -o scan.md
+oc recon -A --comprehensive -o scan.md
 
 # Medium cluster
-kubectl recon -A --comprehensive --offline-only --parallel-workers 15 -o scan.md
+oc recon -A --comprehensive --offline-only --parallel-workers 15 -o scan.md
 
 # Large cluster
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 -o scan.md
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 -o scan.md
 
 # Very large cluster
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20 -o scan.md
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20 -o scan.md
 ```
 
 ### After (Smart Defaults)
 
 ```bash
 # Same command for any cluster size!
-kubectl recon -A -o scan.md
+oc recon -A -o scan.md
 
 # Tool automatically applies optimal settings
 ```
@@ -266,13 +266,13 @@ Smart defaults are **NOT** applied when:
 **Example:**
 ```bash
 # Smart defaults apply (no flags specified)
-kubectl recon -A -o scan.md
+oc recon -A -o scan.md
 
 # Smart defaults DON'T apply (--scan-pods specified)
-kubectl recon -A --scan-pods -o scan.md
+oc recon -A --scan-pods -o scan.md
 
 # Smart defaults DON'T apply (single namespace)
-kubectl recon -n production -o scan.md
+oc recon -n production -o scan.md
 ```
 
 ## FAQ
@@ -296,7 +296,7 @@ A: No, smart defaults only enable `--comprehensive` (scanning). For AI analysis,
 
 A: Yes, specify `--comprehensive` explicitly (without `--offline-only`):
 ```bash
-kubectl recon -A --comprehensive -o scan.md
+oc recon -A --comprehensive -o scan.md
 ```
 
 But this will be slow and may hit rate limits.
@@ -313,7 +313,7 @@ A: Yes! Pod counting uses `kubectl` which works offline. Smart defaults will sti
 
 **Simple command for any cluster:**
 ```bash
-kubectl recon -A -o cluster-scan.md
+oc recon -A -o cluster-scan.md
 ```
 
 **What you get:**

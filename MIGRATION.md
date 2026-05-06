@@ -30,8 +30,8 @@ kubectl gemini -A --recon
 
 **After:**
 ```bash
-kubectl recon -n production --comprehensive -o audit.md
-kubectl recon -A --recon
+oc recon -n production --comprehensive -o audit.md
+oc recon -A --recon
 ```
 
 ### Configuration File

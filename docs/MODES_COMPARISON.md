@@ -15,7 +15,7 @@ CI/CD pipeline? → --offline-only
 
 **Command:**
 ```bash
-kubectl recon -n my-namespace --pods-only
+oc recon -n my-namespace --pods-only
 ```
 
 **What it does:**
@@ -67,7 +67,7 @@ kubectl recon -n my-namespace --pods-only
 
 **Command:**
 ```bash
-kubectl recon -n my-namespace --scan-pods --offline-only
+oc recon -n my-namespace --scan-pods --offline-only
 ```
 
 **What it does:**
@@ -117,7 +117,7 @@ Scanned 15 pods. Found 42 issues:
 
 **Command:**
 ```bash
-kubectl recon -n my-namespace --scan-logs --scan-pods
+oc recon -n my-namespace --scan-logs --scan-pods
 ```
 
 **What it does:**
@@ -226,34 +226,34 @@ Start
 ### Development Team
 ```bash
 # Before merge request
-kubectl recon -n dev-branch --scan-pods --offline-only
+oc recon -n dev-branch --scan-pods --offline-only
 
 # Before deploying to staging
-kubectl recon -n staging --pods-only
+oc recon -n staging --pods-only
 ```
 
 ### Security Team
 ```bash
 # Weekly pod security review
-kubectl recon -n production --pods-only -o weekly-pods-$(date +%Y%m%d).md
+oc recon -n production --pods-only -o weekly-pods-$(date +%Y%m%d).md
 
 # Monthly compliance audit
-kubectl recon -n production --scan-logs --scan-pods -o monthly-audit-$(date +%Y%m%d).md
+oc recon -n production --scan-logs --scan-pods -o monthly-audit-$(date +%Y%m%d).md
 ```
 
 ### SRE Team
 ```bash
 # Daily automated check (cron)
-kubectl recon -A --scan-pods --offline-only -o /reports/daily-$(date +%Y%m%d).txt
+oc recon -A --scan-pods --offline-only -o /reports/daily-$(date +%Y%m%d).txt
 
 # Incident investigation
-kubectl recon -n compromised-ns --pods-only
+oc recon -n compromised-ns --pods-only
 ```
 
 ### CI/CD Pipeline
 ```bash
 # Gate deployment on critical issues
-kubectl recon -n $CI_NAMESPACE --scan-pods --offline-only -o scan.txt
+oc recon -n $CI_NAMESPACE --scan-pods --offline-only -o scan.txt
 if grep -q "🚨" scan.txt; then
   echo "CRITICAL security issues found!"
   exit 1
@@ -268,19 +268,19 @@ You **can** combine flags for specific needs:
 
 ### Offline Pod + Log Scan
 ```bash
-kubectl recon -n prod --scan-pods --scan-logs --offline-only
+oc recon -n prod --scan-pods --scan-logs --offline-only
 # Fast, free, comprehensive offline checks
 ```
 
 ### Pods-Only with Logs (Not Recommended)
 ```bash
-kubectl recon -n prod --pods-only --scan-logs
+oc recon -n prod --pods-only --scan-logs
 # AI analyzes pods, logs shown separately (not AI-analyzed)
 ```
 
 ### Full Audit is Always
 ```bash
-kubectl recon -n prod --scan-logs --scan-pods
+oc recon -n prod --scan-logs --scan-pods
 # Runs everything: offline scans + resource gathering + AI
 ```
 
@@ -349,7 +349,7 @@ A: Full audit (most comprehensive) or --pods-only (best for containers).
 A: Yes, ~50-80% cheaper than full audit while keeping AI insights.
 
 **Q: What if I only care about secrets in logs?**
-A: `kubectl recon -n prod --scan-logs --offline-only`
+A: `oc recon -n prod --scan-logs --offline-only`
 
 **Q: I want everything, what do I use?**
-A: Full audit: `kubectl recon -A --scan-logs --scan-pods --batch-size 50`
+A: Full audit: `oc recon -A --scan-logs --scan-pods --batch-size 50`

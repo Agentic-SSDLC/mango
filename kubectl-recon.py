@@ -28,6 +28,9 @@ DEFAULT_CONFIG_PATH = "~/.kubectl-recon.yaml"
 DEFAULT_MODEL = "gemini-2.5-pro"
 ENV_API_KEY = "GEMINI_API_KEY"
 
+import shutil
+OC = "oc" if shutil.which("oc") else "kubectl"
+
 # Default regex patterns to scan logs for
 DEFAULT_LOG_PATTERNS = {
     "AWS Access Key": r"AKIA[0-9A-Z]{16}",
@@ -651,7 +654,7 @@ def collect_scan_metadata(args, scan_start):
 
     try:
         out = subprocess.check_output(
-            ["kubectl", "version", "-o", "json"], stderr=subprocess.DEVNULL
+            [OC, "version", "-o", "json"], stderr=subprocess.DEVNULL
         )
         version_info = json.loads(out)
         sv = version_info.get("serverVersion", {})
@@ -661,7 +664,7 @@ def collect_scan_metadata(args, scan_start):
 
     try:
         out = subprocess.check_output(
-            ["kubectl", "get", "nodes", "--no-headers"], stderr=subprocess.DEVNULL
+            [OC, "get", "nodes", "--no-headers"], stderr=subprocess.DEVNULL
         )
         metadata["node_count"] = len([l for l in out.decode().strip().splitlines() if l.strip()])
     except Exception:
@@ -758,7 +761,7 @@ def _scan_single_pod_logs(pod, compiled_patterns, log_tail):
 
     # Fetch logs (tail only to be efficient)
     try:
-        log_cmd = ["kubectl", "logs", pod_name, "-n", pod_ns, "--all-containers=true", f"--tail={log_tail}"]
+        log_cmd = [OC, "logs", pod_name, "-n", pod_ns, "--all-containers=true", f"--tail={log_tail}"]
         # Suppress stderr to keep output clean if a container fails
         log_output = subprocess.check_output(log_cmd, stderr=subprocess.DEVNULL, timeout=30).decode("utf-8", errors="ignore")
 
@@ -790,7 +793,7 @@ def scan_logs(namespace=None, all_namespaces=False, custom_patterns_file=None, l
     checked_patterns_list = list(patterns.keys())
 
     # 2. Get Pod List
-    cmd = ["kubectl", "get", "pods", "-o", "json"]
+    cmd = [OC, "get", "pods", "-o", "json"]
     if all_namespaces:
         cmd.append("--all-namespaces")
     elif namespace:
@@ -999,7 +1002,7 @@ def gather_recon_data(namespace=None, all_namespaces=False):
 
     # Get exposed services (LoadBalancer, NodePort)
     try:
-        cmd = ["kubectl", "get", "services", "-o", "json"] + ns_args
+        cmd = [OC, "get", "services", "-o", "json"] + ns_args
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         if output and output.strip():
             services = json.loads(output).get("items", [])
@@ -1039,7 +1042,7 @@ def gather_recon_data(namespace=None, all_namespaces=False):
 
     # Get Ingresses
     try:
-        cmd = ["kubectl", "get", "ingresses", "-o", "json"] + ns_args
+        cmd = [OC, "get", "ingresses", "-o", "json"] + ns_args
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         if output and output.strip():
             ingresses = json.loads(output).get("items", [])
@@ -1068,7 +1071,7 @@ def gather_recon_data(namespace=None, all_namespaces=False):
 
     # Get Routes (OpenShift)
     try:
-        cmd = ["kubectl", "get", "routes", "-o", "json"] + ns_args
+        cmd = [OC, "get", "routes", "-o", "json"] + ns_args
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         if output and output.strip():
             routes = json.loads(output).get("items", [])
@@ -1092,7 +1095,7 @@ def gather_recon_data(namespace=None, all_namespaces=False):
 
     # Get ServiceAccounts
     try:
-        cmd = ["kubectl", "get", "serviceaccounts", "-o", "json"] + ns_args
+        cmd = [OC, "get", "serviceaccounts", "-o", "json"] + ns_args
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         if output and output.strip():
             sas = json.loads(output).get("items", [])
@@ -1110,7 +1113,7 @@ def gather_recon_data(namespace=None, all_namespaces=False):
 
     # Get Secrets (names only, not data)
     try:
-        cmd = ["kubectl", "get", "secrets", "-o", "json"] + ns_args
+        cmd = [OC, "get", "secrets", "-o", "json"] + ns_args
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         if output and output.strip():
             secrets = json.loads(output).get("items", [])
@@ -1130,7 +1133,7 @@ def gather_recon_data(namespace=None, all_namespaces=False):
 
     # Get Pods and detect technologies
     try:
-        cmd = ["kubectl", "get", "pods", "-o", "json"] + ns_args
+        cmd = [OC, "get", "pods", "-o", "json"] + ns_args
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         if output and output.strip():
             pods = json.loads(output).get("items", [])
@@ -1212,7 +1215,7 @@ def get_csv_data(operator_name, namespace=None):
     """Fetch OLM ClusterServiceVersion and Subscription for an operator. Returns None on vanilla K8s."""
     csv_data = None
     try:
-        cmd = ["kubectl", "get", "csv", "-A", "-o", "json"]
+        cmd = [OC, "get", "csv", "-A", "-o", "json"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         csvs = json.loads(output).get("items", [])
         for csv in csvs:
@@ -1228,7 +1231,7 @@ def get_csv_data(operator_name, namespace=None):
     if csv_data:
         try:
             ns = csv_data.get("metadata", {}).get("namespace", "")
-            cmd = ["kubectl", "get", "subscription", "-n", ns, "-o", "json"]
+            cmd = [OC, "get", "subscription", "-n", ns, "-o", "json"]
             output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
             subs = json.loads(output).get("items", [])
             for sub in subs:
@@ -1244,7 +1247,7 @@ def get_csv_data(operator_name, namespace=None):
 def discover_operator(operator_name):
     """Find an operator's Deployment and ServiceAccount(s)."""
     try:
-        cmd = ["kubectl", "get", "deployments", "-A", "-o", "json"]
+        cmd = [OC, "get", "deployments", "-A", "-o", "json"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         deployments = json.loads(output).get("items", [])
     except Exception as e:
@@ -1303,19 +1306,19 @@ def discover_operator(operator_name):
 def map_operator_rbac(service_accounts, operator_namespace):
     """Trace the full RBAC graph for the operator's service accounts."""
     try:
-        crb_output = subprocess.check_output(["kubectl", "get", "clusterrolebindings", "-o", "json"], stderr=subprocess.PIPE)
+        crb_output = subprocess.check_output([OC, "get", "clusterrolebindings", "-o", "json"], stderr=subprocess.PIPE)
         all_crbs = json.loads(crb_output).get("items", [])
     except Exception:
         all_crbs = []
 
     try:
-        rb_output = subprocess.check_output(["kubectl", "get", "rolebindings", "-A", "-o", "json"], stderr=subprocess.PIPE)
+        rb_output = subprocess.check_output([OC, "get", "rolebindings", "-A", "-o", "json"], stderr=subprocess.PIPE)
         all_rbs = json.loads(rb_output).get("items", [])
     except Exception:
         all_rbs = []
 
     try:
-        cr_output = subprocess.check_output(["kubectl", "get", "clusterroles", "-o", "json"], stderr=subprocess.PIPE)
+        cr_output = subprocess.check_output([OC, "get", "clusterroles", "-o", "json"], stderr=subprocess.PIPE)
         all_cluster_roles = {r["metadata"]["name"]: r for r in json.loads(cr_output).get("items", [])}
     except Exception:
         all_cluster_roles = {}
@@ -1404,7 +1407,7 @@ def discover_operator_crds(operator_name, operator_namespace, csv_data=None):
             return [{"name": c.get("name", ""), "kind": c.get("kind", ""), "scope": "Namespaced"} for c in owned]
 
     try:
-        cmd = ["kubectl", "get", "crds", "-o", "json"]
+        cmd = [OC, "get", "crds", "-o", "json"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         crds = json.loads(output).get("items", [])
     except Exception:
@@ -1436,7 +1439,7 @@ def discover_operator_webhooks(operator_name, operator_namespace, csv_data=None)
     validating = []
     mutating = []
     try:
-        cmd = ["kubectl", "get", "validatingwebhookconfigurations,mutatingwebhookconfigurations", "-o", "json"]
+        cmd = [OC, "get", "validatingwebhookconfigurations,mutatingwebhookconfigurations", "-o", "json"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         items = json.loads(output).get("items", [])
         for item in items:
@@ -1460,7 +1463,7 @@ def discover_operand_namespaces(crds_owned, operator_namespace):
     namespaces = {operator_namespace}
     for crd in crds_owned[:20]:
         try:
-            cmd = ["kubectl", "get", crd["name"], "-A", "--no-headers", "-o", "custom-columns=NS:.metadata.namespace"]
+            cmd = [OC, "get", crd["name"], "-A", "--no-headers", "-o", "custom-columns=NS:.metadata.namespace"]
             output = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=10)
             for line in output.decode().strip().splitlines():
                 ns = line.strip()
@@ -1489,7 +1492,7 @@ def detect_rbac_drift(csv_data, actual_rbac):
     try:
         for crb in actual_rbac.get("cluster_role_bindings", []):
             cr_name = crb.get("cluster_role", "")
-            cmd = ["kubectl", "get", "clusterrole", cr_name, "-o", "json"]
+            cmd = [OC, "get", "clusterrole", cr_name, "-o", "json"]
             output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
             cr = json.loads(output)
             for rule in cr.get("rules", []):
@@ -2103,7 +2106,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
         pods = pods_cache
     else:
         # Get all pods
-        cmd = ["kubectl", "get", "pods", "-o", "json"]
+        cmd = [OC, "get", "pods", "-o", "json"]
         if all_namespaces:
             cmd.append("--all-namespaces")
         elif namespace:
@@ -2470,7 +2473,7 @@ def scan_network_policies(namespace=None, all_namespaces=False):
     findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
 
     try:
-        cmd = ["kubectl", "get", "networkpolicies", "-o", "json"]
+        cmd = [OC, "get", "networkpolicies", "-o", "json"]
         if all_namespaces:
             cmd.append("--all-namespaces")
         elif namespace:
@@ -2517,7 +2520,7 @@ def scan_psa_labels(namespace=None, all_namespaces=False):
     namespaces_to_check = []
     if all_namespaces:
         try:
-            cmd = ["kubectl", "get", "namespaces", "-o", "json"]
+            cmd = [OC, "get", "namespaces", "-o", "json"]
             output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
             ns_list = json.loads(output).get("items", [])
             for ns in ns_list:
@@ -2529,7 +2532,7 @@ def scan_psa_labels(namespace=None, all_namespaces=False):
     else:
         ns_name = namespace or "default"
         try:
-            cmd = ["kubectl", "get", "namespace", ns_name, "-o", "json"]
+            cmd = [OC, "get", "namespace", ns_name, "-o", "json"]
             output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
             namespaces_to_check.append(json.loads(output))
         except Exception as e:
@@ -2570,7 +2573,7 @@ def scan_scc_usage(namespace=None, all_namespaces=False, pods_cache=None):
         pods = pods_cache
     else:
         try:
-            cmd = ["kubectl", "get", "pods", "-o", "json"]
+            cmd = [OC, "get", "pods", "-o", "json"]
             if all_namespaces:
                 cmd.append("--all-namespaces")
             elif namespace:
@@ -2629,14 +2632,14 @@ def scan_rbac(namespace=None, all_namespaces=False):
     target_ns = namespace or "default"
 
     try:
-        cmd = ["kubectl", "get", "clusterrolebindings", "-o", "json"]
+        cmd = [OC, "get", "clusterrolebindings", "-o", "json"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         all_crbs = json.loads(output).get("items", [])
     except Exception:
         all_crbs = []
 
     try:
-        cmd = ["kubectl", "get", "rolebindings", "-o", "json"]
+        cmd = [OC, "get", "rolebindings", "-o", "json"]
         if all_namespaces:
             cmd.append("-A")
         else:
@@ -2647,14 +2650,14 @@ def scan_rbac(namespace=None, all_namespaces=False):
         all_rbs = []
 
     try:
-        cmd = ["kubectl", "get", "clusterroles", "-o", "json"]
+        cmd = [OC, "get", "clusterroles", "-o", "json"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         cluster_roles = {r["metadata"]["name"]: r for r in json.loads(output).get("items", [])}
     except Exception:
         cluster_roles = {}
 
     try:
-        cmd = ["kubectl", "get", "serviceaccounts", "-o", "json"]
+        cmd = [OC, "get", "serviceaccounts", "-o", "json"]
         if all_namespaces:
             cmd.append("-A")
         else:
@@ -2780,7 +2783,7 @@ DEFAULT_RECON_IMAGE = "alpine/curl:latest"
 def _exec_in_pod(pod_name, namespace, command, timeout=10):
     """Execute a command in a pod and return (exit_code, stdout)."""
     try:
-        cmd = ["kubectl", "exec", "-n", namespace, pod_name, "--"] + command
+        cmd = [OC, "exec", "-n", namespace, pod_name, "--"] + command
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=timeout)
         return 0, output.decode("utf-8", errors="ignore").strip()
     except subprocess.CalledProcessError as e:
@@ -2795,7 +2798,7 @@ def _get_services_for_recon(namespace):
     """Get services and their ClusterIPs/ports for targeted probing."""
     services = []
     try:
-        cmd = ["kubectl", "get", "services", "-n", namespace, "-o", "json"]
+        cmd = [OC, "get", "services", "-n", namespace, "-o", "json"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         for svc in json.loads(output).get("items", []):
             name = svc.get("metadata", {}).get("name", "")
@@ -2817,7 +2820,7 @@ def _get_node_ips():
     """Get node internal IPs for kubelet probing."""
     ips = []
     try:
-        cmd = ["kubectl", "get", "nodes", "-o", "json"]
+        cmd = [OC, "get", "nodes", "-o", "json"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         for node in json.loads(output).get("items", []):
             for addr in node.get("status", {}).get("addresses", []):
@@ -2832,7 +2835,7 @@ def _get_pods_for_port_scan(namespace):
     """Get running pods with their IPs and declared container ports."""
     pods = []
     try:
-        cmd = ["kubectl", "get", "pods", "-n", namespace, "-o", "json", "--field-selector=status.phase=Running"]
+        cmd = [OC, "get", "pods", "-n", namespace, "-o", "json", "--field-selector=status.phase=Running"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         for pod in json.loads(output).get("items", []):
             name = pod.get("metadata", {}).get("name", "")
@@ -2912,14 +2915,14 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
 
     try:
         deploy_cmd = [
-            "kubectl", "run", pod_name, f"--image={image}",
+            OC, "run", pod_name, f"--image={image}",
             "--restart=Never", "-n", ns,
             f"--overrides={pod_overrides}",
         ]
         subprocess.check_output(deploy_cmd, stderr=subprocess.PIPE, timeout=30)
 
         print(f"   Waiting for pod to be ready...", file=sys.stderr)
-        wait_cmd = ["kubectl", "wait", "--for=condition=Ready", f"pod/{pod_name}", "-n", ns, "--timeout=60s"]
+        wait_cmd = [OC, "wait", "--for=condition=Ready", f"pod/{pod_name}", "-n", ns, "--timeout=60s"]
         subprocess.check_output(wait_cmd, stderr=subprocess.PIPE, timeout=65)
         print(f"   Pod is running. Executing checks...\n", file=sys.stderr)
 
@@ -3045,7 +3048,7 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
         print(f"\n   🧹 Cleaning up recon pod '{pod_name}'...", file=sys.stderr)
         try:
             subprocess.check_output(
-                ["kubectl", "delete", "pod", pod_name, "-n", ns, "--grace-period=5"],
+                [OC, "delete", "pod", pod_name, "-n", ns, "--grace-period=5"],
                 stderr=subprocess.PIPE, timeout=15
             )
             print(f"   ✅ Recon pod deleted", file=sys.stderr)
@@ -3070,7 +3073,7 @@ def get_event_summary(namespace=None, all_namespaces=False):
     Returns: (summary_text, warning_message)
     """
     print(f"⚡ Running offline analysis on cluster events...", file=sys.stderr)
-    cmd = ["kubectl", "get", "events", "--field-selector", "type=Warning", "-o", "json"]
+    cmd = [OC, "get", "events", "--field-selector", "type=Warning", "-o", "json"]
     if all_namespaces:
         cmd.append("--all-namespaces")
     elif namespace:
@@ -3130,7 +3133,7 @@ def get_namespaced_resources(namespace=None, all_namespaces=False):
     scope_msg = "ALL namespaces" if all_namespaces else f"namespace '{namespace}'"
     print(f"🔍 Discovering namespaced API resources in {scope_msg}...", file=sys.stderr)
     try:
-        cmd = ["kubectl", "api-resources", "--verbs=list", "--namespaced", "-o", "name"]
+        cmd = [OC, "api-resources", "--verbs=list", "--namespaced", "-o", "name"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE).decode("utf-8")
         resource_types = [line.strip() for line in output.splitlines() if line.strip()]
         resource_types = [r for r in resource_types if r not in IGNORED_RESOURCES]
@@ -3144,7 +3147,7 @@ def get_namespaced_resources(namespace=None, all_namespaces=False):
     skipped = {}
 
     try:
-        cmd = ["kubectl", "get", joined_resources, "-o", "json", "--ignore-not-found"]
+        cmd = [OC, "get", joined_resources, "-o", "json", "--ignore-not-found"]
         if all_namespaces:
             cmd.append("--all-namespaces")
         else:
@@ -3174,7 +3177,7 @@ def get_namespaced_resources(namespace=None, all_namespaces=False):
             all_items = []
             for resource_type in resource_types:
                 try:
-                    cmd = ["kubectl", "get", resource_type, "-o", "json", "--ignore-not-found"]
+                    cmd = [OC, "get", resource_type, "-o", "json", "--ignore-not-found"]
                     if all_namespaces:
                         cmd.append("--all-namespaces")
                     else:
@@ -3217,7 +3220,7 @@ def get_cluster_resources(related_namespace=None):
     skipped = {}
 
     try:
-        cmd = ["kubectl", "get", joined_resources, "-o", "json", "--ignore-not-found"]
+        cmd = [OC, "get", joined_resources, "-o", "json", "--ignore-not-found"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
 
         # Handle empty output
@@ -4309,7 +4312,7 @@ def scan_namespace_batched(args, api_key, model):
 
     # Get list of namespaces
     try:
-        ns_cmd = ["kubectl", "get", "namespaces", "-o", "json"]
+        ns_cmd = [OC, "get", "namespaces", "-o", "json"]
         ns_output = subprocess.check_output(ns_cmd, stderr=subprocess.PIPE)
         namespaces_list = json.loads(ns_output).get("items", [])
         namespace_names = [ns.get("metadata", {}).get("name") for ns in namespaces_list]
@@ -4337,7 +4340,7 @@ def scan_namespace_batched(args, api_key, model):
 
         # Get pods for this namespace (fetch once, reuse for both scans)
         try:
-            pod_cmd = ["kubectl", "get", "pods", "-n", ns, "-o", "json"]
+            pod_cmd = [OC, "get", "pods", "-n", ns, "-o", "json"]
             pod_output = subprocess.check_output(pod_cmd, stderr=subprocess.PIPE)
             pods = json.loads(pod_output).get("items", [])
         except Exception as e:
@@ -4716,7 +4719,7 @@ Examples:
     if args.all_namespaces:
         # Quick cluster size check
         try:
-            pod_count_cmd = ["kubectl", "get", "pods", "-A", "--no-headers", "2>/dev/null", "|", "wc", "-l"]
+            pod_count_cmd = [OC, "get", "pods", "-A", "--no-headers", "2>/dev/null", "|", "wc", "-l"]
             # Use shell=True for pipe
             pod_count_output = subprocess.check_output(" ".join(pod_count_cmd), shell=True, stderr=subprocess.DEVNULL)
             total_pods = int(pod_count_output.decode().strip())
@@ -4761,7 +4764,7 @@ Examples:
     # LIST OPERATORS: enumerate and exit
     if args.list_operators:
         try:
-            cmd = ["kubectl", "get", "deployments", "-o", "json"]
+            cmd = [OC, "get", "deployments", "-o", "json"]
             if args.namespace and args.namespace != "default":
                 cmd.extend(["-n", args.namespace])
             else:

@@ -6,20 +6,20 @@ This guide clearly explains what gets analyzed depending on which flags you use.
 
 | Command | Pod Security Scan | Log Scanning | K8s Resources | AI Analysis | API Key |
 |---------|-------------------|--------------|---------------|-------------|---------|
-| `kubectl recon -n ns` | ❌ | ❌ | ✅ | ✅ | Required |
-| `kubectl recon -n ns --scan-pods` | ✅ | ❌ | ✅ | ✅ | Required |
-| `kubectl recon -n ns --scan-logs` | ❌ | ✅ | ✅ | ✅ | Required |
-| `kubectl recon -n ns --comprehensive` ⭐ | ✅ | ✅ | ✅ | ✅ | Required |
-| `kubectl recon -n ns --pods-only` | ✅ | ❌ | ❌ | ✅ | Required |
-| `kubectl recon -n ns --comprehensive --offline-only` | ✅ | ✅ | ❌ | ❌ | Not needed |
-| `kubectl recon -n ns --recon` | ❌ | ❌ | Limited | ❌ | Not needed |
+| `oc recon -n ns` | ❌ | ❌ | ✅ | ✅ | Required |
+| `oc recon -n ns --scan-pods` | ✅ | ❌ | ✅ | ✅ | Required |
+| `oc recon -n ns --scan-logs` | ❌ | ✅ | ✅ | ✅ | Required |
+| `oc recon -n ns --comprehensive` ⭐ | ✅ | ✅ | ✅ | ✅ | Required |
+| `oc recon -n ns --pods-only` | ✅ | ❌ | ❌ | ✅ | Required |
+| `oc recon -n ns --comprehensive --offline-only` | ✅ | ✅ | ❌ | ❌ | Not needed |
+| `oc recon -n ns --recon` | ❌ | ❌ | Limited | ❌ | Not needed |
 
 ## Detailed Breakdown
 
 ### 1. Basic Command (Resources Only)
 
 ```bash
-kubectl recon -n production
+oc recon -n production
 ```
 
 **What Gets Analyzed:**
@@ -61,7 +61,7 @@ kubectl recon -n production
 ### 2. With Pod Security Scanning
 
 ```bash
-kubectl recon -n production --scan-pods
+oc recon -n production --scan-pods
 ```
 
 **What Gets Analyzed:**
@@ -104,7 +104,7 @@ kubectl recon -n production --scan-pods
 ### 3. With Log Scanning
 
 ```bash
-kubectl recon -n production --scan-logs
+oc recon -n production --scan-logs
 ```
 
 **What Gets Analyzed:**
@@ -138,9 +138,9 @@ CRITICAL: Credentials are being logged in plaintext!
 ### 4. Comprehensive Audit (--comprehensive) ⭐
 
 ```bash
-kubectl recon -n production --comprehensive
+oc recon -n production --comprehensive
 # Equivalent to:
-kubectl recon -n production --scan-pods --scan-logs
+oc recon -n production --scan-pods --scan-logs
 ```
 
 **What Gets Analyzed:**
@@ -175,7 +175,7 @@ The production namespace exhibits CRITICAL security issues requiring immediate a
 ### 5. Pods-Only Mode (Faster)
 
 ```bash
-kubectl recon -n production --pods-only
+oc recon -n production --pods-only
 ```
 
 **What Gets Analyzed:**
@@ -202,7 +202,7 @@ kubectl recon -n production --pods-only
 ### 6. Offline Mode (No AI)
 
 ```bash
-kubectl recon -n production --comprehensive --offline-only --verbose
+oc recon -n production --comprehensive --offline-only --verbose
 ```
 
 **What Gets Analyzed:**
@@ -230,7 +230,7 @@ kubectl recon -n production --comprehensive --offline-only --verbose
 ### 7. Recon Mode (For Pentesters)
 
 ```bash
-kubectl recon -n production --recon
+oc recon -n production --recon
 ```
 
 **What Gets Analyzed:**
@@ -296,8 +296,8 @@ kubectl recon -n production --recon
 
 | Mode | Command | What's Analyzed |
 |------|---------|-----------------|
-| **Basic** | `kubectl recon -n ns` | Just Kubernetes resources (RBAC, NetworkPolicies, Services, etc.) |
-| **--comprehensive** | `kubectl recon -n ns --comprehensive` | Resources + Pod Security + Log Scanning |
+| **Basic** | `oc recon -n ns` | Just Kubernetes resources (RBAC, NetworkPolicies, Services, etc.) |
+| **--comprehensive** | `oc recon -n ns --comprehensive` | Resources + Pod Security + Log Scanning |
 
 **Q: Why would I use basic mode instead of --comprehensive?**
 - Faster (no pod/log scanning)
@@ -325,7 +325,7 @@ kubectl recon -n production --recon
 - Use --comprehensive for comprehensive compliance audits
 
 **Q: Can I do pod security scanning without AI?**
-- Yes: `kubectl recon -n ns --scan-pods --offline-only --verbose`
+- Yes: `oc recon -n ns --scan-pods --offline-only --verbose`
 - Gets raw findings + explanations
 - No API key needed
 
@@ -336,37 +336,37 @@ kubectl recon -n production --recon
 ### Daily/Weekly Security Checks
 ```bash
 # Offline pod scan (fast, free)
-kubectl recon -n prod --scan-pods --offline-only --verbose
+oc recon -n prod --scan-pods --offline-only --verbose
 ```
 
 ### Monthly Compliance Audit
 ```bash
 # Everything with AI analysis
-kubectl recon -n prod --comprehensive -o monthly-audit.md
+oc recon -n prod --comprehensive -o monthly-audit.md
 ```
 
 ### RBAC Review
 ```bash
 # Just resources (no pod/log scanning needed)
-kubectl recon -n prod -o rbac-audit.md
+oc recon -n prod -o rbac-audit.md
 ```
 
 ### Container Security Sprint
 ```bash
 # Pods only with AI (focused, faster than full audit)
-kubectl recon -n prod --pods-only -o pod-hardening.md
+oc recon -n prod --pods-only -o pod-hardening.md
 ```
 
 ### Penetration Test
 ```bash
 # Recon mode
-kubectl recon -n prod --recon -o pentest-recon.txt
+oc recon -n prod --recon -o pentest-recon.txt
 ```
 
 ### CI/CD Pipeline
 ```bash
 # Offline pod scan (fast, free, fails on CRITICAL)
-kubectl recon -n staging --scan-pods --offline-only -o scan.txt
+oc recon -n staging --scan-pods --offline-only -o scan.txt
 ```
 
 ---
@@ -375,7 +375,7 @@ kubectl recon -n staging --scan-pods --offline-only -o scan.txt
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│ Basic Mode: kubectl recon -n ns                                │
+│ Basic Mode: oc recon -n ns                                │
 ├─────────────────────────────────────────────────────────────────┤
 │ ✅ RBAC Analysis                                                │
 │ ✅ NetworkPolicy Analysis                                       │
@@ -389,7 +389,7 @@ kubectl recon -n staging --scan-pods --offline-only -o scan.txt
 └─────────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────────┐
-│ --comprehensive Mode: kubectl recon -n ns --comprehensive ⭐ RECOMMENDED           │
+│ --comprehensive Mode: oc recon -n ns --comprehensive ⭐ RECOMMENDED           │
 ├─────────────────────────────────────────────────────────────────┤
 │ ✅ RBAC Analysis                                                │
 │ ✅ NetworkPolicy Analysis                                       │
@@ -402,7 +402,7 @@ kubectl recon -n staging --scan-pods --offline-only -o scan.txt
 └─────────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────────┐
-│ --pods-only Mode: kubectl recon -n ns --pods-only             │
+│ --pods-only Mode: oc recon -n ns --pods-only             │
 ├─────────────────────────────────────────────────────────────────┤
 │ ✅ Pod Security Checks (40+)                                    │
 │ ✅ AI Analysis (pod-focused)                                    │

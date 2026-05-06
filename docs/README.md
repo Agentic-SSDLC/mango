@@ -84,22 +84,22 @@ kubectl-recon/
 
 ```bash
 # ⭐ EASIEST: Full cluster scan (auto-optimized)
-kubectl recon -A -o cluster-scan.md
+oc recon -A -o cluster-scan.md
 
 # Single namespace comprehensive audit (AI)
-kubectl recon -n production --comprehensive -o audit.md
+oc recon -n production --comprehensive -o audit.md
 
 # Pod security only (AI, faster)
-kubectl recon -n production --pods-only
+oc recon -n production --pods-only
 
 # Offline scan (no AI, free)
-kubectl recon -n production --comprehensive --offline-only --verbose
+oc recon -n production --comprehensive --offline-only --verbose
 
 # CI/CD integration (SARIF)
-kubectl recon -n production --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n production --comprehensive --offline-only --format sarif -o results.sarif
 
 # Penetration testing recon
-kubectl recon -n production --recon
+oc recon -n production --recon
 ```
 
 ### Mode Decision Tree

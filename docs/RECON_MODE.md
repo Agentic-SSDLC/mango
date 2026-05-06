@@ -17,19 +17,19 @@ Recon mode gathers intelligence about the target Kubernetes/OpenShift environmen
 
 ```bash
 # Generate recon report for a namespace
-kubectl recon -n production --recon
+oc recon -n production --recon
 
 # Cluster-wide recon
-kubectl recon -A --recon
+oc recon -A --recon
 
 # Save to file
-kubectl recon -n production --recon -o recon-report.txt
+oc recon -n production --recon -o recon-report.txt
 
 # Complete output (show all service accounts, secrets - no truncation)
-kubectl recon -n production --recon --full-output -o full-recon.txt
+oc recon -n production --recon --full-output -o full-recon.txt
 
 # Works with limited permissions
-kubectl recon -n my-namespace --recon --no-cluster-scope
+oc recon -n my-namespace --recon --no-cluster-scope
 ```
 
 **Note:** By default, lists are truncated (10 service accounts, 15 secrets, etc.) for readability. Use `--full-output` to see everything. [Learn more →](OUTPUT_TRUNCATION.md)
@@ -338,20 +338,20 @@ Generate baseline reconnaissance for:
 
 ```bash
 # First, get the big picture
-kubectl recon -A --recon -o cluster-recon.txt
+oc recon -A --recon -o cluster-recon.txt
 
 # Then focus on high-value namespaces
-kubectl recon -n production --recon -o prod-recon.txt
+oc recon -n production --recon -o prod-recon.txt
 ```
 
 ### 2. Combine with Pod Scanning
 
 ```bash
 # Get recon data
-kubectl recon -n prod --recon -o recon.txt
+oc recon -n prod --recon -o recon.txt
 
 # Then check pod security
-kubectl recon -n prod --scan-pods --offline-only --verbose -o pod-scan.txt
+oc recon -n prod --scan-pods --offline-only --verbose -o pod-scan.txt
 ```
 
 ### 3. Update Regularly
@@ -361,7 +361,7 @@ kubectl recon -n prod --scan-pods --offline-only --verbose -o pod-scan.txt
 #!/bin/bash
 DATE=$(date +%Y%m%d)
 for ns in prod staging dev; do
-  kubectl recon -n $ns --recon -o "recon-$ns-$DATE.txt"
+  oc recon -n $ns --recon -o "recon-$ns-$DATE.txt"
 done
 ```
 
@@ -370,7 +370,7 @@ done
 Even with namespace-only access, you get valuable intel:
 
 ```bash
-kubectl recon -n my-namespace --recon --no-cluster-scope
+oc recon -n my-namespace --recon --no-cluster-scope
 ```
 
 ## What's NOT Included
@@ -425,7 +425,7 @@ jobs:
           kubeconfig: ${{ secrets.KUBE_CONFIG }}
       - name: Generate recon report
         run: |
-          kubectl recon -n production --recon -o recon-report.txt
+          oc recon -n production --recon -o recon-report.txt
       - uses: actions/upload-artifact@v2
         with:
           name: recon-report
@@ -446,7 +446,7 @@ mkdir -p "$OUTPUT_DIR"
 
 for ns in $NAMESPACES; do
     echo "Scanning namespace: $ns"
-    kubectl recon -n "$ns" --recon -o "$OUTPUT_DIR/${ns}-recon-${DATE}.txt"
+    oc recon -n "$ns" --recon -o "$OUTPUT_DIR/${ns}-recon-${DATE}.txt"
 
     # Extract just the attack surface summary
     grep -A 20 "Attack Surface Overview" "$OUTPUT_DIR/${ns}-recon-${DATE}.txt" > "$OUTPUT_DIR/${ns}-summary-${DATE}.txt"

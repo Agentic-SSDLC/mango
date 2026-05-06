@@ -71,13 +71,13 @@ Add the `--full-output` flag to disable all truncation:
 
 ```bash
 # Show ALL pod security findings (no truncation)
-kubectl recon -n production --scan-pods --offline-only --full-output
+oc recon -n production --scan-pods --offline-only --full-output
 
 # Show ALL service accounts and secrets in recon
-kubectl recon -n production --recon --full-output
+oc recon -n production --recon --full-output
 
 # Combine with verbose for maximum detail
-kubectl recon -n production --scan-pods --offline-only --verbose --full-output
+oc recon -n production --scan-pods --offline-only --verbose --full-output
 ```
 
 ## Comparison: Default vs. Full Output
@@ -130,7 +130,7 @@ kubectl recon -n production --scan-pods --offline-only --verbose --full-output
 
 ```bash
 # Quick review in terminal
-kubectl recon -n prod --scan-pods --offline-only --verbose
+oc recon -n prod --scan-pods --offline-only --verbose
 ```
 
 Scan output, see the summary, identify what needs attention.
@@ -139,7 +139,7 @@ Scan output, see the summary, identify what needs attention.
 
 ```bash
 # Comprehensive report saved to file
-kubectl recon -n prod --scan-pods --offline-only --full-output -o complete-audit.md
+oc recon -n prod --scan-pods --offline-only --full-output -o complete-audit.md
 ```
 
 Then review the file in your editor or share with team.
@@ -148,7 +148,7 @@ Then review the file in your editor or share with team.
 
 ```bash
 # Generate complete JSON-like output for parsing
-kubectl recon -n prod --scan-pods --offline-only --full-output -o findings.txt
+oc recon -n prod --scan-pods --offline-only --full-output -o findings.txt
 
 # Parse with grep, awk, etc.
 grep "🚨" findings.txt | wc -l  # Count CRITICAL findings
@@ -158,7 +158,7 @@ grep "🚨" findings.txt | wc -l  # Count CRITICAL findings
 
 ```bash
 # Maximum information for compliance
-kubectl recon -n prod \
+oc recon -n prod \
   --comprehensive \
   --offline-only \
   --verbose \
@@ -171,7 +171,7 @@ kubectl recon -n prod \
 ### Example 1: Default Truncated Output
 
 ```bash
-kubectl recon -n production --scan-pods --offline-only
+oc recon -n production --scan-pods --offline-only
 ```
 
 **Output:**
@@ -218,7 +218,7 @@ Scanned 87 of 87 pods. Found 156 potential security issues:
 ### Example 2: Full Output
 
 ```bash
-kubectl recon -n production --scan-pods --offline-only --full-output -o full-report.txt
+oc recon -n production --scan-pods --offline-only --full-output -o full-report.txt
 ```
 
 **Output:**
@@ -265,7 +265,7 @@ Scanned 87 of 87 pods. Found 156 potential security issues:
 
 **Default (Truncated):**
 ```bash
-kubectl recon -n production --recon
+oc recon -n production --recon
 ```
 
 ```
@@ -287,7 +287,7 @@ kubectl recon -n production --recon
 
 **Full Output:**
 ```bash
-kubectl recon -n production --recon --full-output
+oc recon -n production --recon --full-output
 ```
 
 ```
@@ -319,25 +319,25 @@ kubectl recon -n production --recon --full-output
 
 ### Daily Checks (Terminal)
 ```bash
-kubectl recon -n prod --scan-pods --offline-only
+oc recon -n prod --scan-pods --offline-only
 # Review output in terminal, no file needed
 ```
 
 ### Weekly Reviews (File)
 ```bash
-kubectl recon -n prod --scan-pods --offline-only --verbose -o weekly-scan.md
+oc recon -n prod --scan-pods --offline-only --verbose -o weekly-scan.md
 # Default truncation keeps file readable
 ```
 
 ### Monthly Compliance (Full File)
 ```bash
-kubectl recon -n prod --comprehensive --offline-only --verbose --full-output -o compliance-$(date +%Y%m%d).md
+oc recon -n prod --comprehensive --offline-only --verbose --full-output -o compliance-$(date +%Y%m%d).md
 # Complete documentation for auditors
 ```
 
 ### CI/CD Pipeline (Full File)
 ```bash
-kubectl recon -n staging --scan-pods --offline-only --full-output -o scan.txt
+oc recon -n staging --scan-pods --offline-only --full-output -o scan.txt
 
 # Parse for CRITICAL issues
 CRITICAL_COUNT=$(grep -c "🚨" scan.txt)
@@ -354,18 +354,18 @@ fi
 
 ```bash
 # Using redirect (terminal scrollback preserved)
-kubectl recon -n prod --scan-pods --offline-only > scan.txt
+oc recon -n prod --scan-pods --offline-only > scan.txt
 # Then review: less scan.txt
 
 # Using -o flag (cleaner, recommended)
-kubectl recon -n prod --scan-pods --offline-only -o scan.txt
+oc recon -n prod --scan-pods --offline-only -o scan.txt
 ```
 
 ### 2. Grep for Patterns
 
 ```bash
 # With full output
-kubectl recon -n prod --scan-pods --offline-only --full-output -o full.txt
+oc recon -n prod --scan-pods --offline-only --full-output -o full.txt
 
 # Find all privileged containers
 grep "PRIVILEGED" full.txt
@@ -382,7 +382,7 @@ grep "⚠️ " full.txt | wc -l  # HIGH/MEDIUM
 
 ```bash
 # Generate full report
-kubectl recon -n prod --scan-pods --offline-only --full-output -o findings.txt
+oc recon -n prod --scan-pods --offline-only --full-output -o findings.txt
 
 # Extract unique issue types
 grep "^🚨\|^⚠️" findings.txt | cut -d':' -f2- | sort -u
@@ -414,7 +414,7 @@ A: Not via CLI flags. You can edit the code (change `[:20]` to `[:50]`, etc.).
 **Q: Will full output break my terminal?**
 A: It might scroll a lot! Use `-o` to save to file instead:
 ```bash
-kubectl recon -n prod --scan-pods --offline-only --full-output -o report.md
+oc recon -n prod --scan-pods --offline-only --full-output -o report.md
 ```
 
 ## Summary

@@ -7,7 +7,7 @@ This guide helps you scan large Kubernetes clusters efficiently.
 **The easiest way to scan any cluster:**
 
 ```bash
-kubectl recon -A -o cluster-scan.md
+oc recon -A -o cluster-scan.md
 ```
 
 The tool automatically detects your cluster size and applies optimal settings. That's it!
@@ -40,13 +40,13 @@ The smart defaults work for 95% of use cases, but you can override them:
 
 ```bash
 # Disable auto-optimizations (use exactly what you specify)
-kubectl recon -A --scan-pods  # Only pod scanning, no auto-enable of --comprehensive
+oc recon -A --scan-pods  # Only pod scanning, no auto-enable of --comprehensive
 
 # Force AI analysis even for large clusters
-kubectl recon -A --comprehensive  # AI mode (no --offline-only auto-enabled)
+oc recon -A --comprehensive  # AI mode (no --offline-only auto-enabled)
 
 # Manual control of all settings
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 25
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 25
 ```
 
 ---
@@ -100,7 +100,7 @@ It does:
 
 ```bash
 # Fast offline scan of entire cluster
-kubectl recon -A --comprehensive --offline-only --namespace-batch -o cluster-scan.md
+oc recon -A --comprehensive --offline-only --namespace-batch -o cluster-scan.md
 ```
 
 **What you get:**
@@ -112,10 +112,10 @@ kubectl recon -A --comprehensive --offline-only --namespace-batch -o cluster-sca
 
 ```bash
 # Increase parallel workers for even more speed
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20
 
 # For very large clusters, sample pods
-kubectl recon -A --comprehensive --offline-only --namespace-batch --max-pods 100 -o report.md
+oc recon -A --comprehensive --offline-only --namespace-batch --max-pods 100 -o report.md
 ```
 
 ### Sampling Large Clusters
@@ -124,10 +124,10 @@ For clusters with 1000+ pods, sampling gives you quick insights:
 
 ```bash
 # Scan first 50 pods per namespace (representative sample)
-kubectl recon -A --scan-pods --offline-only --namespace-batch --max-pods 50
+oc recon -A --scan-pods --offline-only --namespace-batch --max-pods 50
 
 # Get quick overview in 2-3 minutes
-kubectl recon -A --comprehensive --offline-only --namespace-batch --max-pods 30 --parallel-workers 15
+oc recon -A --comprehensive --offline-only --namespace-batch --max-pods 30 --parallel-workers 15
 ```
 
 **Sampling strategy:**
@@ -155,7 +155,7 @@ kubectl recon -A --comprehensive --offline-only --namespace-batch --max-pods 30 
 
 **Example:**
 ```bash
-kubectl recon -A --comprehensive --offline-only --namespace-batch
+oc recon -A --comprehensive --offline-only --namespace-batch
 ```
 
 ### --parallel-workers N
@@ -172,10 +172,10 @@ kubectl recon -A --comprehensive --offline-only --namespace-batch
 **Example:**
 ```bash
 # Aggressive parallelization (fast cluster with good API quota)
-kubectl recon -A --comprehensive --offline-only --parallel-workers 20
+oc recon -A --comprehensive --offline-only --parallel-workers 20
 
 # Conservative (cluster with API throttling)
-kubectl recon -A --comprehensive --offline-only --parallel-workers 5
+oc recon -A --comprehensive --offline-only --parallel-workers 5
 ```
 
 ### --max-pods N
@@ -196,10 +196,10 @@ kubectl recon -A --comprehensive --offline-only --parallel-workers 5
 **Example:**
 ```bash
 # Quick scan - sample 100 pods randomly across cluster
-kubectl recon -A --scan-pods --offline-only --max-pods 100
+oc recon -A --scan-pods --offline-only --max-pods 100
 
 # With namespace-batch: 50 pods per namespace
-kubectl recon -A --comprehensive --offline-only --namespace-batch --max-pods 50
+oc recon -A --comprehensive --offline-only --namespace-batch --max-pods 50
 ```
 
 ## Decision Tree
@@ -210,24 +210,24 @@ Do you need to scan the full cluster (-A)?
 ├─ YES: How many total pods?
 │  │
 │  ├─ < 50 pods
-│  │  └─ Use: kubectl recon -A --comprehensive --offline-only
+│  │  └─ Use: oc recon -A --comprehensive --offline-only
 │  │
 │  ├─ 50-200 pods
-│  │  └─ Use: kubectl recon -A --comprehensive --offline-only --parallel-workers 15
+│  │  └─ Use: oc recon -A --comprehensive --offline-only --parallel-workers 15
 │  │
 │  ├─ 200-500 pods
-│  │  └─ Use: kubectl recon -A --comprehensive --offline-only --namespace-batch
+│  │  └─ Use: oc recon -A --comprehensive --offline-only --namespace-batch
 │  │
 │  └─ 500+ pods
 │     │
 │     ├─ Full scan needed (compliance)?
-│     │  └─ Use: kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20
+│     │  └─ Use: oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20
 │     │
 │     └─ Quick assessment?
-│        └─ Use: kubectl recon -A --comprehensive --offline-only --namespace-batch --max-pods 100
+│        └─ Use: oc recon -A --comprehensive --offline-only --namespace-batch --max-pods 100
 │
 └─ NO: Scanning specific namespace
-   └─ Use: kubectl recon -n namespace --comprehensive
+   └─ Use: oc recon -n namespace --comprehensive
 ```
 
 ## Common Issues and Solutions
@@ -239,7 +239,7 @@ Do you need to scan the full cluster (-A)?
 **Solution:**
 ```bash
 # Reduce parallel workers
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 5
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 5
 
 # Or add delays between namespaces (modify script)
 ```
@@ -251,10 +251,10 @@ kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-wor
 **Solution:**
 ```bash
 # Use namespace-batch mode with increased workers
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20
 
 # Or sample pods
-kubectl recon -A --comprehensive --offline-only --namespace-batch --max-pods 100
+oc recon -A --comprehensive --offline-only --namespace-batch --max-pods 100
 ```
 
 ### "Out of memory"
@@ -264,7 +264,7 @@ kubectl recon -A --comprehensive --offline-only --namespace-batch --max-pods 100
 **Solution:**
 ```bash
 # Namespace-batch mode processes one namespace at a time
-kubectl recon -A --comprehensive --offline-only --namespace-batch
+oc recon -A --comprehensive --offline-only --namespace-batch
 
 # Also ensure you're using --offline-only (AI analysis uses more memory)
 ```
@@ -276,10 +276,10 @@ kubectl recon -A --comprehensive --offline-only --namespace-batch
 **Solution:**
 ```bash
 # Use namespace-batch to see progress
-kubectl recon -A --comprehensive --offline-only --namespace-batch
+oc recon -A --comprehensive --offline-only --namespace-batch
 
 # Scan specific namespaces individually to isolate problem
-kubectl recon -n problematic-namespace --comprehensive --offline-only
+oc recon -n problematic-namespace --comprehensive --offline-only
 ```
 
 ## Best Practices
@@ -289,7 +289,7 @@ kubectl recon -n problematic-namespace --comprehensive --offline-only
 For any cluster > 200 pods, always use `--namespace-batch`:
 
 ```bash
-kubectl recon -A --comprehensive --offline-only --namespace-batch -o scan-$(date +%Y%m%d).md
+oc recon -A --comprehensive --offline-only --namespace-batch -o scan-$(date +%Y%m%d).md
 ```
 
 ### 2. Use Sampling for Daily Checks
@@ -298,7 +298,7 @@ Quick daily security checks with sampling:
 
 ```bash
 # Cron job: Daily quick scan
-kubectl recon -A --scan-pods --offline-only --namespace-batch --max-pods 50 -o daily-scan.md
+oc recon -A --scan-pods --offline-only --namespace-batch --max-pods 50 -o daily-scan.md
 ```
 
 ### 3. Full Scans for Weekly Reviews
@@ -307,7 +307,7 @@ Complete scan weekly for thorough review:
 
 ```bash
 # Weekly: Full comprehensive scan
-kubectl recon -A --comprehensive --offline-only --namespace-batch --full-output -o weekly-scan.md
+oc recon -A --comprehensive --offline-only --namespace-batch --full-output -o weekly-scan.md
 ```
 
 ### 4. Tune Workers Based on Cluster
@@ -316,10 +316,10 @@ Test different worker counts:
 
 ```bash
 # Start conservative
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 10
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 10
 
 # If no rate limit errors, increase
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20
 ```
 
 ### 5. Monitor Progress
@@ -344,7 +344,7 @@ For automated cluster scanning in CI/CD:
 # ci-cluster-scan.sh
 
 # Optimized for large clusters
-kubectl recon -A \
+oc recon -A \
   --comprehensive \
   --offline-only \
   --namespace-batch \
@@ -371,7 +371,7 @@ echo "✅ Security scan passed"
 A: No, namespace-batch mode is optimized for offline scanning only. For AI analysis of large clusters, use `--batch-size` instead:
 
 ```bash
-kubectl recon -A --comprehensive --batch-size 50 --concurrency 3
+oc recon -A --comprehensive --batch-size 50 --concurrency 3
 ```
 
 **Q: How does --max-pods sampling work?**
@@ -389,7 +389,7 @@ A: Not currently with namespace-batch mode. For selective scanning:
 ```bash
 # Scan specific namespaces individually
 for ns in prod staging; do
-  kubectl recon -n $ns --comprehensive --offline-only -o scan-$ns.md
+  oc recon -n $ns --comprehensive --offline-only -o scan-$ns.md
 done
 ```
 
@@ -403,7 +403,7 @@ A: Start with default (10). If you see rate limit errors, decrease. If scan is s
 
 **For any cluster, just use:**
 ```bash
-kubectl recon -A -o cluster-scan.md
+oc recon -A -o cluster-scan.md
 ```
 
 The tool automatically detects your cluster size and applies optimal settings.
@@ -420,7 +420,7 @@ For manual control of large cluster scans:
 
 **Manual command for large clusters:**
 ```bash
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 -o report.md
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 -o report.md
 ```
 
 ### Smart Defaults Reference

@@ -6,16 +6,16 @@ The `--scan-pods` flag enables comprehensive offline pod security analysis that 
 
 ```bash
 # Basic pod security scan for a namespace
-kubectl recon -n my-namespace --scan-pods
+oc recon -n my-namespace --scan-pods
 
 # Combine with log scanning for comprehensive analysis
-kubectl recon -n my-namespace --scan-pods --scan-logs
+oc recon -n my-namespace --scan-pods --scan-logs
 
 # Full cluster scan with pod security
-kubectl recon -A --scan-pods --batch-size 50
+oc recon -A --scan-pods --batch-size 50
 
 # Save detailed report to file
-kubectl recon -n my-namespace --scan-pods -o security-report.md
+oc recon -n my-namespace --scan-pods -o security-report.md
 ```
 
 ## What Gets Checked

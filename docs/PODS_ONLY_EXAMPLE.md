@@ -1,11 +1,11 @@
 # --pods-only Mode: Example Output
 
-This document shows what you get when you run `kubectl recon --pods-only` with AI-enhanced pod security analysis.
+This document shows what you get when you run `oc recon --pods-only` with AI-enhanced pod security analysis.
 
 ## Command
 
 ```bash
-kubectl recon -n production --pods-only -o pod-security-report.md
+oc recon -n production --pods-only -o pod-security-report.md
 ```
 
 ## Console Output

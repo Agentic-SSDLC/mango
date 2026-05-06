@@ -18,14 +18,14 @@ SARIF (Static Analysis Results Interchange Format) is a standard JSON format for
 
 ```bash
 # Generate SARIF report
-kubectl recon -n production --scan-pods --offline-only --format sarif -o results.sarif
+oc recon -n production --scan-pods --offline-only --format sarif -o results.sarif
 ```
 
 ### All Formats at Once (Recommended for CI/CD)
 
 ```bash
 # Generate Markdown, SARIF, and JSON in a single run
-kubectl recon -n production --comprehensive --offline-only --format all -o results
+oc recon -n production --comprehensive --offline-only --format all -o results
 # Produces: results.md, results.sarif, results.json
 ```
 
@@ -33,7 +33,7 @@ kubectl recon -n production --comprehensive --offline-only --format all -o resul
 
 ```bash
 # Generate SARIF report only
-kubectl recon -n production --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n production --comprehensive --offline-only --format sarif -o results.sarif
 ```
 
 **Important:** SARIF output requires:
@@ -46,7 +46,7 @@ kubectl recon -n production --comprehensive --offline-only --format sarif -o res
 
 ```bash
 # Scan everything and output to SARIF
-kubectl recon -n production --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n production --comprehensive --offline-only --format sarif -o results.sarif
 ```
 
 This will:
@@ -322,7 +322,7 @@ kubectl-recon maps its security findings to these SARIF rule IDs:
 
 ```bash
 # Scan all namespaces
-kubectl recon -A --comprehensive --offline-only --format sarif -o cluster-scan.sarif
+oc recon -A --comprehensive --offline-only --format sarif -o cluster-scan.sarif
 ```
 
 ### Fail Build on Critical Issues
@@ -332,7 +332,7 @@ kubectl recon -A --comprehensive --offline-only --format sarif -o cluster-scan.s
 # ci-scan.sh
 
 # Run scan
-kubectl recon -n production --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n production --comprehensive --offline-only --format sarif -o results.sarif
 
 # Check for critical (error level) findings
 ERRORS=$(jq '[.runs[0].results[] | select(.level=="error")] | length' results.sarif)
@@ -351,7 +351,7 @@ fi
 
 ```bash
 # Generate SARIF
-kubectl recon -n prod --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n prod --comprehensive --offline-only --format sarif -o results.sarif
 
 # Extract only errors (CRITICAL/HIGH)
 jq '.runs[0].results[] | select(.level=="error")' results.sarif
@@ -438,7 +438,7 @@ Install the **SARIF Viewer** extension:
 
 ```bash
 # Always use --offline-only for CI/CD (fast, no API key)
-kubectl recon -n prod --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n prod --comprehensive --offline-only --format sarif -o results.sarif
 ```
 
 ### 2. Version Control SARIF Files
@@ -456,7 +456,7 @@ git add baseline-security.sarif
 ```bash
 # Weekly scan with date
 DATE=$(date +%Y%m%d)
-kubectl recon -n prod --comprehensive --offline-only --format sarif -o "scans/scan-${DATE}.sarif"
+oc recon -n prod --comprehensive --offline-only --format sarif -o "scans/scan-${DATE}.sarif"
 
 # Compare week over week
 jq '.runs[0].results | length' scans/scan-20240101.sarif  # 45 issues
@@ -481,10 +481,10 @@ jq '.runs[0].results | length' scans/scan-20240108.sarif  # 38 issues (improveme
 **Q: SARIF file is empty or has no results**
 ```bash
 # Make sure you're scanning pods
-kubectl recon -n prod --scan-pods --offline-only --format sarif -o results.sarif
+oc recon -n prod --scan-pods --offline-only --format sarif -o results.sarif
 
 # Or use --comprehensive
-kubectl recon -n prod --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n prod --comprehensive --offline-only --format sarif -o results.sarif
 ```
 
 **Q: GitHub not showing security alerts**
@@ -505,7 +505,7 @@ sarif validate results.sarif
 **Q: Want both SARIF and Markdown?**
 ```bash
 # Generate all formats at once (recommended)
-kubectl recon -n prod --comprehensive --offline-only --format all -o results
+oc recon -n prod --comprehensive --offline-only --format all -o results
 # Produces: results.md, results.sarif, results.json
 ```
 
@@ -523,11 +523,11 @@ DATE=$(date +%Y%m%d-%H%M%S)
 echo "🔍 Running Kubernetes security scan..."
 
 # 1. Generate SARIF for CI/CD
-kubectl recon -n $NAMESPACE --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n $NAMESPACE --comprehensive --offline-only --format sarif -o results.sarif
 echo "✅ SARIF report generated"
 
 # 2. Generate human-readable report
-kubectl recon -n $NAMESPACE --comprehensive --offline-only --verbose -o report-${DATE}.md
+oc recon -n $NAMESPACE --comprehensive --offline-only --verbose -o report-${DATE}.md
 echo "✅ Markdown report generated"
 
 # 3. Check for blockers

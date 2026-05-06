@@ -24,11 +24,11 @@ Currently the tool targets namespaces (`-n production`). But operators span mult
 
 ```bash
 # Scan by operator name — automatically discovers all relevant namespaces
-kubectl recon --operator cluster-monitoring-operator
-kubectl recon --operator elasticsearch-operator --comprehensive --offline-only -o report.md
+oc recon --operator cluster-monitoring-operator
+oc recon --operator elasticsearch-operator --comprehensive --offline-only -o report.md
 
 # List what an operator can reach
-kubectl recon --operator cluster-monitoring-operator --map-access
+oc recon --operator cluster-monitoring-operator --map-access
 ```
 
 **Operator discovery:**
@@ -122,7 +122,7 @@ On OLM-managed clusters, the operator's ClusterServiceVersion (CSV) provides ric
 
 ```bash
 # Use OLM CSV as the source of truth
-kubectl recon --operator cluster-monitoring-operator --use-csv
+oc recon --operator cluster-monitoring-operator --use-csv
 ```
 
 ---
@@ -171,13 +171,13 @@ The primary use case is saving complete scan results to a JIRA issue as an audit
 
 ```bash
 # Create a new issue with full scan results attached
-kubectl recon -n production --comprehensive --offline-only --jira-project SECOPS
+oc recon -n production --comprehensive --offline-only --jira-project SECOPS
 
 # Attach results to an existing issue
-kubectl recon -n production --comprehensive --offline-only --jira-issue SECOPS-1234
+oc recon -n production --comprehensive --offline-only --jira-issue SECOPS-1234
 
 # Scan and upload with a specific severity threshold for the summary
-kubectl recon -n production --comprehensive --offline-only --jira-project SECOPS --jira-summary-threshold HIGH
+oc recon -n production --comprehensive --offline-only --jira-project SECOPS --jira-summary-threshold HIGH
 ```
 
 **What gets created/attached:**
@@ -226,10 +226,10 @@ Compare current scan against a previous baseline to show only what changed.
 
 ```bash
 # Save baseline
-kubectl recon -n production --comprehensive --offline-only --format json -o baseline.json
+oc recon -n production --comprehensive --offline-only --format json -o baseline.json
 
 # Compare against baseline (later)
-kubectl recon -n production --comprehensive --offline-only --baseline baseline.json -o delta-report.md
+oc recon -n production --comprehensive --offline-only --baseline baseline.json -o delta-report.md
 ```
 
 **Output:**
@@ -289,8 +289,8 @@ rules:
 Deploy a short-lived container into the target namespace to perform active checks from inside the cluster network — the attacker's perspective that external scanning can never replicate.
 
 ```bash
-kubectl recon -n production --active-recon
-kubectl recon -n production --active-recon --recon-image registry.company.com/recon-tools:latest
+oc recon -n production --active-recon
+oc recon -n production --active-recon --recon-image registry.company.com/recon-tools:latest
 ```
 
 **How it works:**

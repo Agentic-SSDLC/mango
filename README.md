@@ -22,38 +22,38 @@ Lightning-fast Kubernetes and OpenShift security scanner for pentesters, securit
 
 ```bash
 # 🌟 RECOMMENDED: Single namespace comprehensive audit
-kubectl recon -n production --comprehensive -o full-audit.md
+oc recon -n production --comprehensive -o full-audit.md
 
 # ⚡ EASIEST: Full cluster scan with smart defaults
 # Automatically optimizes based on cluster size!
-kubectl recon -A -o cluster-scan.md
+oc recon -A -o cluster-scan.md
 
 # Basic resource analysis only (RBAC, NetworkPolicies, no pod security)
-kubectl recon -n production -o resources-audit.md
+oc recon -n production -o resources-audit.md
 
 # Pod security with AI (faster, focused)
-kubectl recon -n production --pods-only -o pod-audit.md
+oc recon -n production --pods-only -o pod-audit.md
 
 # Offline scan (free, no API key)
-kubectl recon -n production --comprehensive --offline-only --verbose
+oc recon -n production --comprehensive --offline-only --verbose
 
 # CI/CD: SARIF output for GitHub/GitLab/Azure DevOps
-kubectl recon -n production --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n production --comprehensive --offline-only --format sarif -o results.sarif
 
 # All outputs in one run (markdown + SARIF + JSON, nmap -oA style)
-kubectl recon -n production --comprehensive --offline-only --format all -o results
+oc recon -n production --comprehensive --offline-only --format all -o results
 
 # CI/CD pipeline gate (exit 2 on CRITICAL findings)
-kubectl recon -n production --comprehensive --offline-only --fail-on CRITICAL -o report.md
+oc recon -n production --comprehensive --offline-only --fail-on CRITICAL -o report.md
 
 # Operator-scoped scan (across all namespaces the operator touches)
-kubectl recon --operator cert-manager -o operator-audit.md
+oc recon --operator cert-manager -o operator-audit.md
 
 # List available operators
-kubectl recon --list-operators
+oc recon --list-operators
 
 # Penetration testing recon
-kubectl recon -n production --recon -o recon.txt
+oc recon -n production --recon -o recon.txt
 ```
 
 **🎯 Smart Defaults:** When you use `-A` (full cluster scan), the tool automatically:
@@ -63,7 +63,7 @@ kubectl recon -n production --recon -o recon.txt
 - Enables `--namespace-batch` for clusters with 200+ pods (5-10x faster)
 - Tunes `--parallel-workers` based on cluster size
 
-**Just run `kubectl recon -A` and get optimal performance automatically!**
+**Just run `oc recon -A` and get optimal performance automatically!**
 
 [What gets analyzed in each mode? →](docs/WHAT_GETS_ANALYZED.md)
 [How to optimize large cluster scans? →](docs/PERFORMANCE_OPTIMIZATION.md)
@@ -77,17 +77,17 @@ kubectl recon -n production --recon -o recon.txt
 curl -O https://raw.githubusercontent.com/yourrepo/kubectl-recon.py
 chmod +x kubectl-recon.py
 
-# Optional: Install as kubectl plugin
-sudo mv kubectl-recon.py /usr/local/bin/kubectl-recon
-# or
-mkdir -p ~/.kube/plugins
-mv kubectl-recon.py ~/.kube/plugins/kubectl-recon
+# Install as oc plugin (recommended for OpenShift)
+sudo cp kubectl-recon.py /usr/local/bin/oc-recon
+
+# Or install as kubectl plugin
+sudo cp kubectl-recon.py /usr/local/bin/kubectl-recon
 ```
 
 ### Requirements
 
 - Python 3.7+
-- `kubectl` or `oc` CLI configured and authenticated
+- `oc` or `kubectl` CLI configured and authenticated (prefers `oc` when available)
 - (Optional) PyYAML for YAML config support: `pip install pyyaml`
 - (For AI analysis) Gemini API key from [Google AI Studio](https://makersuite.google.com/app/apikey)
 
@@ -99,13 +99,13 @@ Scan an operator by name instead of namespace. The tool discovers every namespac
 
 ```bash
 # List available operators
-kubectl recon --list-operators
+oc recon --list-operators
 
 # Scan an operator — discovers namespaces, maps RBAC, scans everything
-kubectl recon --operator cluster-monitoring-operator --offline-only -o report --format all
+oc recon --operator cluster-monitoring-operator --offline-only -o report --format all
 
 # Operator recon — attack surface across all operator namespaces
-kubectl recon --operator cluster-monitoring-operator --recon -o recon-report.md
+oc recon --operator cluster-monitoring-operator --recon -o recon-report.md
 ```
 
 **What `--operator` does:**
@@ -152,13 +152,13 @@ Fast pod security analysis with AI-enhanced reporting, skipping full resource ga
 
 ```bash
 # Pod security scan with AI analysis
-kubectl recon -n my-namespace --pods-only
+oc recon -n my-namespace --pods-only
 
 # Full cluster pod security audit
-kubectl recon -A --pods-only -o pod-report.md
+oc recon -A --pods-only -o pod-report.md
 
 # With namespace-only permissions
-kubectl recon -n my-namespace --pods-only --no-cluster-scope
+oc recon -n my-namespace --pods-only --no-cluster-scope
 ```
 
 **Perfect for:**
@@ -182,13 +182,13 @@ Generate comprehensive reconnaissance reports with attack guidance for penetrati
 
 ```bash
 # Generate recon report
-kubectl recon -n production --recon
+oc recon -n production --recon
 
 # Cluster-wide recon
-kubectl recon -A --recon -o recon-report.txt
+oc recon -A --recon -o recon-report.txt
 
 # Operator-scoped recon (across all namespaces the operator touches)
-kubectl recon --operator cert-manager --recon
+oc recon --operator cert-manager --recon
 
 # Works without API key
 ```
@@ -216,16 +216,16 @@ Run fast, local security scans without sending data to AI:
 
 ```bash
 # Pod security scan only
-kubectl recon -n my-namespace --scan-pods --offline-only
+oc recon -n my-namespace --scan-pods --offline-only
 
 # Enhanced with detailed explanations
-kubectl recon -n my-namespace --scan-pods --offline-only --verbose
+oc recon -n my-namespace --scan-pods --offline-only --verbose
 
 # Pod + log scans with report
-kubectl recon -n my-namespace --scan-pods --scan-logs --offline-only -o report.md
+oc recon -n my-namespace --scan-pods --scan-logs --offline-only -o report.md
 
 # Full cluster offline scan
-kubectl recon -A --scan-pods --offline-only --verbose
+oc recon -A --scan-pods --offline-only --verbose
 ```
 
 **Perfect for:**
@@ -256,29 +256,29 @@ Comprehensive security audit with AI-powered insights:
 export GEMINI_API_KEY="your-api-key-here"
 
 # 🌟 RECOMMENDED: Comprehensive audit with ALL scans enabled
-kubectl recon -n my-namespace --comprehensive -o full-audit.md
+oc recon -n my-namespace --comprehensive -o full-audit.md
 
 # Same as above (--comprehensive enables both --scan-pods and --scan-logs)
-kubectl recon -n my-namespace --scan-pods --scan-logs -o full-audit.md
+oc recon -n my-namespace --scan-pods --scan-logs -o full-audit.md
 
 # Basic audit (Kubernetes resources ONLY - no pod/log scanning)
-kubectl recon -n my-namespace -o resources-only.md
+oc recon -n my-namespace -o resources-only.md
 
 # Full cluster audit with batching
-kubectl recon -A --comprehensive --batch-size 50 -o cluster-audit.md
+oc recon -A --comprehensive --batch-size 50 -o cluster-audit.md
 
 # With custom log patterns
-kubectl recon -n my-namespace --comprehensive --log-patterns patterns.txt
+oc recon -n my-namespace --comprehensive --log-patterns patterns.txt
 ```
 
 **What each mode analyzes:**
 
 | Command | Pod Security | Log Scanning | K8s Resources (RBAC, NetworkPolicies, etc.) |
 |---------|--------------|--------------|---------------------------------------------|
-| `kubectl recon -n ns` | ❌ No | ❌ No | ✅ Yes (RBAC, NetworkPolicies, Services, etc.) |
-| `kubectl recon -n ns --scan-pods` | ✅ Yes | ❌ No | ✅ Yes |
-| `kubectl recon -n ns --scan-logs` | ❌ No | ✅ Yes | ✅ Yes |
-| `kubectl recon -n ns --comprehensive` ⭐ | ✅ Yes | ✅ Yes | ✅ Yes |
+| `oc recon -n ns` | ❌ No | ❌ No | ✅ Yes (RBAC, NetworkPolicies, Services, etc.) |
+| `oc recon -n ns --scan-pods` | ✅ Yes | ❌ No | ✅ Yes |
+| `oc recon -n ns --scan-logs` | ❌ No | ✅ Yes | ✅ Yes |
+| `oc recon -n ns --comprehensive` ⭐ | ✅ Yes | ✅ Yes | ✅ Yes |
 
 💡 **Important**: Without `--scan-pods` or `--scan-logs`, you get AI analysis of Kubernetes resources (RBAC, NetworkPolicies, Secrets, Services, etc.) but NOT detailed pod security checks or log scanning.
 
@@ -431,57 +431,57 @@ export GEMINI_API_KEY="your-api-key"
 ### 🌟 Comprehensive Security Audit (Recommended)
 ```bash
 # Complete analysis with everything enabled
-kubectl recon -n production --comprehensive -o full-audit.md
+oc recon -n production --comprehensive -o full-audit.md
 
 # Cluster-wide comprehensive audit
-kubectl recon -A --comprehensive --batch-size 50 -o cluster-audit-$(date +%Y%m%d).md
+oc recon -A --comprehensive --batch-size 50 -o cluster-audit-$(date +%Y%m%d).md
 ```
 
 ### Basic Resource Analysis (Fast)
 ```bash
 # Analyze ONLY Kubernetes resources (RBAC, NetworkPolicies, Secrets, etc.)
 # Does NOT scan pod security configs or logs
-kubectl recon -n production -o resources-audit.md
+oc recon -n production -o resources-audit.md
 ```
 
 ### Pod Security Audit
 ```bash
 # AI-enhanced pod security analysis (faster than full audit)
-kubectl recon -n production --pods-only -o pod-report.md
+oc recon -n production --pods-only -o pod-report.md
 
 # Cluster-wide pod audit
-kubectl recon -A --pods-only
+oc recon -A --pods-only
 ```
 
 ### Penetration Testing Reconnaissance
 ```bash
 # Generate recon report for pentest
-kubectl recon -n production --recon -o recon.txt
+oc recon -n production --recon -o recon.txt
 
 # Cluster-wide attack surface mapping
-kubectl recon -A --recon
+oc recon -A --recon
 ```
 
 ### Daily Security Check
 ```bash
 # Quick offline check before deploying (no API key)
-kubectl recon -n production --comprehensive --offline-only --verbose
+oc recon -n production --comprehensive --offline-only --verbose
 
 # Just pod security offline
-kubectl recon -n production --scan-pods --offline-only
+oc recon -n production --scan-pods --offline-only
 
 # Complete output for file (no truncation)
-kubectl recon -n production --comprehensive --offline-only --verbose --full-output -o complete-scan.md
+oc recon -n production --comprehensive --offline-only --verbose --full-output -o complete-scan.md
 ```
 
 ### CI/CD Integration
 ```bash
 # Fast offline check in pipeline (no API cost)
-kubectl recon -n staging --scan-pods --offline-only -o scan.txt
+oc recon -n staging --scan-pods --offline-only -o scan.txt
 if grep -q "CRITICAL" scan.txt; then exit 1; fi
 
 # SARIF output for GitHub/GitLab/Azure DevOps integration
-kubectl recon -n staging --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n staging --comprehensive --offline-only --format sarif -o results.sarif
 ```
 
 [Complete SARIF/CI/CD integration guide →](docs/SARIF_OUTPUT.md)
@@ -518,7 +518,7 @@ STRIPE_KEY.*sk_live_[a-zA-Z0-9]+
 
 Run:
 ```bash
-kubectl recon -n prod --scan-logs --log-patterns my-patterns.txt --offline-only
+oc recon -n prod --scan-logs --log-patterns my-patterns.txt --offline-only
 ```
 
 [More examples →](docs/USAGE_EXAMPLES.md)
@@ -530,7 +530,7 @@ kubectl recon -n prod --scan-logs --log-patterns my-patterns.txt --offline-only
 **Just run this - it automatically optimizes based on your cluster size:**
 
 ```bash
-kubectl recon -A -o cluster-scan.md
+oc recon -A -o cluster-scan.md
 ```
 
 The tool will:
@@ -560,13 +560,13 @@ Process one namespace at a time for better performance and progress tracking:
 
 ```bash
 # Optimized full cluster scan (FASTEST for large clusters)
-kubectl recon -A --comprehensive --offline-only --namespace-batch -o report.md
+oc recon -A --comprehensive --offline-only --namespace-batch -o report.md
 
 # With custom worker count
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 20
 
 # Sample large namespaces (scan first 100 pods per namespace)
-kubectl recon -A --comprehensive --offline-only --namespace-batch --max-pods 100
+oc recon -A --comprehensive --offline-only --namespace-batch --max-pods 100
 ```
 
 **Benefits:**
@@ -581,26 +581,26 @@ Control parallelization and sampling:
 
 ```bash
 # Increase parallel workers (faster, more API load)
-kubectl recon -A --comprehensive --offline-only --parallel-workers 20
+oc recon -A --comprehensive --offline-only --parallel-workers 20
 
 # Sample pods for very large clusters (e.g., only scan 200 random pods total)
-kubectl recon -A --scan-pods --offline-only --max-pods 200
+oc recon -A --scan-pods --offline-only --max-pods 200
 
 # Combine for maximum speed
-kubectl recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 --max-pods 50
+oc recon -A --comprehensive --offline-only --namespace-batch --parallel-workers 15 --max-pods 50
 ```
 
 ### When to Use Each Option
 
 | Cluster Size | Easiest (Auto-Optimized) | Manual Tuning | Speed | Coverage |
 |--------------|--------------------------|---------------|-------|----------|
-| **Any size** | `kubectl recon -A` ⭐ | Auto-detected | Auto-tuned | 100% |
-| < 50 pods | `kubectl recon -A` | `kubectl recon -A --comprehensive --offline-only` | Fast | 100% |
-| 50-200 pods | `kubectl recon -A` | `kubectl recon -A --comprehensive --offline-only --parallel-workers 15` | Faster | 100% |
-| 200-500 pods | `kubectl recon -A` | `kubectl recon -A --comprehensive --offline-only --namespace-batch` | Much faster | 100% |
-| 500+ pods | `kubectl recon -A` | `kubectl recon -A --comprehensive --offline-only --namespace-batch --max-pods 100` | Fastest | Sampled |
+| **Any size** | `oc recon -A` ⭐ | Auto-detected | Auto-tuned | 100% |
+| < 50 pods | `oc recon -A` | `oc recon -A --comprehensive --offline-only` | Fast | 100% |
+| 50-200 pods | `oc recon -A` | `oc recon -A --comprehensive --offline-only --parallel-workers 15` | Faster | 100% |
+| 200-500 pods | `oc recon -A` | `oc recon -A --comprehensive --offline-only --namespace-batch` | Much faster | 100% |
+| 500+ pods | `oc recon -A` | `oc recon -A --comprehensive --offline-only --namespace-batch --max-pods 100` | Fastest | Sampled |
 
-**⭐ Recommended:** Just use `kubectl recon -A` - the tool automatically applies optimal settings!
+**⭐ Recommended:** Just use `oc recon -A` - the tool automatically applies optimal settings!
 
 **Note:** AI-powered full cluster scans (without `--offline-only`) are not recommended for clusters > 100 pods due to API rate limits. Use namespace-batch + offline mode instead.
 

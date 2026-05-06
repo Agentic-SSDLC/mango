@@ -8,16 +8,16 @@ Fast pod security analysis with AI-enhanced reporting:
 
 ```bash
 # Basic pod security audit with AI
-kubectl recon -n my-namespace --pods-only
+oc recon -n my-namespace --pods-only
 
 # Full cluster pod security
-kubectl recon -A --pods-only
+oc recon -A --pods-only
 
 # Save detailed report
-kubectl recon -n production --pods-only -o pod-security-$(date +%Y%m%d).md
+oc recon -n production --pods-only -o pod-security-$(date +%Y%m%d).md
 
 # With namespace-only permissions
-kubectl recon -n my-namespace --pods-only --no-cluster-scope
+oc recon -n my-namespace --pods-only --no-cluster-scope
 ```
 
 **Benefits of pods-only mode:**
@@ -49,13 +49,13 @@ Generate reconnaissance reports with testing guidance for junior pentesters:
 
 ```bash
 # Basic recon for namespace
-kubectl recon -n production --recon
+oc recon -n production --recon
 
 # Cluster-wide reconnaissance
-kubectl recon -A --recon
+oc recon -A --recon
 
 # Save detailed recon report
-kubectl recon -n production --recon -o pentest-recon.txt
+oc recon -n production --recon -o pentest-recon.txt
 ```
 
 **Benefits of recon mode:**
@@ -75,22 +75,22 @@ Run fast, local security checks without sending data to Gemini AI:
 
 ```bash
 # Pod security scan only (fastest)
-kubectl recon -n my-namespace --scan-pods --offline-only
+oc recon -n my-namespace --scan-pods --offline-only
 
 # Enhanced with detailed explanations
-kubectl recon -n my-namespace --scan-pods --offline-only --verbose
+oc recon -n my-namespace --scan-pods --offline-only --verbose
 
 # Log scan only
-kubectl recon -n my-namespace --scan-logs --offline-only
+oc recon -n my-namespace --scan-logs --offline-only
 
 # Both pod and log scans
-kubectl recon -n my-namespace --scan-pods --scan-logs --offline-only
+oc recon -n my-namespace --scan-pods --scan-logs --offline-only
 
 # Save offline scan results to file
-kubectl recon -n my-namespace --scan-pods --scan-logs --offline-only --verbose -o report.md
+oc recon -n my-namespace --scan-pods --scan-logs --offline-only --verbose -o report.md
 
 # Scan all namespaces (requires cluster permissions)
-kubectl recon -A --scan-pods --offline-only --verbose
+oc recon -A --scan-pods --offline-only --verbose
 ```
 
 **Benefits of offline-only mode:**
@@ -121,19 +121,19 @@ Send cluster data to Gemini for comprehensive security analysis with attack scen
 
 ```bash
 # 🌟 RECOMMENDED: Comprehensive audit with ALL scans
-kubectl recon -n my-namespace --comprehensive -o full-audit.md
+oc recon -n my-namespace --comprehensive -o full-audit.md
 
 # Same as above (--comprehensive enables --scan-pods and --scan-logs)
-kubectl recon -n my-namespace --scan-logs --scan-pods -o full-audit.md
+oc recon -n my-namespace --scan-logs --scan-pods -o full-audit.md
 
 # Basic resource analysis ONLY (no pod/log scanning)
-kubectl recon -n my-namespace -o resources-audit.md
+oc recon -n my-namespace -o resources-audit.md
 
 # Full cluster audit (batch mode recommended)
-kubectl recon -A --comprehensive --batch-size 50 -o cluster-audit.md
+oc recon -A --comprehensive --batch-size 50 -o cluster-audit.md
 
 # Custom log patterns
-kubectl recon -n my-namespace --comprehensive --log-patterns ./my-patterns.txt
+oc recon -n my-namespace --comprehensive --log-patterns ./my-patterns.txt
 ```
 
 **Benefits of AI-powered mode:**
@@ -146,10 +146,10 @@ kubectl recon -n my-namespace --comprehensive --log-patterns ./my-patterns.txt
 
 | Command | Analyzes |
 |---------|----------|
-| `kubectl recon -n ns` | Kubernetes resources ONLY (RBAC, NetworkPolicies, Services, Secrets) |
-| `kubectl recon -n ns --scan-pods` | Resources + Pod Security (40+ checks) |
-| `kubectl recon -n ns --scan-logs` | Resources + Log Scanning (credential leaks) |
-| `kubectl recon -n ns --comprehensive` ⭐ | Resources + Pod Security + Logs (everything!) |
+| `oc recon -n ns` | Kubernetes resources ONLY (RBAC, NetworkPolicies, Services, Secrets) |
+| `oc recon -n ns --scan-pods` | Resources + Pod Security (40+ checks) |
+| `oc recon -n ns --scan-logs` | Resources + Log Scanning (credential leaks) |
+| `oc recon -n ns --comprehensive` ⭐ | Resources + Pod Security + Logs (everything!) |
 
 💡 **Important**: Without `--scan-pods`, you don't get detailed pod security checks. Without `--scan-logs`, you don't get log scanning. Use `--comprehensive` for comprehensive audits!
 
@@ -171,10 +171,10 @@ Running as non-admin user with namespace-only access:
 
 ```bash
 # Namespace-only audit (no cluster resources)
-kubectl recon -n my-namespace --no-cluster-scope
+oc recon -n my-namespace --no-cluster-scope
 
 # Offline scans with limited permissions
-kubectl recon -n my-namespace --scan-pods --offline-only --no-cluster-scope
+oc recon -n my-namespace --scan-pods --offline-only --no-cluster-scope
 
 # The script will gracefully handle permission errors and report what it couldn't access
 ```
@@ -196,13 +196,13 @@ kubectl recon -n my-namespace --scan-pods --offline-only --no-cluster-scope
 ### 1. Quick Daily Check (Developer)
 ```bash
 # Fast offline check before deploying
-kubectl recon -n dev --scan-pods --offline-only
+oc recon -n dev --scan-pods --offline-only
 ```
 
 ### 2. Pod Hardening Review (Security Team)
 ```bash
 # AI-powered pod security analysis
-kubectl recon -n production --pods-only -o pod-hardening-$(date +%Y%m%d).md
+oc recon -n production --pods-only -o pod-hardening-$(date +%Y%m%d).md
 
 # Review the report and apply remediation
 ```
@@ -210,20 +210,20 @@ kubectl recon -n production --pods-only -o pod-hardening-$(date +%Y%m%d).md
 ### 3. Weekly Security Review (Security Team)
 ```bash
 # Comprehensive analysis with report
-kubectl recon -n production --scan-logs --scan-pods -o weekly-audit-$(date +%Y%m%d).md
+oc recon -n production --scan-logs --scan-pods -o weekly-audit-$(date +%Y%m%d).md
 ```
 
 ### 3. Pre-Production Gate (CI/CD)
 ```bash
 # Option 1: Text output
-kubectl recon -n staging --scan-pods --offline-only -o pod-security.txt
+oc recon -n staging --scan-pods --offline-only -o pod-security.txt
 if grep -q "CRITICAL" pod-security.txt; then
   echo "❌ Critical security issues found!"
   exit 1
 fi
 
 # Option 2: SARIF output (recommended for GitHub/GitLab/Azure DevOps)
-kubectl recon -n staging --comprehensive --offline-only --format sarif -o results.sarif
+oc recon -n staging --comprehensive --offline-only --format sarif -o results.sarif
 CRITICAL=$(jq '[.runs[0].results[] | select(.properties.severity=="CRITICAL")] | length' results.sarif)
 if [ "$CRITICAL" -gt 0 ]; then
   echo "❌ Found $CRITICAL critical issues!"
@@ -236,7 +236,7 @@ fi
 ### 4. Full Cluster Audit (Compliance)
 ```bash
 # Comprehensive cluster-wide audit
-kubectl recon -A \
+oc recon -A \
   --scan-logs \
   --scan-pods \
   --batch-size 50 \
@@ -247,10 +247,10 @@ kubectl recon -A \
 ### 5. Incident Investigation
 ```bash
 # Check for secrets in logs (offline, fast)
-kubectl recon -n compromised-namespace --scan-logs --offline-only
+oc recon -n compromised-namespace --scan-logs --offline-only
 
 # Full investigation with AI analysis
-kubectl recon -n compromised-namespace --scan-logs --scan-pods
+oc recon -n compromised-namespace --scan-logs --scan-pods
 ```
 
 ---
@@ -276,13 +276,13 @@ kubectl recon -n compromised-namespace --scan-logs --scan-pods
 ### "Error: --offline-only requires at least one of: --scan-logs, --scan-pods"
 **Solution**: Add at least one scan flag:
 ```bash
-kubectl recon -n my-namespace --scan-pods --offline-only
+oc recon -n my-namespace --scan-pods --offline-only
 ```
 
 ### "Insufficient permissions"
 **Solution**: Use `--no-cluster-scope` flag:
 ```bash
-kubectl recon -n my-namespace --no-cluster-scope --scan-pods --offline-only
+oc recon -n my-namespace --no-cluster-scope --scan-pods --offline-only
 ```
 
 ### Scans are slow
@@ -363,7 +363,7 @@ DATE=$(date +%Y%m%d)
 
 for ns in $NAMESPACES; do
   echo "Scanning namespace: $ns"
-  kubectl recon -n $ns \
+  oc recon -n $ns \
     --scan-pods \
     --scan-logs \
     --offline-only \
