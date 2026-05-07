@@ -203,19 +203,9 @@ def mock_cluster():
         patch("subprocess.check_output", side_effect=_mock_check_output),
         patch("subprocess.check_output", side_effect=_mock_check_output),
     ):
-        # Patch in all modules that import subprocess directly
         patches = [
-            patch("kubectl_recon.scanners.pods.subprocess.check_output", side_effect=_mock_check_output),
-            patch("kubectl_recon.scanners.logs.subprocess.check_output", side_effect=_mock_check_output),
-            patch("kubectl_recon.scanners.network.subprocess.check_output", side_effect=_mock_check_output),
-            patch("kubectl_recon.scanners.rbac.subprocess.check_output", side_effect=_mock_check_output),
-            patch("kubectl_recon.scanners.events.subprocess.check_output", side_effect=_mock_check_output),
-            patch("kubectl_recon.scanners.operator.subprocess.check_output", side_effect=_mock_check_output),
-            patch("kubectl_recon.scanners.active.subprocess.check_output", side_effect=_mock_check_output),
-            patch("kubectl_recon.scanners.recon.subprocess.check_output", side_effect=_mock_check_output),
-            patch("kubectl_recon.scanners.resources.subprocess.check_output", side_effect=_mock_check_output),
-            patch("kubectl_recon.analysis.verify.subprocess.check_output", side_effect=_mock_check_output),
-            patch("kubectl_recon.output.metadata.subprocess.check_output", side_effect=_mock_check_output),
+            # Single patch point — all scanners use client.py
+            patch("kubectl_recon.client.subprocess.check_output", side_effect=_mock_check_output),
         ]
         for p in patches:
             p.start()

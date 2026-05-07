@@ -1,14 +1,13 @@
 """Log scanning for leaked secrets and credentials."""
 
 import concurrent.futures
-import json
 import random
 import re
-import subprocess
 import sys
 
+from kubectl_recon.client import get_json, get_logs
 from kubectl_recon.config import load_custom_patterns
-from kubectl_recon.constants import DEFAULT_LOG_PATTERNS, OC
+from kubectl_recon.constants import DEFAULT_LOG_PATTERNS
 
 
 def _scan_single_pod_logs(pod, compiled_patterns, log_tail):
@@ -26,25 +25,19 @@ def _scan_single_pod_logs(pod, compiled_patterns, log_tail):
         return None
 
     # Fetch logs (tail only to be efficient)
-    try:
-        log_cmd = [OC, "logs", pod_name, "-n", pod_ns, "--all-containers=true", f"--tail={log_tail}"]
-        # Suppress stderr to keep output clean if a container fails
-        log_output = subprocess.check_output(log_cmd, stderr=subprocess.DEVNULL, timeout=30).decode(
-            "utf-8", errors="ignore"
-        )
-
-        # Check patterns
-        pod_findings = set()
-        for name, regex in compiled_patterns.items():
-            if regex.search(log_output):
-                pod_findings.add(name)
-
-        if pod_findings:
-            return (list(pod_findings), pod_name, pod_ns)
+    log_output = get_logs(pod_name, pod_ns, tail=log_tail)
+    if not log_output:
         return None
 
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-        return None
+    # Check patterns
+    pod_findings = set()
+    for name, regex in compiled_patterns.items():
+        if regex.search(log_output):
+            pod_findings.add(name)
+
+    if pod_findings:
+        return (list(pod_findings), pod_name, pod_ns)
+    return None
 
 
 def scan_logs(
@@ -63,39 +56,12 @@ def scan_logs(
     checked_patterns_list = list(patterns.keys())
 
     # 2. Get Pod List
-    cmd = [OC, "get", "pods", "-o", "json"]
-    if all_namespaces:
-        cmd.append("--all-namespaces")
-    elif namespace:
-        cmd.extend(["-n", namespace])
+    pods = get_json("pods", namespace=namespace, all_namespaces=all_namespaces)
 
-    try:
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-
-        # Handle empty output
-        if not output or not output.strip():
-            warning = "⚠️  WARNING: Empty response when listing pods for log scanning."
-            print(warning, file=sys.stderr)
-            return "Error: Empty response from kubectl when listing pods.", checked_patterns_list, warning
-
-        # Parse JSON with error handling
-        try:
-            pods = json.loads(output).get("items", [])
-        except json.JSONDecodeError as json_err:
-            warning = f"⚠️  WARNING: Invalid JSON response when listing pods: {json_err}"
-            print(warning, file=sys.stderr)
-            return "Error: Invalid JSON response from kubectl when listing pods.", checked_patterns_list, warning
-    except subprocess.CalledProcessError as e:
-        error_msg = e.stderr.decode("utf-8") if e.stderr else str(e)
-        if "forbidden" in error_msg.lower() or "unauthorized" in error_msg.lower():
-            warning = "⚠️  WARNING: Insufficient permissions to list pods for log scanning."
-            print(warning, file=sys.stderr)
-            return (
-                "Error: Unable to list pods for log scanning (insufficient permissions).",
-                checked_patterns_list,
-                warning,
-            )
-        return "Error: Unable to list pods for log scanning.", checked_patterns_list, None
+    if not pods:
+        warning = "⚠️  WARNING: Empty response when listing pods for log scanning."
+        print(warning, file=sys.stderr)
+        return "Error: Empty response from kubectl when listing pods.", checked_patterns_list, warning
 
     # Apply sampling if max_pods is set
     total_pods = len(pods)

@@ -1,11 +1,10 @@
 """Pod security scanning — 40+ configuration checks."""
 
-import json
 import random
-import subprocess
 import sys
 
-from kubectl_recon.constants import DANGEROUS_CAPABILITIES, OC, SENSITIVE_HOST_PATHS, UNTRUSTED_REGISTRIES
+from kubectl_recon.client import get_json
+from kubectl_recon.constants import DANGEROUS_CAPABILITIES, SENSITIVE_HOST_PATHS, UNTRUSTED_REGISTRIES
 
 
 def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, max_pods=0, pods_cache=None):
@@ -28,34 +27,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
     if pods_cache is not None:
         pods = pods_cache
     else:
-        # Get all pods
-        cmd = [OC, "get", "pods", "-o", "json"]
-        if all_namespaces:
-            cmd.append("--all-namespaces")
-        elif namespace:
-            cmd.extend(["-n", namespace])
-
-        try:
-            output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-
-            if not output or not output.strip():
-                warning = "⚠️  WARNING: Empty response when listing pods for security scan."
-                print(warning, file=sys.stderr)
-                return "Error: Empty response from kubectl when listing pods.", {}, warning
-
-            try:
-                pods = json.loads(output).get("items", [])
-            except json.JSONDecodeError as json_err:
-                warning = f"⚠️  WARNING: Invalid JSON response when listing pods: {json_err}"
-                print(warning, file=sys.stderr)
-                return "Error: Invalid JSON response from kubectl when listing pods.", {}, warning
-        except subprocess.CalledProcessError as e:
-            error_msg = e.stderr.decode("utf-8") if e.stderr else str(e)
-            if "forbidden" in error_msg.lower() or "unauthorized" in error_msg.lower():
-                warning = "⚠️  WARNING: Insufficient permissions to list pods for security scanning."
-                print(warning, file=sys.stderr)
-                return "Error: Unable to list pods for security scanning (insufficient permissions).", {}, warning
-            return "Error: Unable to list pods for security scanning.", {}, None
+        pods = get_json("pods", namespace=namespace, all_namespaces=all_namespaces)
 
     if not pods:
         return "No pods found to scan.", {}, None

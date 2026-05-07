@@ -1,10 +1,11 @@
 """Resource discovery and sanitization."""
 
 import json
-import subprocess
 import sys
+from subprocess import CalledProcessError
 
-from kubectl_recon.constants import CLUSTER_RESOURCES, OC
+from kubectl_recon.client import run
+from kubectl_recon.constants import CLUSTER_RESOURCES
 
 IGNORED_RESOURCES = ["events", "endpoints", "endpointslices", "componentstatuses", "apiservices"]
 
@@ -17,11 +18,11 @@ def get_namespaced_resources(namespace=None, all_namespaces=False):
     scope_msg = "ALL namespaces" if all_namespaces else f"namespace '{namespace}'"
     print(f"🔍 Discovering namespaced API resources in {scope_msg}...", file=sys.stderr)
     try:
-        cmd = [OC, "api-resources", "--verbs=list", "--namespaced", "-o", "name"]
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE).decode("utf-8")
+        cmd = ["api-resources", "--verbs=list", "--namespaced", "-o", "name"]
+        output = run(cmd).decode("utf-8")
         resource_types = [line.strip() for line in output.splitlines() if line.strip()]
         resource_types = [r for r in resource_types if r not in IGNORED_RESOURCES]
-    except subprocess.CalledProcessError as e:
+    except CalledProcessError as e:
         error_msg = e.stderr.decode("utf-8") if e.stderr else str(e)
         print(f"❌ Error listing api-resources: {error_msg}", file=sys.stderr)
         sys.exit(1)
@@ -31,12 +32,12 @@ def get_namespaced_resources(namespace=None, all_namespaces=False):
     skipped = {}
 
     try:
-        cmd = [OC, "get", joined_resources, "-o", "json", "--ignore-not-found"]
+        cmd = ["get", joined_resources, "-o", "json", "--ignore-not-found"]
         if all_namespaces:
             cmd.append("--all-namespaces")
         else:
             cmd.extend(["-n", namespace])
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        output = run(cmd)
 
         # Handle empty output
         if not output or not output.strip():
@@ -49,7 +50,7 @@ def get_namespaced_resources(namespace=None, all_namespaces=False):
             print(f"⚠️  WARNING: Invalid JSON response from kubectl: {json_err}", file=sys.stderr)
             print(f"   Output was: {output[:200].decode('utf-8', errors='ignore')}...", file=sys.stderr)
             return [], skipped
-    except subprocess.CalledProcessError as e:
+    except CalledProcessError as e:
         error_msg = e.stderr.decode("utf-8") if e.stderr else str(e)
 
         # Check if it's a permission error
@@ -61,12 +62,12 @@ def get_namespaced_resources(namespace=None, all_namespaces=False):
             all_items = []
             for resource_type in resource_types:
                 try:
-                    cmd = [OC, "get", resource_type, "-o", "json", "--ignore-not-found"]
+                    cmd = ["get", resource_type, "-o", "json", "--ignore-not-found"]
                     if all_namespaces:
                         cmd.append("--all-namespaces")
                     else:
                         cmd.extend(["-n", namespace])
-                    output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+                    output = run(cmd)
 
                     # Handle empty or invalid output
                     if not output or not output.strip():
@@ -78,7 +79,7 @@ def get_namespaced_resources(namespace=None, all_namespaces=False):
                     except json.JSONDecodeError:
                         skipped[resource_type] = "Invalid JSON response"
                         continue
-                except subprocess.CalledProcessError as inner_e:
+                except CalledProcessError as inner_e:
                     inner_error = inner_e.stderr.decode("utf-8") if inner_e.stderr else str(inner_e)
                     if "forbidden" in inner_error.lower() or "unauthorized" in inner_error.lower():
                         skipped[resource_type] = "Insufficient permissions"
@@ -107,8 +108,8 @@ def get_cluster_resources(related_namespace=None):
     skipped = {}
 
     try:
-        cmd = [OC, "get", joined_resources, "-o", "json", "--ignore-not-found"]
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
+        cmd = ["get", joined_resources, "-o", "json", "--ignore-not-found"]
+        output = run(cmd)
 
         # Handle empty output
         if not output or not output.strip():
@@ -120,7 +121,7 @@ def get_cluster_resources(related_namespace=None):
         except json.JSONDecodeError as json_err:
             print(f"⚠️  WARNING: Invalid JSON response from kubectl (cluster resources): {json_err}", file=sys.stderr)
             return [], skipped
-    except subprocess.CalledProcessError as e:
+    except CalledProcessError as e:
         error_output = e.stderr.decode("utf-8") if e.stderr else str(e)
 
         # Check if it's a permission error

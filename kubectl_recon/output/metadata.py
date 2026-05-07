@@ -1,11 +1,11 @@
 """Scan metadata collection and formatting."""
 
 import json
-import subprocess
 import sys
 from datetime import datetime
 
-from kubectl_recon.constants import OC, VERSION
+from kubectl_recon.client import get_text
+from kubectl_recon.constants import VERSION
 
 
 def collect_scan_metadata(args, scan_start):
@@ -19,16 +19,22 @@ def collect_scan_metadata(args, scan_start):
     }
 
     try:
-        out = subprocess.check_output([OC, "version", "-o", "json"], stderr=subprocess.DEVNULL)
-        version_info = json.loads(out)
-        sv = version_info.get("serverVersion", {})
-        metadata["cluster_version"] = f"{sv.get('major', '?')}.{sv.get('minor', '?')}"
+        version_output = get_text(["version", "-o", "json"])
+        if version_output:
+            version_info = json.loads(version_output)
+            sv = version_info.get("serverVersion", {})
+            metadata["cluster_version"] = f"{sv.get('major', '?')}.{sv.get('minor', '?')}"
+        else:
+            metadata["cluster_version"] = "unknown"
     except Exception:
         metadata["cluster_version"] = "unknown"
 
     try:
-        out = subprocess.check_output([OC, "get", "nodes", "--no-headers"], stderr=subprocess.DEVNULL)
-        metadata["node_count"] = len([l for l in out.decode().strip().splitlines() if l.strip()])
+        nodes_output = get_text(["get", "nodes", "--no-headers"])
+        if nodes_output:
+            metadata["node_count"] = len([line for line in nodes_output.splitlines() if line.strip()])
+        else:
+            metadata["node_count"] = "unknown"
     except Exception:
         metadata["node_count"] = "unknown"
 

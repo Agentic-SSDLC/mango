@@ -1,9 +1,6 @@
 """RBAC scanning for overpermissioned service accounts."""
 
-import json
-import subprocess
-
-from kubectl_recon.constants import OC
+from kubectl_recon.client import get_json
 
 
 def scan_rbac(namespace=None, all_namespaces=False):
@@ -12,41 +9,16 @@ def scan_rbac(namespace=None, all_namespaces=False):
 
     target_ns = namespace or "default"
 
-    try:
-        cmd = [OC, "get", "clusterrolebindings", "-o", "json"]
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        all_crbs = json.loads(output).get("items", [])
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        all_crbs = []
+    all_crbs = get_json("clusterrolebindings")
+    all_rbs = get_json("rolebindings", namespace=None if all_namespaces else target_ns, all_namespaces=all_namespaces)
+    cluster_roles_list = get_json("clusterroles")
+    cluster_roles = {r["metadata"]["name"]: r for r in cluster_roles_list}
+    service_accounts = get_json(
+        "serviceaccounts", namespace=None if all_namespaces else target_ns, all_namespaces=all_namespaces
+    )
 
-    try:
-        cmd = [OC, "get", "rolebindings", "-o", "json"]
-        if all_namespaces:
-            cmd.append("-A")
-        else:
-            cmd.extend(["-n", target_ns])
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        all_rbs = json.loads(output).get("items", [])
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        all_rbs = []
-
-    try:
-        cmd = [OC, "get", "clusterroles", "-o", "json"]
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        cluster_roles = {r["metadata"]["name"]: r for r in json.loads(output).get("items", [])}
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        cluster_roles = {}
-
-    try:
-        cmd = [OC, "get", "serviceaccounts", "-o", "json"]
-        if all_namespaces:
-            cmd.append("-A")
-        else:
-            cmd.extend(["-n", target_ns])
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        service_accounts = json.loads(output).get("items", [])
-    except Exception as e:
-        return "", findings, f"Could not fetch RBAC data: {e}"
+    if not service_accounts:
+        return "", findings, "Could not fetch RBAC data"
 
     sa_names = set()
     for sa in service_accounts:
@@ -84,7 +56,6 @@ def scan_rbac(namespace=None, all_namespaces=False):
             for rule in rules:
                 resources = rule.get("resources", [])
                 verbs = rule.get("verbs", [])
-                api_groups = rule.get("apiGroups", [""])
 
                 if "*" in resources and "*" in verbs:
                     findings["HIGH"].append(
