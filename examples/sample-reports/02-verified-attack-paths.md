@@ -5,8 +5,8 @@
 | Field | Value |
 |-------|-------|
 | Scanner | kubectl-recon v1.1.0 |
-| Scan Start | 2026-05-07T11:15:43Z |
-| Scan End | 2026-05-07T11:15:54Z |
+| Scan Start | 2026-05-07T11:26:47Z |
+| Scan End | 2026-05-07T11:26:57Z |
 | Cluster Version | 1.34 |
 | Nodes | 2 |
 | Scope | operator: vuln-operator |
@@ -742,12 +742,106 @@ image: myapp@sha256:abc123...
 
 **Compliance:** CIS: 5.5.1 - Configure Image Provenance using ImagePolicyWebhook | FedRAMP: SI-7 [Moderate, High] | NIST 800-53: SI-7 - Software, Firmware, and Information Integrity
 
+## Verification Results
+
+**3 CONFIRMED** | **52 POTENTIAL**
+
+### Confirmed Findings
+
+- **K8S-SEC-002** Uses HOST NETWORK - Pod can access host's network stack and sniff traffic — Pod confirmed hostNetwork=true at runtime
+- **K8S-SEC-003** Uses HOST PID namespace - Can see and kill processes on the host — Pod confirmed hostPID=true at runtime
+- **K8S-SEC-001** PRIVILEGED container - Has full access to host devices and can break container i — Container 'operator' confirmed privileged=true at runtime
+
+## Attack Paths
+
+### Container Escape via Privileged + Host Filesystem
+
+**Risk:** Unknown  
+**Impact:** Full node compromise — read /etc/shadow, write SSH keys, access kubelet credentials
+
+**Exploitation Steps:**
+
+1. {'step': 1, 'action': 'Compromise vuln-operator/vuln-operator-8484cbd976-47rwp via application vulnerability or supply chain attack', 'finding_index': 2, 'rule_id': 'K8S-SEC-001'}
+2. {'step': 2, 'action': 'Use privileged container access to bypass all security controls', 'finding_index': 3, 'rule_id': 'K8S-SEC-006'}
+3. {'step': 3, 'action': 'Access host filesystem via mounted sensitive path', 'finding_index': 4, 'rule_id': 'K8S-SEC-006'}
+4. {'step': 4, 'action': 'Escape container: read host credentials, install persistence, pivot to other nodes'}
+
+### Network Sniffing via Host Network + Host PID
+
+**Risk:** Unknown  
+**Impact:** Network traffic interception, access to host services including kubelet API on localhost
+
+**Exploitation Steps:**
+
+1. {'step': 1, 'action': 'Compromise vuln-operator/vuln-operator-8484cbd976-47rwp which has host network access', 'finding_index': 0, 'rule_id': 'K8S-SEC-002'}
+2. {'step': 2, 'action': 'Sniff network traffic on all host interfaces', 'finding_index': 1, 'rule_id': 'K8S-SEC-003'}
+3. {'step': 3, 'action': 'Access kubelet API on localhost:10250 to list/exec into other pods'}
+4. {'step': 4, 'action': 'Extract service account tokens from other pods on the node'}
+
+### Network Sniffing via Host Network + Host PID
+
+**Risk:** Unknown  
+**Impact:** Network traffic interception, access to host services including kubelet API on localhost
+
+**Exploitation Steps:**
+
+1. {'step': 1, 'action': 'Compromise vuln-operator/vuln-operator-8484cbd976-47rwp which has host network access', 'finding_index': 0, 'rule_id': 'K8S-SEC-002'}
+2. {'step': 2, 'action': 'Sniff network traffic on all host interfaces'}
+3. {'step': 3, 'action': 'Access kubelet API on localhost:10250 to list/exec into other pods'}
+4. {'step': 4, 'action': 'Extract service account tokens from other pods on the node'}
+
+### Cluster Admin Takeover
+
+**Risk:** Unknown  
+**Impact:** Full cluster admin access — create/delete any resource, access all secrets, modify RBAC
+
+**Exploitation Steps:**
+
+1. {'step': 1, 'action': 'Compromise pod using service account bound to cluster-admin', 'finding_index': 6, 'rule_id': 'K8S-SEC-031'}
+2. {'step': 2, 'action': 'Use SA token for full cluster API access'}
+3. {'step': 3, 'action': 'Create backdoor ClusterRoleBindings for persistence'}
+4. {'step': 4, 'action': 'Access all secrets and workloads across all namespaces'}
+
+### Operator RBAC Manipulation
+
+**Risk:** Unknown  
+**Impact:** Operator SA can modify RBAC — create cluster-admin bindings for persistence
+
+**Exploitation Steps:**
+
+1. {'step': 1, 'action': 'Compromise operator pod or its service account token', 'finding_index': 19, 'rule_id': 'K8S-SEC-016'}
+2. {'step': 2, 'action': 'Use RBAC manipulation permissions to create new ClusterRoleBindings', 'finding_index': 20, 'rule_id': 'K8S-SEC-016'}
+3. {'step': 3, 'action': 'Grant cluster-admin to attacker-controlled service account'}
+4. {'step': 4, 'action': 'Maintain persistent cluster access independent of operator'}
+
+### Privilege Escalation via Root + SA RBAC (namespace-level)
+
+**Risk:** Unknown  
+**Impact:** Root container compromise leads to credential theft via overpermissioned SA
+
+**Exploitation Steps:**
+
+1. {'step': 1, 'action': 'Exploit vulnerability in vuln-operator/* running as root'}
+2. {'step': 2, 'action': 'Use root access to read SA token from /var/run/secrets'}
+3. {'step': 3, 'action': 'Leverage SA permissions to access secrets or escalate RBAC'}
+
+### Privilege Escalation via Root + SA RBAC (namespace-level)
+
+**Risk:** Unknown  
+**Impact:** Root container compromise leads to credential theft via overpermissioned SA
+
+**Exploitation Steps:**
+
+1. {'step': 1, 'action': 'Exploit vulnerability in vuln-operator/* running as root'}
+2. {'step': 2, 'action': 'Use root access to read SA token from /var/run/secrets'}
+3. {'step': 3, 'action': 'Leverage SA permissions to access secrets or escalate RBAC'}
+
 ## Log Scan Results
 
 | Pod | Matched Patterns |
 |-----|------------------|
-| `vuln-operator/vuln-operator-8484cbd976-47rwp` | 'Generic Password/Token', 'AWS Access Key' |
-| `vuln-workloads/vuln-app` | 'Generic Password/Token', 'AWS Access Key' |
+| `vuln-operator/vuln-operator-8484cbd976-47rwp` | 'AWS Access Key', 'Generic Password/Token' |
+| `vuln-workloads/vuln-app` | 'AWS Access Key', 'Generic Password/Token' |
 
 *Raw log data was not transmitted. Only pattern match metadata is included.*
 
@@ -757,20 +851,14 @@ image: myapp@sha256:abc123...
 
 This analysis was performed using kubectl-recon, an automated OpenShift/Kubernetes security scanner. The following checks were performed:
 
-- Privileged containers and host namespace access
-- Running as root (UID 0) and privilege escalation
-- Linux capabilities (dangerous capabilities added)
-- Read-only root filesystem enforcement
-- Image security (latest tags, digest pinning, registry trust)
-- Resource limits and requests (CPU/memory)
-- Liveness and readiness probes
-- Secrets in environment variables
-- HostPath mounts and sensitive path access
-- Service account configuration and token mounting
-- AppArmor, SELinux, and seccomp profiles
-- RBAC analysis (cluster-admin bindings, wildcard roles, escalation verbs)
-- NetworkPolicy coverage
-- OpenShift SCC usage
+- Pod security scan (privileged containers, host namespace access, root user, privilege escalation, capabilities, read-only filesystem, image security, resource limits, probes, secrets in environment variables, hostPath mounts, service account configuration, AppArmor/SELinux/seccomp profiles)
+- RBAC analysis (cluster-admin bindings, wildcard roles, escalation verbs, service account permissions)
+- NetworkPolicy coverage analysis
+- OpenShift SCC usage analysis
+- Pod log scanning for sensitive patterns (API keys, passwords, private keys, tokens)
+- Operator discovery and blast radius assessment (RBAC mapping, CRD ownership, webhook registration, namespace access, supply chain, availability)
+- Finding verification (3 confirmed, 52 potential)
+- Attack path analysis (7 paths identified)
 
 ### Disclaimer
 

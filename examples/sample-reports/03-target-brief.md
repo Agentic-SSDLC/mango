@@ -5,8 +5,8 @@
 | Field | Value |
 |-------|-------|
 | Scanner | kubectl-recon v1.1.0 |
-| Scan Start | 2026-05-07T11:15:58Z |
-| Scan End | 2026-05-07T11:16:08Z |
+| Scan Start | 2026-05-07T11:27:05Z |
+| Scan End | 2026-05-07T11:27:16Z |
 | Cluster Version | 1.34 |
 | Nodes | 2 |
 | Scope | operator: vuln-operator |
@@ -746,15 +746,15 @@ image: myapp@sha256:abc123...
 
 | Pod | Matched Patterns |
 |-----|------------------|
-| `vuln-operator/vuln-operator-8484cbd976-47rwp` | 'AWS Access Key', 'Generic Password/Token' |
-| `vuln-workloads/vuln-app` | 'AWS Access Key', 'Generic Password/Token' |
+| `vuln-operator/vuln-operator-8484cbd976-47rwp` | 'Generic Password/Token', 'AWS Access Key' |
+| `vuln-workloads/vuln-app` | 'Generic Password/Token', 'AWS Access Key' |
 
 *Raw log data was not transmitted. Only pattern match metadata is included.*
 
 ## Penetration Testing Reconnaissance Report
 
 **Target:** Operator: vuln-operator  
-**Date:** 2026-05-07 11:16:12
+**Date:** 2026-05-07 11:27:19
 
 ### Attack Surface Overview
 
@@ -856,20 +856,13 @@ image: myapp@sha256:abc123...
 
 This analysis was performed using kubectl-recon, an automated OpenShift/Kubernetes security scanner. The following checks were performed:
 
-- Privileged containers and host namespace access
-- Running as root (UID 0) and privilege escalation
-- Linux capabilities (dangerous capabilities added)
-- Read-only root filesystem enforcement
-- Image security (latest tags, digest pinning, registry trust)
-- Resource limits and requests (CPU/memory)
-- Liveness and readiness probes
-- Secrets in environment variables
-- HostPath mounts and sensitive path access
-- Service account configuration and token mounting
-- AppArmor, SELinux, and seccomp profiles
-- RBAC analysis (cluster-admin bindings, wildcard roles, escalation verbs)
-- NetworkPolicy coverage
-- OpenShift SCC usage
+- Pod security scan (privileged containers, host namespace access, root user, privilege escalation, capabilities, read-only filesystem, image security, resource limits, probes, secrets in environment variables, hostPath mounts, service account configuration, AppArmor/SELinux/seccomp profiles)
+- RBAC analysis (cluster-admin bindings, wildcard roles, escalation verbs, service account permissions)
+- NetworkPolicy coverage analysis
+- OpenShift SCC usage analysis
+- Pod log scanning for sensitive patterns (API keys, passwords, private keys, tokens)
+- Operator discovery and blast radius assessment (RBAC mapping, CRD ownership, webhook registration, namespace access, supply chain, availability)
+- Penetration testing reconnaissance (exposed services, routes/ingresses, service accounts, secrets, technology detection)
 
 ### Disclaimer
 

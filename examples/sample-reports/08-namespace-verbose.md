@@ -5,8 +5,8 @@
 | Field | Value |
 |-------|-------|
 | Scanner | kubectl-recon v1.1.0 |
-| Scan Start | 2026-05-07T11:17:00Z |
-| Scan End | 2026-05-07T11:17:04Z |
+| Scan Start | 2026-05-07T11:27:53Z |
+| Scan End | 2026-05-07T11:27:56Z |
 | Cluster Version | 1.34 |
 | Nodes | 2 |
 | Scope | namespace: vuln-operator |
@@ -638,20 +638,11 @@ image: myapp@sha256:abc123...
 
 This analysis was performed using kubectl-recon, an automated OpenShift/Kubernetes security scanner. The following checks were performed:
 
-- Privileged containers and host namespace access
-- Running as root (UID 0) and privilege escalation
-- Linux capabilities (dangerous capabilities added)
-- Read-only root filesystem enforcement
-- Image security (latest tags, digest pinning, registry trust)
-- Resource limits and requests (CPU/memory)
-- Liveness and readiness probes
-- Secrets in environment variables
-- HostPath mounts and sensitive path access
-- Service account configuration and token mounting
-- AppArmor, SELinux, and seccomp profiles
-- RBAC analysis (cluster-admin bindings, wildcard roles, escalation verbs)
-- NetworkPolicy coverage
-- OpenShift SCC usage
+- Pod security scan (privileged containers, host namespace access, root user, privilege escalation, capabilities, read-only filesystem, image security, resource limits, probes, secrets in environment variables, hostPath mounts, service account configuration, AppArmor/SELinux/seccomp profiles)
+- RBAC analysis (cluster-admin bindings, wildcard roles, escalation verbs, service account permissions)
+- NetworkPolicy coverage analysis
+- OpenShift SCC usage analysis
+- Pod log scanning for sensitive patterns (API keys, passwords, private keys, tokens)
 
 ### Log Scan Coverage
 

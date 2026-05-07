@@ -659,6 +659,22 @@ Examples:
                 combined_recon["technologies"].update(ns_recon.get("technologies", set()))
             target_brief_text = format_recon_report(combined_recon, namespace_info, include_guidance=True, full_output=args.full_output)
 
+        verified = None
+        if hasattr(args, 'verify') and args.verify:
+            json_data = convert_to_json(all_pod_findings, log_summary or "", namespace_info)
+            if json_data.get("findings"):
+                verified = verify_findings(json_data["findings"])
+                confirmed = sum(1 for f in verified if f.get("verification_status") == "CONFIRMED")
+                print(f"   ✅ {confirmed} CONFIRMED, ⚠️  {len(verified) - confirmed} POTENTIAL", file=sys.stderr)
+
+        paths = None
+        if hasattr(args, 'attack_paths') and args.attack_paths:
+            json_data = json_data if verified else convert_to_json(all_pod_findings, log_summary or "", namespace_info)
+            if json_data.get("findings"):
+                paths = build_attack_paths(json_data["findings"])
+                if paths:
+                    print(f"   🎯 {len(paths)} attack path(s) identified", file=sys.stderr)
+
         if args.output:
             try:
                 report = format_markdown_report(
@@ -669,6 +685,8 @@ Examples:
                     target_brief_recon=combined_recon if target_brief_text else None,
                     namespace_info=namespace_info,
                     full_output=args.full_output,
+                    verified_findings=verified,
+                    attack_paths=paths,
                 )
                 with open(args.output, "w") as f:
                     f.write(report)

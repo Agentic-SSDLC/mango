@@ -23,6 +23,8 @@ def format_full_report(
     verified_findings=None,
     attack_paths=None,
     full_output=False,
+    checks_performed=None,
+    active_recon_run=False,
 ):
     """Assemble a complete structured markdown report from scan results."""
     sections = []
@@ -65,7 +67,17 @@ def format_full_report(
             include_guidance=True, full_output=full_output, markdown=True,
         ))
 
-    sections.append(_format_appendix(checked_patterns))
+    methodology = _build_methodology(
+        pod_security_findings=pod_security_findings,
+        log_summary=log_summary,
+        event_summary=event_summary,
+        operator_info=operator_info,
+        target_brief_recon=target_brief_recon,
+        verified_findings=verified_findings,
+        attack_paths=attack_paths,
+        active_recon_run=active_recon_run,
+    )
+    sections.append(_format_appendix(checked_patterns, methodology))
 
     return "\n".join(sections)
 
@@ -334,26 +346,59 @@ def _format_event_section(event_summary):
     return "\n".join(lines)
 
 
-def _format_appendix(checked_patterns=None):
+def _build_methodology(pod_security_findings=None, log_summary="", event_summary="",
+                       operator_info=None, target_brief_recon=None,
+                       verified_findings=None, attack_paths=None, active_recon_run=False):
+    """Build a list of checks that were actually performed."""
+    checks = []
+
+    has_pod_findings = pod_security_findings and any(pod_security_findings.values())
+    if has_pod_findings:
+        checks.append("Pod security scan (privileged containers, host namespace access, root user, privilege escalation, capabilities, read-only filesystem, image security, resource limits, probes, secrets in environment variables, hostPath mounts, service account configuration, AppArmor/SELinux/seccomp profiles)")
+        checks.append("RBAC analysis (cluster-admin bindings, wildcard roles, escalation verbs, service account permissions)")
+        checks.append("NetworkPolicy coverage analysis")
+        checks.append("OpenShift SCC usage analysis")
+
+    if log_summary and ("sensitive" in log_summary.lower() or "Pod '" in log_summary):
+        checks.append("Pod log scanning for sensitive patterns (API keys, passwords, private keys, tokens)")
+    elif log_summary:
+        checks.append("Pod log scanning (no sensitive patterns detected)")
+
+    if event_summary and "---" in event_summary:
+        checks.append("Cluster event analysis (Warning events)")
+
+    if operator_info:
+        checks.append("Operator discovery and blast radius assessment (RBAC mapping, CRD ownership, webhook registration, namespace access, supply chain, availability)")
+
+    if target_brief_recon:
+        checks.append("Penetration testing reconnaissance (exposed services, routes/ingresses, service accounts, secrets, technology detection)")
+
+    if verified_findings:
+        confirmed = sum(1 for f in verified_findings if f.get("verification_status") == "CONFIRMED")
+        checks.append(f"Finding verification ({confirmed} confirmed, {len(verified_findings) - confirmed} potential)")
+
+    if attack_paths:
+        checks.append(f"Attack path analysis ({len(attack_paths)} paths identified)")
+
+    if active_recon_run:
+        checks.append("Active reconnaissance (ephemeral pod deployment: metadata service probe, SA token test, egress test, kubelet API probe, cross-namespace access, TLS validation, plaintext service detection, undeclared port scan)")
+
+    if not checks:
+        checks.append("No checks were performed")
+
+    return checks
+
+
+def _format_appendix(checked_patterns=None, methodology=None):
     """Render appendix with methodology and checks performed."""
     lines = []
     lines.append("## Appendix\n")
     lines.append("### Methodology\n")
     lines.append("This analysis was performed using kubectl-recon, an automated OpenShift/Kubernetes security scanner. The following checks were performed:\n")
-    lines.append("- Privileged containers and host namespace access")
-    lines.append("- Running as root (UID 0) and privilege escalation")
-    lines.append("- Linux capabilities (dangerous capabilities added)")
-    lines.append("- Read-only root filesystem enforcement")
-    lines.append("- Image security (latest tags, digest pinning, registry trust)")
-    lines.append("- Resource limits and requests (CPU/memory)")
-    lines.append("- Liveness and readiness probes")
-    lines.append("- Secrets in environment variables")
-    lines.append("- HostPath mounts and sensitive path access")
-    lines.append("- Service account configuration and token mounting")
-    lines.append("- AppArmor, SELinux, and seccomp profiles")
-    lines.append("- RBAC analysis (cluster-admin bindings, wildcard roles, escalation verbs)")
-    lines.append("- NetworkPolicy coverage")
-    lines.append("- OpenShift SCC usage")
+
+    if methodology:
+        for check in methodology:
+            lines.append(f"- {check}")
     lines.append("")
 
     if checked_patterns:
