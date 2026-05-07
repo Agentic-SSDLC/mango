@@ -2,321 +2,193 @@
 
 ## Vision
 
-kubectl-recon serves two audiences with one tool:
+kubectl-recon is an **AI-first agentic penetration testing tool** for OpenShift/Kubernetes operators. The AI agent doesn't just report findings -- it investigates, tests hypotheses, proves exploitability, and produces deliverables indistinguishable from a senior pentester's work.
 
-1. **Penetration testers** — aids manual pentesting by automating reconnaissance, mapping attack surfaces, and generating actionable findings with compliance context. A pentester points it at an operator and gets a prioritized list of what to investigate first, with attack scenarios and commands ready to run.
+The tool exists at the intersection of three capabilities no other tool combines:
 
-2. **Agentic workflows** — runs autonomously in CI/CD pipelines and AI-driven security assessments. Structured output (JSON, SARIF, MCP tools) enables AI agents to consume findings, chain attack paths, and prioritize what requires human attention. The tool handles the breadth; the human focuses on depth.
+1. **Operator-specific TTPs** -- understands how operators work (CRDs, reconciliation, RBAC graphs, webhooks) and how to abuse them. Not generic K8s scanning -- operator-native pentesting.
 
-Every feature across all phases is designed to work in both modes. CLI flags and markdown reports serve the human pentester. JSON output, MCP tools, and exit codes serve the agent. The goal is to automate identification of low-hanging fruit and surface the highest-value targets for manual testing — so pentesters spend their limited engagement time on exploitation and validation, not enumeration.
+2. **Agentic investigation loop** -- the AI doesn't receive a static scan dump. It iterates: scan -> hypothesize -> test -> adapt -> report. Each iteration refines the assessment based on what it discovers.
 
-## Current State (v1.1.0)
+3. **Pentest-quality deliverables** -- reports that name specific resources, demonstrate exploitation chains with evidence, cite compliance controls, and include remediation YAML. Ready to hand to a client or auditor.
 
-OpenShift/Kubernetes security scanner with:
-- **33 SARIF rules** (K8S-SEC-001 through K8S-SEC-033) covering pod security, RBAC, network policies, PSA, SCC, operator SA permissions, and active recon
-- **All checks run by default** — `--checks`/`--skip` for granular control
-- **Operator-aware scanning** — `--operator <name>` discovers all namespaces, maps RBAC, detects drift, assesses blast radius
-- **Active in-cluster recon** — `--active-recon` deploys ephemeral pod for metadata probing, egress testing, port scanning, TLS validation
-- **AI analysis** — Claude (via MCP plugin, 12 tools including `analyze`) or Gemini (via API)
-- **Compliance mapping** — NIST 800-53, FedRAMP, CIS, NSA/CISA with offline reference database
-- **Output formats** — `--format {markdown,json,sarif,all}` with nmap-style `-o basename` for all formats
-- **Pipeline gating** — `--fail-on {CRITICAL,HIGH,MEDIUM,LOW}` exits with code 2
-- **OpenShift-first** — prefers `oc`, supports SCCs, OLM CSVs, Routes
+Every feature on this roadmap serves one or more of these three pillars.
 
----
+## Current State (v1.2.0)
 
-## Implemented Features
-
-### Operator-Aware Scanning (was Phase 1) ✅
-
-`--operator <name>` discovers the operator's Deployment, ServiceAccount, RBAC graph, CRDs, webhooks, operand namespaces, RBAC drift (CSV vs actual), supply chain assessment, and blast radius. Scans all discovered namespaces. Works with `--target-brief` for operator-scoped attack surface mapping.
-
-**Not yet implemented from original plan:**
-- `--map-access` as standalone flag (access mapping is always included with `--operator`)
-- `--use-csv` flag (CSV is auto-detected)
-- Privilege escalation via CR creation analysis
-- Operand security posture comparison (operator vs operand privilege levels)
-- Operator dependency chain analysis
-
-### In-Cluster Active Recon (was Phase 6) ✅
-
-`--active-recon` deploys an ephemeral pod and runs 8 checks: metadata service probing, SA token permissions, egress testing, kubelet API probing, cross-namespace access, TLS validation, plaintext service detection, undeclared open port scanning. `--dry-run` previews without deploying.
-
-**Not yet implemented from original plan:**
-- mTLS enforcement verification
-- etcd probing
-- Service mesh sidecar detection and bypass testing
-- Operator-specific lateral movement checks (leader election, finalizer abuse, config injection, reconciliation trigger testing)
-- `--recon-namespace` (deploy in different namespace from target)
-- `--active-recon-scope` (limit check categories)
-
-### RBAC Scanning ✅
-
-`scan_rbac()` checks for cluster-admin bindings, wildcard RBAC roles, SA secret access, pod exec permissions, and escalation verbs (bind/impersonate/escalate). SARIF rules K8S-SEC-030-033.
-
-### Claude Code Plugin (MCP Server) ✅
-
-12 tools: scan_pods, scan_logs, check_events, scan_network_policies, scan_rbac, recon, get_cluster_info, full_scan, analyze, scan_operator, active_recon, verify. The `analyze` tool provides the same compliance context and analysis framework as the Gemini prompt for report parity, plus attack path chaining.
-
-### Agentic Penetration Testing (was Phase 5) ✅
-
-- **Verification Agent** (`--verify`): tags findings as CONFIRMED/POTENTIAL using `oc auth can-i` and pod spec checks at runtime
-- **Attack Path Chaining** (`--attack-paths`): correlates findings into exploitation sequences with 8 templates (container escape, network pivoting, secret exfiltration, RBAC escalation, lateral movement, operator RBAC manipulation, metadata credential theft)
-- **Operator Availability & Resilience**: checks replica count, PDB, resource limits, liveness/readiness probes on operator deployments
-- **Iterative Agent Loop**: MCP `analyze` tool includes investigation guidance for Claude to iterate (analyze → verify → active_recon → report)
+- **42 SARIF rules** including 9 operator-specific exploitation checks (CR privilege escalation, CRD schema analysis, exposed SA -> operator chain tracing, config injection)
+- **13 MCP tools** for Claude agentic workflows including `test_operator_escalation`
+- **12 attack path templates** including 4 operator-specific chains
+- **11 active recon checks** from inside the cluster (metadata, egress, kubelet, cross-namespace, CR creation, config writability, operator pod exec)
+- **Structured reports** with executive summary, grouped findings, remediation YAML, compliance references (NIST 800-53, FedRAMP, CIS, NSA/CISA)
+- **AI analysis** via Claude (MCP, 13 tools) or Gemini (API, 2.5 Pro)
+- **Pipeline integration** via `--fail-on`, SARIF, JSON output
+- **239 tests**, 76% coverage, ruff-enforced code quality
 
 ---
 
-## Refactor ✅
+## Phase 1: Safe Exploit Demonstration
 
-- **Package split** — 30+ modules across `kubectl_recon/scanners/`, `kubectl_recon/analysis/`, `kubectl_recon/output/`
-- **`main()` breakup** — extracted into `_parse_args()`, `_run_list_operators()`, `_run_operator_scan()`, `_run_offline_scan()`, `_run_ai_scan()`, `scan_namespace_batched()`. `main()` is now a ~250-line dispatcher.
-- **Scanner → `client.py` migration** — all 45 subprocess calls centralized. Single mock patch point for tests.
-- **`constants.py` split** — split into `constants.py` (50 lines), `findings.py` (296), `compliance.py` (542), `security.py` (66)
-- **Code quality** — ruff linting/formatting enforced in CI. 230 tests, 75% coverage.
+**Goal:** Move from "this is misconfigured" to "here's proof it's exploitable."
 
-## Test Infrastructure: Vulnerable Operator + Mock Fixtures
+### CR Exploitation Proof-of-Concept
+When the scanner finds an exploitable CRD field (K8S-SEC-040-044), offer to safely demonstrate the exploit:
+- Create a minimal test CR with the exploitable field set (e.g., `privileged: true`)
+- Observe whether the operator reconciles it (creates the privileged pod)
+- Capture evidence: the created pod's spec showing the privileged container
+- Clean up the test CR and any created resources immediately
+- Report the full chain with evidence: "Created VulnApp CR -> operator created pod with privileged: true -> confirmed exploitable"
 
-Build a purpose-built vulnerable operator for integration testing and mock data generation.
+**Safety:** `--safe-exploit` flag required. Dry-run preview by default. Test CRs use unique names with `recon-test-` prefix. Cleanup runs in a `finally` block. The agent must confirm before executing.
 
-**Vulnerable operator manifests** — intentionally misconfigured deployment:
-- Privileged container with host path mounts (`/`, `/etc`, `/var/run/crio/crio.sock`)
-- Root user, no resource limits, no liveness/readiness probes
-- Overpermissioned SA with cluster-wide secret access and RBAC manipulation
-- No NetworkPolicies in the namespace
-- Exposed Route/Service
-- Secrets in environment variables
-- Multiple namespaces (operator + operand) to test cross-namespace detection
-- OLM-managed with CSV for RBAC drift testing
+**MCP tool:** `prove_cr_exploit(operator_name, crd_name, field, value)` -- Claude can call this to demonstrate the exploit and incorporate evidence into the report.
 
-**Mock fixtures** — capture real oc/kubectl JSON responses from the vulnerable operator:
-- `fixtures/pods.json`, `fixtures/services.json`, `fixtures/clusterrolebindings.json`, etc.
-- Use in unit tests via mocked subprocess calls
-- Known findings to assert against (exact rule IDs, severities, counts)
+### SA Token Capability Testing
+When the scanner finds an exposed SA with broad permissions (K8S-SEC-047-048):
+- Use the SA token to actually list accessible resources (not just `auth can-i`)
+- Report what's readable: "SA `default` in `vuln-workloads` can read 47 secrets across 3 namespaces"
+- Capture secret names (not values) as evidence
 
-**Benefits:**
-- Unit test coverage jumps from 10% to 60%+ without needing a live cluster
-- Integration tests have a known-good target to deploy and scan
-- CI/CD can deploy the operator, run tests, tear down — fully automated
-- Demo and training use case: show the tool's full capability set
+### Metadata Service Evidence
+When active recon confirms metadata service access (K8S-SEC-020):
+- Fetch the actual IAM role name/ARN
+- Report the attached permissions
+- "Metadata service accessible -- IAM role `arn:aws:iam::123456:role/node-role` with S3 read access"
 
 ---
 
-## Phase 1: Finding Management (Next)
+## Phase 2: Hypothesis-Driven Investigation
 
-### Mute / Ignore / Acknowledge Findings
+**Goal:** Make the AI agent think like a pentester, not a scanner.
 
-Allow teams to suppress known-accepted findings so scans only surface new issues.
+### Investigation Playbooks
+Provide the agent with operator-specific investigation strategies, not just a generic framework. When the agent sees certain finding patterns, suggest specific follow-up actions:
 
-**`.recon-ignore` policy file:**
-```yaml
-rules:
-  - rule: K8S-SEC-001
-    namespace: openshift-monitoring
-    pod: node-exporter-*
-    reason: "Required for host metrics collection"
-    tracker: JIRA-1234
-    expires: 2026-12-31
+| Pattern Found | Hypothesis | Test Action |
+|---------------|-----------|-------------|
+| Operator has cluster-admin + CRD with image field | Supply chain attack via CR | `prove_cr_exploit` with attacker-controlled image |
+| Exposed pod SA can create CRs + operator has no webhooks | Unvalidated CR injection | Create test CR with dangerous fields |
+| Operator watches ConfigMap + non-operator SA can update it | Config injection -> behavior change | Modify ConfigMap, check operator logs for config reload |
+| Multiple operators share a namespace | Cross-operator privilege confusion | Test if operator A's SA can manipulate operator B's CRDs |
+| Operator has RBAC drift (undeclared permissions) | Shadow privileges beyond CSV declaration | Test the undeclared permissions specifically |
 
-  - rule: K8S-SEC-011
-    namespace: kube-system
-    reason: "NetworkPolicies managed by Calico operator"
-    tracker: JIRA-5678
-```
+### Adaptive Investigation Flow
+The MCP `analyze()` response should include not just the analysis framework but also a **hypothesis list** specific to the findings. Claude should be able to:
+1. Pick the highest-value hypothesis
+2. Call the appropriate tool to test it
+3. Update the hypothesis based on results
+4. Move to the next hypothesis or drill deeper
+5. Stop when sufficient evidence is gathered
 
-**Behavior:**
-- Suppressed findings still appear in output but marked as `acknowledged`
-- `--fail-on` skips acknowledged findings
-- JSON/SARIF output includes acknowledgment metadata (tracker URL, reason, expiry)
+### Investigation Context Passing
+Add a `context` parameter to MCP tools so Claude can carry state:
+- `analyze()` returns findings + hypotheses
+- `test_operator_escalation(context=...)` receives which findings to focus on
+- `prove_cr_exploit(context=...)` receives the specific chain to demonstrate
+- The final report cites the investigation trail
+
+---
+
+## Phase 3: Multi-Operator Attack Surface
+
+**Goal:** Real clusters have dozens of operators. The interesting attacks are cross-operator.
+
+### Cluster-Wide Operator Census
+`--scan-all-operators` discovers every operator in the cluster, maps their combined RBAC graph, and identifies:
+- Operators sharing namespaces (privilege confusion)
+- Operators whose SAs can manipulate each other's CRDs
+- Overlapping webhook configurations (bypass opportunities)
+- Combined blast radius across all operators
+
+### Cross-Operator Escalation Chains
+New attack path templates for multi-operator scenarios:
+- Operator A's operand namespace contains Operator B's CRDs -> chain through both
+- Operator A's SA can modify Operator B's ConfigMap -> indirect control
+- Shared namespace with multiple operator SAs -> lateral movement between operators
+
+### Operator Knowledge Base
+Build a database of known operator patterns and their specific attack surfaces:
+- Prometheus/Alertmanager: PromQL injection, silence creation, federation exposure
+- Cert-manager: Certificate issuance abuse, webhook bypass
+- ArgoCD: GitOps credential theft, application injection
+- OLM-managed: Subscription manipulation, catalog source poisoning
+- Database operators: Credential extraction, backup exfiltration
+
+The agent uses this knowledge to ask smarter questions about each operator it encounters.
+
+---
+
+## Phase 4: Engagement Workflow
+
+**Goal:** Guide the agent through a complete pentest engagement, not just scanning.
+
+### Pentest Phases
+Structure the agentic workflow around real engagement phases:
+
+1. **Reconnaissance** -- `analyze()` + `recon()` + `scan_operator()` -> build target map
+2. **Initial Access** -- identify the most promising entrypoint (exposed pod with exploitable SA)
+3. **Privilege Escalation** -- `test_operator_escalation()` + `prove_cr_exploit()` -> demonstrate escalation
+4. **Lateral Movement** -- `active_recon()` -> test cross-namespace access, cross-operator chains
+5. **Persistence** -- identify how an attacker would maintain access (RBAC manipulation, webhook injection)
+6. **Impact Assessment** -- what data/systems are accessible from the escalated position
+7. **Reporting** -- produce the final deliverable with evidence from each phase
+
+### Engagement State Management
+Save engagement state to disk so the agent can resume across sessions:
+- `.recon-engagement/` directory with findings, evidence, and investigation trail
+- `--resume` flag picks up where the last session left off
+- Supports multi-session engagements (day 1: recon, day 2: exploitation, day 3: reporting)
+
+### Automated Engagement Mode
+`--auto-engage` runs the full engagement workflow autonomously:
+- Agent scans, identifies highest-value targets, tests escalation paths, gathers evidence
+- Produces a complete pentest report with investigation trail
+- Human reviews the report and evidence, not the investigation process
+
+---
+
+## Ongoing: Production Readiness
+
+These are requirements that run in parallel with the agentic capability phases. They don't differentiate the tool, but they're necessary for real-world adoption.
+
+### Finding Lifecycle (target: alongside Phase 1)
+Combine finding management and baseline comparison into one feature:
+- `--baseline previous.json` compares against prior scan, flags new/fixed/unchanged
+- `.recon-ignore` adds the human layer: reason, tracker reference, expiry
+- `--fail-on` only triggers on new unacknowledged findings
 - Expired acknowledgments automatically resurface
-- `--show-acknowledged` flag to include them in reports
-- `--strict` flag to ignore the policy file entirely
 
-**Why this matters:** Without this, teams get alert fatigue from repeated known findings (e.g., node-exporter is always privileged by design). The `tracker` field creates the link between scan findings and risk acceptance documentation that auditors need.
+### Issue Tracker Integration (target: alongside Phase 2)
+- Save scan results to JIRA/GitHub Issues as audit artifacts
+- Link findings to risk acceptance tickets
+- CI/CD mode: create/update issue silently, return issue key
 
----
+### Custom Rules & Policy Engine
+- `.recon-policy.yaml` for organization-specific checks
+- OPA/Rego integration for complex policy logic
+- AI-informed rule development: when AI finds novel issues, capture as candidate rules
 
-## Phase 2: Issue Tracker Integration
-
-### JIRA Integration
-
-The primary use case is saving complete scan results to a JIRA issue as an audit artifact, with a human-readable summary for reviewers.
-
-**Core capability: scan results → JIRA issue**
-
-```bash
-# Create a new issue with full scan results attached
-oc recon -n production --offline-only --jira-project SECOPS
-
-# Attach results to an existing issue
-oc recon -n production --offline-only --jira-issue SECOPS-1234
-
-# Scan and upload with a specific severity threshold for the summary
-oc recon -n production --offline-only --jira-project SECOPS --jira-summary-threshold HIGH
-```
-
-**What gets created/attached:**
-- **Issue summary**: one-line title (e.g., "kubectl-recon: openshift-monitoring — 14 CRITICAL, 2 HIGH, 104 MEDIUM findings")
-- **Description body**: executive summary with severity counts, scan metadata (cluster version, node count, timestamp, scope), top CRITICAL/HIGH findings with remediation guidance, and a link to the full report attachment
-- **Attachments**: full markdown report, JSON results, and optionally SARIF — the same files that `--format all -o basename` produces
-- **Labels**: auto-tagged with namespace, cluster, severity level, scan date
-- **Components/custom fields**: configurable mapping for org-specific JIRA workflows
-
-**Additional capabilities:**
-- Update an existing issue with new scan results (append as comment + replace attachments)
-- Link findings to existing tickets via `.recon-ignore` tracker field
-- JIRA ticket reference shown in scan output when `--jira-issue` is used
-- CI/CD mode: create/update issue silently, return issue key for downstream pipeline steps
-
-**Configuration (`.kubectl-recon.yaml`):**
-```yaml
-jira:
-  url: https://jira.company.com
-  project: SECOPS
-  issue_type: Task
-  labels: ["kubectl-recon", "security-scan"]
-  assignee: security-team
-  # Optional: map to custom fields
-  custom_fields:
-    environment: "production"
-    risk_level_field: "customfield_10042"
-```
-
-**Authentication:**
-```bash
-export JIRA_TOKEN="your-api-token"
-# or
-export JIRA_PAT="your-personal-access-token"
-```
-
-**Depends on:** Phase 1 (finding management / `.recon-ignore`)
-
----
-
-## Phase 3: Baseline Comparison & Trending
-
-### Delta Reporting
-
-Compare current scan against a previous baseline to show only what changed.
-
-```bash
-# Save baseline
-oc recon -n production --offline-only --format json -o baseline.json
-
-# Compare against baseline (later)
-oc recon -n production --offline-only --baseline baseline.json -o delta-report.md
-```
-
-**Output:**
-- New findings (not in baseline)
-- Fixed findings (in baseline but not current)
-- Unchanged findings (still present)
-- Regression detection for CI/CD (fail if new CRITICAL findings introduced)
-
-**Use cases:**
-- Pre/post deployment comparison
-- Sprint-over-sprint security posture tracking
-- Compliance trend dashboards
-- PR-level regression gates ("this PR introduces 2 new HIGH findings")
-
----
-
-## Phase 4: Custom Rules & Policy Engine
-
-### User-Defined Security Rules
-
-Allow organizations to define custom checks beyond the built-in 33 rules (K8S-SEC-001 through K8S-SEC-033).
-
-**`.recon-policy.yaml`:**
-```yaml
-rules:
-  - id: CUSTOM-001
-    description: "Images must come from internal registry"
-    check: image_registry
-    allowed: ["registry.internal.company.com", "quay.io/myorg"]
-    severity: CRITICAL
-    compliance:
-      internal: ["IMG-POLICY-001"]
-
-  - id: CUSTOM-002
-    description: "No pods in default namespace"
-    check: namespace
-    denied: ["default"]
-    severity: HIGH
-
-  - id: CUSTOM-003
-    description: "All containers must have memory limits above 64Mi"
-    check: resource_limits
-    memory_min: "64Mi"
-    severity: MEDIUM
-```
-
-**Stretch:** OPA/Rego integration for complex policy logic.
-
----
-
-## Agentic Pentesting Enhancements
-
-### Proof-of-Exploit Evidence Collection
-Move from "this is possible" to "here's what we got." When active recon confirms a finding, capture actual evidence:
-- Metadata service: fetch and report the actual IAM role name
-- SA token: show which secrets are readable, list accessible namespaces
-- Egress: report the external IP reached
-- Cross-namespace: list which services responded
-Evidence flows directly into CONFIRMED findings in the report with timestamps and sanitized command output.
-
-### Credential Testing
-When secrets are found in env vars or SA tokens have broad permissions, test what they actually unlock:
-- SA token: can it read secrets in other namespaces? List the accessible ones.
-- Database credentials in env vars: can they connect? (safe connectivity test only)
-- API tokens: what endpoints do they authenticate to?
-- Cloud IAM credentials from metadata: what role/permissions are attached?
-
-### Multi-Step Agent Memory
-Enable Claude's agentic loop to carry context across tool calls:
-- Findings from `analyze()` inform what `verify()` checks
-- Verification results inform what `active_recon()` tests
-- Active recon evidence feeds back into the final report
-- Provide a `context` parameter on MCP tools so Claude can pass state between calls
-
-### Advanced Active Recon Checks
-- mTLS enforcement verification
-- etcd probing
-- Service mesh sidecar detection and bypass testing
-- `--recon-namespace` (deploy recon pod in a different namespace from target)
-- `--active-recon-scope` (limit check categories)
+### Packaging & Distribution
+- PyPI package with proper versioning
+- Containerized version for CI/CD
+- Helm chart for cluster-resident deployment
+- oc plugin registry submission
 
 ---
 
 ## Low Priority
 
-### AI-Informed Rule Development
-
-When AI analysis (Gemini or Claude) discovers security issues that the offline scanners don't catch, capture those as candidates for new offline rules.
-
-**Problem:** Offline scanners check a fixed set of 33 rules. AI models reviewing raw resource YAML may spot issues that don't match any existing rule — novel misconfigurations, unusual RBAC patterns, or organization-specific anti-patterns. These insights are lost when the session ends.
-
-**Approach:**
-- Give Claude (MCP) access to raw cluster resource JSON alongside structured findings, matching what Gemini already receives
-- When AI identifies a finding not covered by an existing K8S-SEC rule, flag it as a "candidate rule" in the report
-- Accumulate candidate rules across scans — if the same pattern appears repeatedly, promote it to a new offline rule
-- Cost efficiency: offline scanners handle the known checks (cheap, deterministic), AI only reviews areas where offline rules don't exist (targeted, smaller context window)
-- Consider a `--ai-review-only` mode that skips offline scans and sends raw resources directly to AI for novel issue discovery
-
-**Depends on:** Phase 4 (Custom Rules) — candidate rules could be expressed in the same `.recon-policy.yaml` format.
-
 ### Project Rename
+`kubectl-recon` doesn't reflect the full scope. Candidates: `operator-audit`, `opsec`, `opscan`.
 
-The name `kubectl-recon` no longer reflects the tool's full scope. "Recon" implies reconnaissance, but the tool now does security scanning, RBAC analysis, compliance mapping, runtime verification, attack path chaining, and pipeline gating. Candidates:
-
-- **`operator-audit`** — formal security assessment, aligns with compliance focus
-- **`operator-sec`** — shorter, security-focused
-- **`opscan`** — operator + scan
-
-Renaming touches every file, doc, example, MCP server name, and plugin installation path. Not urgent — the tool works fine under the current name.
+### Advanced Active Recon
+- mTLS enforcement verification
+- etcd probing
+- Service mesh sidecar bypass testing
+- `--recon-namespace` (deploy in different namespace)
 
 ---
 
 ## Contributing
 
-If you're interested in working on any of these features, open an issue to discuss the approach before submitting a PR. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Open an issue to discuss approach before submitting a PR. See [CONTRIBUTING.md](CONTRIBUTING.md).
