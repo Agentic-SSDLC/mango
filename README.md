@@ -9,19 +9,19 @@ OpenShift/Kubernetes security scanner for pentesters, security auditors, and Dev
 sudo cp kubectl-recon.py /usr/local/bin/oc-recon
 
 # Scan a namespace (all checks run by default)
-oc recon -n production --offline-only -o report --format all
+oc recon -n production -o report --format all
 
 # Scan an operator across all its namespaces
-oc recon --operator cluster-monitoring-operator --offline-only -o report --format all
+oc recon --operator cluster-monitoring-operator -o report --format all
 
 # Active recon — deploy ephemeral pod for internal probing
-oc recon -n production --active-recon --offline-only
+oc recon -n production --active-recon
 
 # Pipeline gate
-oc recon -n production --offline-only --fail-on CRITICAL
+oc recon -n production --fail-on CRITICAL
 ```
 
-No API key needed for offline scans. If `GEMINI_API_KEY` is set, AI analysis runs automatically.
+If `GEMINI_API_KEY` is set, AI analysis runs automatically. Otherwise the tool runs offline — no API key needed for scanning.
 
 ### Requirements
 
@@ -63,9 +63,9 @@ Use `--dry-run` to preview without deploying. Use `--recon-image` to specify a c
 ### Operator Scanning (`--operator`)
 
 ```bash
-oc recon --list-operators                                       # all operators cluster-wide
-oc recon --list-operators -n openshift-monitoring                # operators in a specific namespace
-oc recon --operator cluster-monitoring-operator --offline-only   # scan a specific operator
+oc recon --list-operators                          # all operators cluster-wide
+oc recon --list-operators -n openshift-monitoring  # operators in a specific namespace
+oc recon --operator cluster-monitoring-operator    # scan a specific operator
 ```
 
 Discovers the operator's full blast radius:
@@ -106,17 +106,17 @@ AP-001 [CRITICAL] Container Escape via Privileged + Host Filesystem
 
 ```bash
 # All formats at once (nmap -oA style)
-oc recon -n production --offline-only -o report --format all
+oc recon -n production -o report --format all
 # Produces: report.md, report.sarif, report.json
 
 # JSON to stdout (for piping)
-oc recon -n production --offline-only --format json | jq .summary
+oc recon -n production --format json | jq .summary
 
 # SARIF for CI/CD (GitHub Code Scanning, GitLab SAST, Azure DevOps)
-oc recon -n production --offline-only --format sarif -o results.sarif
+oc recon -n production --format sarif -o results.sarif
 
 # Pipeline gate — exit code 2 on policy violation
-oc recon -n production --offline-only --fail-on CRITICAL
+oc recon -n production --fail-on CRITICAL
 ```
 
 ### Compliance Mapping
@@ -138,6 +138,8 @@ claude mcp add kubectl-recon -- python /path/to/mcp_server.py
 12 MCP tools: `analyze`, `verify`, `scan_pods`, `scan_logs`, `scan_rbac`, `scan_network_policies`, `check_events`, `recon`, `get_cluster_info`, `full_scan`, `scan_operator`, `active_recon`.
 
 The `analyze` tool provides structured findings with compliance context and an analysis framework, plus attack path chaining. Claude's workflow: `analyze()` → `verify()` high-risk findings → `active_recon()` if needed → produce report.
+
+See [Agentic Testing Guide](docs/AGENTIC_TESTING.md) for full workflow documentation.
 
 | Method | AI Provider | Setup |
 |--------|------------|-------|
@@ -167,7 +169,7 @@ Active Recon:
 Analysis:
   --verify                 Confirm findings via oc auth can-i and pod spec checks
   --attack-paths           Correlate findings into exploitation sequences
-  --offline-only           No AI API calls (default if no API key)
+  --offline-only           Force offline mode (no AI API calls)
   --recon                  Penetration testing reconnaissance report
   --verbose                Detailed explanations with compliance references
   --full-output            No truncation
