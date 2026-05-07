@@ -28,7 +28,7 @@ oc recon -n production --active-recon --recon-timeout 300
 3. **Exec** — runs each check as a separate `oc exec` command, capturing stdout
 4. **Cleanup** — deletes the pod in a `finally` block so it's always removed, even on errors
 
-## Checks Performed (8 total)
+## Checks Performed (11 total: 8 baseline + 3 operator-specific)
 
 ### 1. Cloud Metadata Service
 
@@ -112,6 +112,39 @@ Scans pod IPs for open ports and compares against declared `containerPorts` in t
 
 **Requires nmap** in the recon image (the default `alpine/curl` does not have it; use `nicolaka/netshoot` or the project's `Containerfile.recon`).
 
+### 9. CR Creation Permissions (operator-specific)
+
+```bash
+oc auth can-i create <CRD-resource> --as=system:serviceaccount:NS:SA
+```
+
+Tests whether the recon pod's service account (or other discovered SAs) can create custom resources for operator-owned CRDs. If a
+non-privileged SA can create CRs that the operator reconciles into privileged workloads, this is a privilege escalation vector.
+
+**SARIF Rule:** K8S-SEC-045 (HIGH if create allowed on exploitable CRD)
+
+### 10. Operator Config Writability (operator-specific)
+
+```bash
+oc auth can-i update configmaps -n <operator-ns> --as=system:serviceaccount:NS:SA
+```
+
+Tests whether non-operator service accounts can modify ConfigMaps or Secrets that the operator watches. Writable operator configuration
+enables behavior manipulation without direct operator access.
+
+**SARIF Rule:** K8S-SEC-046 (HIGH)
+
+### 11. Operator Pod Exec (operator-specific)
+
+```bash
+oc auth can-i create pods/exec -n <operator-ns> --as=system:serviceaccount:NS:SA
+```
+
+Tests whether non-operator service accounts can exec into the operator pod itself. Direct exec access to an operator pod with a
+high-privilege SA grants immediate access to the operator's credentials and cluster-wide permissions.
+
+**SARIF Rule:** K8S-SEC-048 (CRITICAL)
+
 ## Safety Controls
 
 - **Never runs by default** — requires explicit `--active-recon`
@@ -141,14 +174,17 @@ podman build -f Containerfile.recon -t kubectl-recon:latest .
 
 ```
 🎯 Deploying active recon pod 'recon-86705' in namespace 'default'...
-   [1/8] Probing cloud metadata service...
-   [2/8] Testing service account token permissions...
-   [3/8] Testing egress (internet access)...
-   [4/8] Probing kubelet API on nodes...
-   [5/8] Testing cross-namespace access (3 services)...
-   [6/8] Checking TLS on local services (4 services)...
-   [7/8] Checking for plaintext services...
-   [8/8] Scanning for undeclared open ports (12 pods)...
+   [1/11] Probing cloud metadata service...
+   [2/11] Testing service account token permissions...
+   [3/11] Testing egress (internet access)...
+   [4/11] Probing kubelet API on nodes...
+   [5/11] Testing cross-namespace access (3 services)...
+   [6/11] Checking TLS on local services (4 services)...
+   [7/11] Checking for plaintext services...
+   [8/11] Scanning for undeclared open ports (12 pods)...
+   [9/11] Testing CR creation permissions on operator CRDs...
+   [10/11] Testing operator config writability...
+   [11/11] Testing operator pod exec access...
    🧹 Cleaning up recon pod 'recon-86705'...
    ✅ Recon pod deleted
 

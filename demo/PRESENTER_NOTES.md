@@ -65,7 +65,7 @@ brew install agg  # or: cargo install agg
 
 ### 2. Discover & Scan the Operator
 - "Point it at an operator name -- it discovers everything automatically"
-- "Found 2 namespaces, mapped the RBAC graph, ran 33 checks -- one command"
+- "Found 2 namespaces, mapped the RBAC graph, ran 42 checks -- one command"
 - **Key moment:** The findings count -- "50+ findings across pods, RBAC, network, SCC"
 
 ### 3. Structured Report
@@ -76,31 +76,39 @@ brew install agg  # or: cargo install agg
 
 ### 4. Active Reconnaissance
 - "Deploys an ephemeral pod inside the cluster to test REAL exploitability"
-- "8 checks: metadata, SA token, egress, kubelet, cross-namespace, TLS, plaintext, ports"
+- "11 checks: 8 baseline (metadata, SA token, egress, kubelet, cross-namespace, TLS, plaintext, ports) + 3 operator-specific"
 - **Key moment:** "Not theoretical -- these are real network requests"
 - "This is what turns POTENTIAL findings into CONFIRMED findings"
 
-### 5. AI-Enhanced Report (Gemini)
+### 5. Operator Exploitation Analysis
+- "Beyond config scanning -- the tool analyzes CRD schemas for fields that enable privilege escalation"
+- "Traces the chain: low-privilege workload SA -> CR creation -> operator reconciles -> privileged pod"
+- **Key moment:** CRD schema analysis output showing exploitable fields (privileged, image, hostPath)
+- "test_operator_escalation finds the vectors. prove_exploit demonstrates them safely with evidence."
+- "This is the difference between 'this SA has too many permissions' and 'here's exactly how to get cluster-admin'"
+
+### 6. AI-Enhanced Report (Gemini)
 - "Same scan data, but Gemini 2.5 Pro writes a pentest deliverable"
 - "Names specific pods, writes attack scenarios using actual resource names"
 - **Key moment:** Compare AI executive summary with offline version
 - Compliance: "Cites specific NIST control IDs with FedRAMP baseline levels"
 
-### 6. Agentic Pentesting with Claude (THE SHOWSTOPPER)
+### 7. Agentic Pentesting with Claude (THE SHOWSTOPPER)
 - "This is what makes this tool different from anything else out there"
-- "Claude acts as the pentester -- 12 MCP tools at its disposal"
+- "Claude acts as the pentester -- 14 MCP tools at its disposal"
 - "It decides what to verify, runs active recon when it sees network risks"
 - "The final report has CONFIRMED findings with evidence -- maximum credibility"
+- "New: test_operator_escalation and prove_exploit -- Claude can demonstrate exploitation chains with evidence"
 - **The pitch:** "One command to Claude: 'Analyze vuln-operator.' It does the rest."
 - **If live demo possible:** Run it in Claude Code and show the iterative process
 
-### 7. Pipeline Integration
+### 8. Pipeline Integration
 - "Exit code 2 = CRITICAL findings found = deployment blocked"
 - "SARIF for security dashboards, JSON for automation, markdown for humans"
 - Management: "This gates deployments -- no CRITICAL findings, no deploy"
 - "Runs offline -- no API keys in CI/CD"
 
-### 8. Target Brief
+### 9. Target Brief
 - "Specific endpoints, specific SAs, specific commands -- not generic checklists"
 - "A junior pentester can start an engagement from this output alone"
 
@@ -131,7 +139,7 @@ A: No. Works with namespace-level RBAC and gracefully degrades. Tells you what i
 A: Secrets are redacted (replaced with `<REDACTED>`) before any AI processing. Log content is never sent -- only pattern match metadata.
 
 **Q: Can it run air-gapped?**
-A: Yes. `--offline-only` = zero external connectivity. All 33 checks, structured reports, SARIF/JSON.
+A: Yes. `--offline-only` = zero external connectivity. All 42 checks, structured reports, SARIF/JSON.
 
 **Q: How long does a full scan take?**
 A: Offline: 5-15s. AI-enhanced: 30-60s. Active recon: 60-90s.

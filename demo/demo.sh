@@ -80,8 +80,9 @@ section "kubectl-recon: OpenShift/Kubernetes Security Scanner"
 narrate "An AI-first security scanning tool for operator pentesting and FedRAMP compliance."
 narrate ""
 narrate "What it does:"
-narrate "  • 33 automated security checks (pod security, RBAC, network, SCC)"
+narrate "  • 42 automated security checks (pod security, RBAC, network, SCC, operator exploitation)"
 narrate "  • Operator-aware scanning (blast radius, RBAC graph, CRD mapping)"
+narrate "  • Operator exploitation analysis (CRD schema abuse, SA chain tracing, prove_exploit)"
 narrate "  • Active in-cluster reconnaissance (metadata probing, egress testing)"
 narrate "  • AI-enhanced reports (Gemini CLI or Claude MCP plugin)"
 narrate "  • Compliance mapping (NIST 800-53, FedRAMP, CIS, NSA/CISA)"
@@ -199,10 +200,31 @@ run_cmd "python kubectl-recon.py --operator vuln-operator --checks active --offl
 pause
 
 # ============================================================================
-# SECTION 7: AI-ENHANCED REPORT (Gemini)
+# SECTION 5: OPERATOR EXPLOITATION ANALYSIS
 # ============================================================================
 
-section "5. AI-Enhanced Security Report"
+section "5. Operator Exploitation Analysis"
+
+narrate "Test whether operator CRDs can be abused for privilege escalation."
+narrate "Analyzes CRD schemas for exploitable fields and traces SA chains:"
+echo ""
+
+run_cmd "python kubectl-recon.py --operator vuln-operator --offline-only --checks operator 2>&1 | grep -E 'K8S-SEC-04|CRD|exploit|schema|CRITICAL|HIGH' | head -15"
+
+echo ""
+narrate "The tool found exploitable CRD fields (privileged, image, hostPath)"
+narrate "and traced the SA chain from workload SA to operator-level access."
+narrate ""
+narrate "In MCP mode, Claude can call test_operator_escalation() to analyze these vectors"
+narrate "and prove_exploit() to safely demonstrate the chain end-to-end."
+
+pause
+
+# ============================================================================
+# SECTION 6: AI-ENHANCED REPORT (Gemini)
+# ============================================================================
+
+section "6. AI-Enhanced Security Report"
 
 if [[ -z "${GEMINI_API_KEY:-}" ]]; then
     warn "GEMINI_API_KEY not set — showing pre-generated sample report"
@@ -225,12 +247,12 @@ fi
 pause
 
 # ============================================================================
-# SECTION 8: CLAUDE CODE MCP PLUGIN
+# SECTION 7: CLAUDE CODE MCP PLUGIN
 # ============================================================================
 
-section "6. Claude Code Integration (MCP Plugin)"
+section "7. Claude Code Integration (MCP Plugin)"
 
-narrate "kubectl-recon also works as a Claude Code MCP plugin with 12 tools."
+narrate "kubectl-recon also works as a Claude Code MCP plugin with 14 tools."
 narrate "Claude acts as the AI analyst — no Gemini key needed."
 narrate ""
 narrate "The agentic workflow:"
@@ -258,10 +280,10 @@ narrate "'Analyze the vuln-operator and produce a security audit report.'"
 pause
 
 # ============================================================================
-# SECTION 9: PIPELINE INTEGRATION
+# SECTION 8: PIPELINE INTEGRATION
 # ============================================================================
 
-section "7. CI/CD Pipeline Integration"
+section "8. CI/CD Pipeline Integration"
 
 narrate "Gate deployments on security findings using --fail-on:"
 echo ""
@@ -282,10 +304,10 @@ narrate "JSON output feeds into custom dashboards and automation."
 pause
 
 # ============================================================================
-# SECTION 10: TARGET BRIEF
+# SECTION 9: TARGET BRIEF
 # ============================================================================
 
-section "8. Penetration Testing Target Brief"
+section "9. Penetration Testing Target Brief"
 
 narrate "Generate a target brief for pentesters with specific testing commands:"
 echo ""
@@ -319,7 +341,7 @@ narrate "    • Offline mode (no API keys needed)"
 narrate "    • JSON/SARIF structured output"
 narrate ""
 narrate "  AI-First:"
-narrate "    • Claude Code MCP plugin (12 tools, agentic loop)"
+narrate "    • Claude Code MCP plugin (14 tools, agentic loop)"
 narrate "    • Gemini CLI integration"
 narrate "    • AI reports indistinguishable from senior pentester deliverables"
 echo ""

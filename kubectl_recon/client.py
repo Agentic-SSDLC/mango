@@ -125,6 +125,31 @@ def wait_for_pod(name, namespace, condition="Ready", timeout=60):
         return False
 
 
+def apply_json(resource_dict, namespace=None):
+    """Apply a resource from a dict (via oc apply -f -). Returns True on success."""
+    try:
+        cmd = [OC, "apply", "-f", "-"]
+        if namespace:
+            cmd.extend(["-n", namespace])
+        input_data = json.dumps(resource_dict).encode()
+        subprocess.check_output(cmd, input=input_data, stderr=subprocess.PIPE, timeout=30)
+        return True
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+        return False
+
+
+def delete_resource(resource_type, name, namespace=None, grace_period=5):
+    """Delete a named resource. Returns True on success."""
+    try:
+        cmd = [OC, "delete", resource_type, name, f"--grace-period={grace_period}"]
+        if namespace:
+            cmd.extend(["-n", namespace])
+        subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=15)
+        return True
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+        return False
+
+
 def delete_pod(name, namespace, grace_period=5):
     """Delete a pod. Returns True on success."""
     try:

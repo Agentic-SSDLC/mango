@@ -104,6 +104,9 @@ Discovers the operator's full blast radius:
 
 Then scans all discovered namespaces with every check. Works with `--target-brief` for operator-scoped attack surface mapping.
 
+**Operator exploitation analysis:** CRD schema analysis for exploitable fields (privileged, hostPath, image injection), exposed SA-to-operator
+chain tracing, and safe exploit demonstration via `prove_exploit`.
+
 ### Verification (`--verify`)
 
 Tags findings as CONFIRMED or POTENTIAL using runtime probes:
@@ -124,7 +127,8 @@ AP-001 [CRITICAL] Container Escape via Privileged + Host Filesystem
   Impact: Full node compromise
 ```
 
-8 templates covering container escape, network pivoting, secret exfiltration, RBAC escalation, lateral movement, and operator-specific attack paths.
+12 templates covering container escape, network pivoting, secret exfiltration, RBAC escalation, lateral movement, and 4 operator-specific attack
+paths (CR privilege escalation, CRD schema abuse, exposed SA chaining, config injection).
 
 ## Output
 
@@ -159,7 +163,8 @@ When used in Claude Code, Claude provides the AI analysis — no Gemini API key 
 claude mcp add kubectl-recon -- python /path/to/mcp_server.py
 ```
 
-12 MCP tools: `analyze`, `verify`, `scan_pods`, `scan_logs`, `scan_rbac`, `scan_network_policies`, `check_events`, `recon`, `get_cluster_info`, `full_scan`, `scan_operator`, `active_recon`.
+14 MCP tools: `analyze`, `verify`, `scan_pods`, `scan_logs`, `scan_rbac`, `scan_network_policies`, `check_events`, `recon`, `get_cluster_info`,
+`full_scan`, `scan_operator`, `active_recon`, `test_operator_escalation`, `prove_exploit`.
 
 The `analyze` tool provides structured findings with compliance context and an analysis framework, plus attack path chaining. Claude's workflow: `analyze()` → `verify()` high-risk findings → `active_recon()` if needed → produce report.
 

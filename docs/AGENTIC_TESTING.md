@@ -31,7 +31,7 @@ Register the MCP server, then ask Claude to assess your cluster:
 claude mcp add kubectl-recon -- python /path/to/mcp_server.py
 ```
 
-Claude has 12 tools available. The typical flow:
+Claude has 14 tools available. The typical flow:
 
 1. **`analyze(namespace="production")`** — full scan with compliance context, attack paths, and analysis framework. This is the starting point.
 
@@ -43,7 +43,11 @@ Claude has 12 tools available. The typical flow:
 
 5. **`scan_operator(operator_name="cluster-monitoring-operator")`** — if a concerning operator SA is found, map its full blast radius across all namespaces.
 
-6. **Produce report** — Claude combines all data into a structured report with CONFIRMED/POTENTIAL tags, attack paths, compliance references, and remediation guidance.
+6. **`test_operator_escalation(operator_name="cluster-monitoring-operator")`** — test whether operator CRDs can be abused for privilege escalation. Checks CR creation permissions, CRD schema for exploitable fields, and exposed SA chains.
+
+7. **`prove_exploit(operator_name, crd_name, field, value)`** — safely demonstrate an exploitation chain end-to-end. Creates a minimal test CR, observes operator reconciliation, captures evidence, and cleans up.
+
+8. **Produce report** — Claude combines all data into a structured report with CONFIRMED/POTENTIAL tags, attack paths, compliance references, and remediation guidance.
 
 ## Verification Agent
 
@@ -92,6 +96,10 @@ The `--attack-paths` flag (or automatically included in the MCP `analyze` tool) 
 | Lateral Movement | Cross-namespace access (+ overpermissioned SA) | HIGH | Pivot to other namespaces |
 | Operator RBAC Manipulation | Operator SA RBAC modification | CRITICAL | Persistent cluster-admin via new bindings |
 | Metadata Credential Theft | Metadata service accessible | CRITICAL | Cloud IAM credentials stolen |
+| CR Privilege Escalation | Exploitable CRD field + CR create perms | CRITICAL | Privileged workload via operator |
+| CRD Schema Abuse | CRD with image/command fields + no webhook | HIGH | Arbitrary code via operator reconciliation |
+| Exposed SA Chain | Workload SA can create CRs + operator has cluster-admin | CRITICAL | Cluster-admin via operator chain |
+| Config Injection | Writable operator ConfigMap + operator watches config | HIGH | Operator behavior manipulation |
 
 ### How it works
 
@@ -150,5 +158,7 @@ These appear in the operator access map report and as findings in JSON/SARIF out
 | `full_scan` | Combined scan (pods + logs + events + optional recon) | None |
 | `scan_operator` | Operator blast radius analysis | None |
 | `active_recon` | Deploy ephemeral pod for internal probing | **Creates/deletes a pod** |
+| `test_operator_escalation` | Test operator CRDs for privilege escalation vectors | None (read-only) |
+| `prove_exploit` | Safely demonstrate an exploitation chain with evidence | **Creates/deletes test CR** |
 
 All tools return structured JSON with consistent envelopes including scan metadata, findings, and compliance references.
