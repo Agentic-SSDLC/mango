@@ -454,12 +454,7 @@ Examples:
 
         print(f"\n🔍 Detected {total_pods} pods in cluster", file=sys.stderr)
 
-        # Auto-enable offline mode for large clusters (AI doesn't scale well to 100+ pods)
-        if total_pods >= 100 and not args.offline_only:
-            print(f"💡 Auto-enabling --offline-only mode (cluster has {total_pods} pods)", file=sys.stderr)
-            args.offline_only = True
-
-        # Auto-enable namespace-batch for large clusters
+        # Auto-enable namespace-batch for large offline scans
         if total_pods >= 200 and not args.namespace_batch and args.offline_only:
             print(f"💡 Auto-enabling --namespace-batch mode for optimal performance ({total_pods} pods)", file=sys.stderr)
             args.namespace_batch = True
@@ -476,7 +471,7 @@ Examples:
         print(f"", file=sys.stderr)
 
     # Get API key for AI analysis; gracefully fall back to offline if not found
-    if args.offline_only or args.list_operators or args.operator:
+    if args.offline_only or args.list_operators:
         api_key = None
     else:
         api_key = get_api_key(config)
@@ -568,10 +563,6 @@ Examples:
 
         scan_metadata["scope"] = f"operator: {args.operator}"
         scan_metadata["operator_namespaces"] = operator_info["all_namespaces"]
-
-        if not args.offline_only:
-            args.offline_only = True
-            print(f"ℹ️  Auto-enabling --offline-only for operator scan", file=sys.stderr)
 
         print(f"📋 Scanning {len(operator_info['all_namespaces'])} namespaces: {', '.join(operator_info['all_namespaces'])}", file=sys.stderr)
 
@@ -675,34 +666,77 @@ Examples:
                 if paths:
                     print(f"   🎯 {len(paths)} attack path(s) identified", file=sys.stderr)
 
-        if args.output:
-            try:
-                report = format_markdown_report(
-                    scan_metadata=scan_metadata,
-                    pod_security_findings=all_pod_findings,
-                    log_summary=log_summary or "",
-                    operator_info=operator_info,
-                    target_brief_recon=combined_recon if target_brief_text else None,
-                    namespace_info=namespace_info,
-                    full_output=args.full_output,
-                    verified_findings=verified,
-                    attack_paths=paths,
-                )
-                with open(args.output, "w") as f:
-                    f.write(report)
-                print(f"✅ Report saved to: {args.output}")
-            except IOError as e:
-                print(f"❌ Error saving report: {e}", file=sys.stderr)
-        else:
+        # AI-enhanced report if API key is available
+        if api_key and not args.offline_only:
+            print(f"\n🤖 Sending operator scan results to AI for enhanced analysis...", file=sys.stderr)
+            all_resources = []
+            for ns in operator_info["all_namespaces"]:
+                ns_items, _ = get_namespaced_resources(namespace=ns)
+                all_resources.extend(ns_items)
+            if not args.no_cluster_scope:
+                cluster_items, _ = get_cluster_resources(related_namespace=operator_info["namespace"])
+                all_resources.extend(cluster_items)
+            cleaned_data = sanitize_data(all_resources)
+
+            model = config.get("gemini_model", "gemini-2.0-flash")
+            checked_patterns_list = list(DEFAULT_LOG_PATTERNS.keys()) if log_summary else []
+            pod_security_summary_text = ""
             for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
                 if all_pod_findings[sev]:
-                    print(f"\n### {sev} ({len(all_pod_findings[sev])} issues)\n")
+                    pod_security_summary_text += f"\n### {sev} ({len(all_pod_findings[sev])} issues)\n"
                     for finding in all_pod_findings[sev]:
-                        print(finding)
-            if log_summary:
-                print(f"\n---\n\n{log_summary}")
-            if target_brief_text:
-                print(f"\n---\n\n{target_brief_text}")
+                        pod_security_summary_text += f"{finding}\n"
+
+            full_report = query_gemini(
+                api_key, model, cleaned_data, event_summary, log_summary or "",
+                checked_patterns_list, pod_security_summary_text, {},
+            )
+
+            if args.output:
+                try:
+                    scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+                    with open(args.output, "w") as f:
+                        f.write(format_metadata_header(scan_metadata) + "\n")
+                        f.write(format_operator_report(operator_info, full_output=args.full_output, markdown=True))
+                        f.write("\n\n")
+                        f.write(full_report)
+                    print(f"✅ Report saved to: {args.output}")
+                except IOError as e:
+                    print(f"❌ Error saving report: {e}", file=sys.stderr)
+            else:
+                print(format_operator_report(operator_info, full_output=args.full_output))
+                print(full_report)
+        else:
+            # Offline report
+            if args.output:
+                try:
+                    report = format_markdown_report(
+                        scan_metadata=scan_metadata,
+                        pod_security_findings=all_pod_findings,
+                        log_summary=log_summary or "",
+                        operator_info=operator_info,
+                        target_brief_recon=combined_recon if target_brief_text else None,
+                        namespace_info=namespace_info,
+                        full_output=args.full_output,
+                        verified_findings=verified,
+                        attack_paths=paths,
+                    )
+                    with open(args.output, "w") as f:
+                        f.write(report)
+                    print(f"✅ Report saved to: {args.output}")
+                except IOError as e:
+                    print(f"❌ Error saving report: {e}", file=sys.stderr)
+            else:
+                print(format_operator_report(operator_info, full_output=args.full_output))
+                for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+                    if all_pod_findings[sev]:
+                        print(f"\n### {sev} ({len(all_pod_findings[sev])} issues)\n")
+                        for finding in all_pod_findings[sev]:
+                            print(finding)
+                if log_summary:
+                    print(f"\n---\n\n{log_summary}")
+                if target_brief_text:
+                    print(f"\n---\n\n{target_brief_text}")
 
         if args.fail_on:
             should_fail, fail_msg = check_fail_on_policy(args.fail_on, all_pod_findings, log_summary)
