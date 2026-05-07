@@ -5087,8 +5087,12 @@ Examples:
         args.output = f"{base}.md"
 
     # Build enabled checks set
+    # PSA checks skipped on OpenShift — SCCs handle enforcement, PSA labels are typically 'privileged'
     ALL_CHECKS = {"pods", "logs", "network", "psa", "scc", "events", "recon", "rbac", "active"}
-    DEFAULT_CHECKS = {"pods", "logs", "network", "psa", "scc", "events", "recon", "rbac"}
+    if OC == "oc":
+        DEFAULT_CHECKS = {"pods", "logs", "network", "scc", "events", "recon", "rbac"}
+    else:
+        DEFAULT_CHECKS = {"pods", "logs", "network", "psa", "events", "recon", "rbac"}
 
     if args.checks and args.skip:
         print("❌ Error: --checks and --skip are mutually exclusive", file=sys.stderr)

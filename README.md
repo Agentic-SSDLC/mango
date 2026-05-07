@@ -37,8 +37,8 @@ All checks run by default. Use `--checks` or `--skip` for granular control.
 | **pods** | 40+ pod security checks (privileged, hostNetwork, root, capabilities, resource limits, probes, images) | K8S-SEC-001–009 |
 | **logs** | Scans pod logs for leaked secrets, AWS keys, API tokens, private keys | K8S-SEC-010 |
 | **network** | NetworkPolicy coverage, missing default-deny | K8S-SEC-011 |
-| **psa** | Pod Security Admission label enforcement | K8S-SEC-013 |
-| **scc** | OpenShift SCC usage (privileged, anyuid, hostaccess) | K8S-SEC-012 |
+| **psa** | Pod Security Admission label enforcement (vanilla K8s only — skipped on OpenShift where SCCs apply) | K8S-SEC-013 |
+| **scc** | OpenShift SCC usage (privileged, anyuid, hostaccess) — skipped on vanilla K8s | K8S-SEC-012 |
 | **rbac** | Overpermissioned SAs, cluster-admin bindings, wildcard roles, escalation verbs | K8S-SEC-030–033 |
 | **events** | Warning events (CrashLoops, OOMKilled, FailedMount) | — |
 | **recon** | Attack surface mapping (exposed services, ingresses, secrets, technologies) | — |
