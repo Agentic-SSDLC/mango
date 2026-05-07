@@ -67,6 +67,43 @@ OpenShift/Kubernetes security scanner with:
 
 ---
 
+## Refactor: Split into Package (Before Next Feature Phase)
+
+The single-file `kubectl-recon.py` is 5,700+ lines with 52 functions. Split into a Python package before adding more features — every feature added to the monolith makes the eventual split harder.
+
+**Target structure:**
+```
+kubectl_recon/
+├── cli.py              # argparse, main(), output handling
+├── scanners/
+│   ├── pods.py         # scan_pod_security()
+│   ├── logs.py         # scan_logs()
+│   ├── rbac.py         # scan_rbac(), map_operator_rbac()
+│   ├── network.py      # scan_network_policies(), scan_psa_labels(), scan_scc_usage()
+│   ├── events.py       # get_event_summary()
+│   ├── recon.py        # gather_recon_data(), format_recon_report()
+│   ├── operator.py     # discover_operator(), all operator functions
+│   └── active.py       # run_active_recon()
+├── analysis/
+│   ├── verify.py       # verify_findings()
+│   ├── attack_paths.py # build_attack_paths()
+│   └── compliance.py   # COMPLIANCE_MAP, COMPLIANCE_REFERENCE
+├── output/
+│   ├── sarif.py        # convert_to_sarif()
+│   └── json_output.py  # convert_to_json()
+├── gemini.py           # query_gemini()
+├── client.py           # ClusterClient wrapper for oc/kubectl subprocess calls
+└── constants.py        # VERSION, DANGEROUS_CAPABILITIES, etc.
+```
+
+**Also:**
+- Extract repeated `subprocess.check_output([OC, ...])` into a `ClusterClient` class
+- Keep `kubectl-recon.py` as a thin entry point: `from kubectl_recon.cli import main`
+- MCP server imports become clean module paths
+- Run `test-features.sh` to verify nothing breaks
+
+---
+
 ## Phase 1: Finding Management (Next)
 
 ### Mute / Ignore / Acknowledge Findings
