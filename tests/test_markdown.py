@@ -1,26 +1,29 @@
 """Tests for structured markdown report formatter."""
 
-import pytest
 from tests.mock_cluster import mock_cluster
 
 
 class TestFormatFullReport:
     def test_produces_report_heading(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.markdown import format_full_report
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
-            scan_metadata={"scanner": "kubectl-recon", "scanner_version": "1.1.0",
-                           "scan_start": "2026-01-01T00:00:00Z", "args": "test"},
+            scan_metadata={
+                "scanner": "kubectl-recon",
+                "scanner_version": "1.1.0",
+                "scan_start": "2026-01-01T00:00:00Z",
+                "args": "test",
+            },
             pod_security_findings=findings,
             namespace_info="vuln-operator",
         )
         assert report.startswith("# Security Audit Report")
 
     def test_includes_executive_summary(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.markdown import format_full_report
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
@@ -32,8 +35,8 @@ class TestFormatFullReport:
         assert "CRITICAL" in report
 
     def test_includes_detailed_findings(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.markdown import format_full_report
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
@@ -46,8 +49,8 @@ class TestFormatFullReport:
         assert "**Remediation:**" in report
 
     def test_findings_grouped_by_rule(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.markdown import format_full_report
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
@@ -58,8 +61,8 @@ class TestFormatFullReport:
         assert report.count("### Host Network Access") == 1
 
     def test_includes_yaml_examples(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.markdown import format_full_report
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
@@ -71,8 +74,8 @@ class TestFormatFullReport:
         assert "**Secure Configuration:**" in report
 
     def test_includes_compliance_refs(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.markdown import format_full_report
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
@@ -84,8 +87,8 @@ class TestFormatFullReport:
         assert "FedRAMP:" in report
 
     def test_includes_appendix(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.markdown import format_full_report
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
@@ -97,13 +100,17 @@ class TestFormatFullReport:
         assert "### Disclaimer" in report
 
     def test_includes_metadata_table(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.markdown import format_full_report
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
-            scan_metadata={"scanner": "kubectl-recon", "scanner_version": "1.1.0",
-                           "scan_start": "2026-01-01T00:00:00Z", "args": "test"},
+            scan_metadata={
+                "scanner": "kubectl-recon",
+                "scanner_version": "1.1.0",
+                "scan_start": "2026-01-01T00:00:00Z",
+                "args": "test",
+            },
             pod_security_findings=findings,
         )
         assert "## Scan Metadata" in report
@@ -123,7 +130,7 @@ class TestFormatFullReport:
 
 class TestOperatorMarkdown:
     def test_operator_report_markdown(self, mock_cluster):
-        from kubectl_recon.scanners.operator import discover_operator, map_operator_rbac, format_operator_report
+        from kubectl_recon.scanners.operator import discover_operator, format_operator_report, map_operator_rbac
 
         info = discover_operator("vuln-operator")
         rbac = map_operator_rbac(info["service_accounts"], info["namespace"])
@@ -138,7 +145,7 @@ class TestOperatorMarkdown:
         assert "vuln-operator" in report
 
     def test_operator_report_ascii_default(self, mock_cluster):
-        from kubectl_recon.scanners.operator import discover_operator, map_operator_rbac, format_operator_report
+        from kubectl_recon.scanners.operator import discover_operator, format_operator_report, map_operator_rbac
 
         info = discover_operator("vuln-operator")
         rbac = map_operator_rbac(info["service_accounts"], info["namespace"])
@@ -153,14 +160,14 @@ class TestOperatorMarkdown:
 
 class TestReconMarkdown:
     def test_recon_report_markdown(self, mock_cluster):
-        from kubectl_recon.scanners.recon import gather_recon_data, format_recon_report
+        from kubectl_recon.scanners.recon import format_recon_report, gather_recon_data
 
         recon = gather_recon_data(namespace="vuln-workloads")
         report = format_recon_report(recon, "vuln-workloads", markdown=True)
         assert "## Penetration Testing Reconnaissance Report" in report
 
     def test_recon_report_ascii_default(self, mock_cluster):
-        from kubectl_recon.scanners.recon import gather_recon_data, format_recon_report
+        from kubectl_recon.scanners.recon import format_recon_report, gather_recon_data
 
         recon = gather_recon_data(namespace="vuln-workloads")
         report = format_recon_report(recon, "vuln-workloads")
@@ -169,9 +176,9 @@ class TestReconMarkdown:
 
 class TestFullReportWithOperator:
     def test_operator_in_full_report(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
-        from kubectl_recon.scanners.operator import discover_operator, map_operator_rbac
         from kubectl_recon.output.markdown import format_full_report
+        from kubectl_recon.scanners.operator import discover_operator, map_operator_rbac
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         info = discover_operator("vuln-operator")

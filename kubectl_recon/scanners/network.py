@@ -2,7 +2,7 @@
 
 import json
 import subprocess
-import sys
+
 from kubectl_recon.constants import OC, PERMISSIVE_SCCS
 
 
@@ -26,9 +26,7 @@ def scan_network_policies(namespace=None, all_namespaces=False):
         ns_scope = "cluster"
 
     if not policies:
-        findings["MEDIUM"].append(
-            f"⚠️  {ns_scope}: No NetworkPolicies found - All pod-to-pod traffic is unrestricted"
-        )
+        findings["MEDIUM"].append(f"⚠️  {ns_scope}: No NetworkPolicies found - All pod-to-pod traffic is unrestricted")
     else:
         has_default_deny = False
         for pol in policies:
@@ -95,7 +93,7 @@ def scan_psa_labels(namespace=None, all_namespaces=False):
             )
 
     total = sum(len(v) for v in findings.values())
-    summary = f"--- POD SECURITY ADMISSION SCAN ---\n"
+    summary = "--- POD SECURITY ADMISSION SCAN ---\n"
     if total:
         summary += f"Found {total} PSA issue(s)\n"
     else:
@@ -142,24 +140,18 @@ def scan_scc_usage(namespace=None, all_namespaces=False, pods_cache=None):
                 f"🚨 {pod_id}: Using SCC '{scc}' - Grants full host access and elevated privileges"
             )
         elif severity == "HIGH":
-            findings["HIGH"].append(
-                f"⚠️  {pod_id}: Using SCC '{scc}' - Relaxed security constraints"
-            )
+            findings["HIGH"].append(f"⚠️  {pod_id}: Using SCC '{scc}' - Relaxed security constraints")
         elif severity == "MEDIUM":
-            findings["MEDIUM"].append(
-                f"⚠️  {pod_id}: Using SCC '{scc}' - Grants some elevated network access"
-            )
+            findings["MEDIUM"].append(f"⚠️  {pod_id}: Using SCC '{scc}' - Grants some elevated network access")
 
     if not has_scc:
         return "", findings, None
 
     total = sum(len(v) for v in findings.values())
-    summary = f"--- OPENSHIFT SCC SCAN ---\n"
+    summary = "--- OPENSHIFT SCC SCAN ---\n"
     summary += f"SCC usage: {', '.join(f'{scc}({n})' for scc, n in sorted(scc_counts.items()))}\n"
     if total:
         summary += f"Found {total} permissive SCC issue(s)\n"
     else:
         summary += "All pods using restricted SCCs\n"
     return summary, findings, None
-
-

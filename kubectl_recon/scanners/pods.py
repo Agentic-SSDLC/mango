@@ -1,11 +1,11 @@
 """Pod security scanning — 40+ configuration checks."""
 
-import re
-import sys
-import random
 import json
+import random
 import subprocess
-from kubectl_recon.constants import OC, DANGEROUS_CAPABILITIES, SENSITIVE_HOST_PATHS, UNTRUSTED_REGISTRIES
+import sys
+
+from kubectl_recon.constants import DANGEROUS_CAPABILITIES, OC, SENSITIVE_HOST_PATHS, UNTRUSTED_REGISTRIES
 
 
 def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, max_pods=0, pods_cache=None):
@@ -22,7 +22,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
 
     Returns: (summary_string, detailed_findings_dict, warning_message)
     """
-    print(f"🔒 Running comprehensive pod security scan...", file=sys.stderr)
+    print("🔒 Running comprehensive pod security scan...", file=sys.stderr)
 
     # Use cached pods if available, otherwise fetch
     if pods_cache is not None:
@@ -111,9 +111,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
             )
 
         if spec.get("hostIPC"):
-            findings["HIGH"].append(
-                f"⚠️  {pod_id}: Uses HOST IPC namespace - Can access shared memory on the host"
-            )
+            findings["HIGH"].append(f"⚠️  {pod_id}: Uses HOST IPC namespace - Can access shared memory on the host")
 
         # Check containers
         containers = spec.get("containers", []) + spec.get("initContainers", [])
@@ -138,9 +136,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
                     f"⚠️  {container_id}: Running as ROOT (UID 0) - Compromise could lead to container escape"
                 )
             elif run_as_user is None and not pod_security_context.get("runAsUser"):
-                findings["MEDIUM"].append(
-                    f"⚠️  {container_id}: No runAsUser specified - May default to root"
-                )
+                findings["MEDIUM"].append(f"⚠️  {container_id}: No runAsUser specified - May default to root")
 
             # HIGH: Privilege escalation allowed
             allow_priv_esc = container_sec_ctx.get("allowPrivilegeEscalation")
@@ -155,9 +151,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
 
             # Check for read-only root filesystem
             if not container_sec_ctx.get("readOnlyRootFilesystem"):
-                findings["LOW"].append(
-                    f"ℹ️  {container_id}: Root filesystem is WRITABLE - Increases attack surface"
-                )
+                findings["LOW"].append(f"ℹ️  {container_id}: Root filesystem is WRITABLE - Increases attack surface")
 
             # Check capabilities
             capabilities = container_sec_ctx.get("capabilities", {})
@@ -171,9 +165,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
                         f"🚨 {container_id}: Dangerous capability '{cap}' added - Grants excessive privileges"
                     )
                 elif cap == "ALL":
-                    findings["CRITICAL"].append(
-                        f"🚨 {container_id}: ALL capabilities added - Essentially privileged"
-                    )
+                    findings["CRITICAL"].append(f"🚨 {container_id}: ALL capabilities added - Essentially privileged")
 
             # Check if capabilities are dropped
             if "ALL" not in dropped_caps:
@@ -232,13 +224,9 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
                 )
             else:
                 if "memory" not in limits:
-                    findings["MEDIUM"].append(
-                        f"⚠️  {container_id}: No memory limit - Can consume all available memory"
-                    )
+                    findings["MEDIUM"].append(f"⚠️  {container_id}: No memory limit - Can consume all available memory")
                 if "cpu" not in limits:
-                    findings["LOW"].append(
-                        f"ℹ️  {container_id}: No CPU limit - Can consume all available CPU"
-                    )
+                    findings["LOW"].append(f"ℹ️  {container_id}: No CPU limit - Can consume all available CPU")
 
             if not requests:
                 findings["LOW"].append(
@@ -253,9 +241,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
                 )
 
             if not container.get("readinessProbe"):
-                findings["LOW"].append(
-                    f"ℹ️  {container_id}: No readiness probe - May receive traffic before ready"
-                )
+                findings["LOW"].append(f"ℹ️  {container_id}: No readiness probe - May receive traffic before ready")
 
             # --- ENVIRONMENT VARIABLE SECRETS ---
 
@@ -294,9 +280,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
                         )
                         break
                 else:
-                    findings["HIGH"].append(
-                        f"⚠️  {pod_id}: Mounts host path '{path}' - Breaks container isolation"
-                    )
+                    findings["HIGH"].append(f"⚠️  {pod_id}: Mounts host path '{path}' - Breaks container isolation")
 
             # Check for emptyDir with memory medium
             empty_dir = volume.get("emptyDir", {})
@@ -326,7 +310,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
         annotations = meta.get("annotations", {})
 
         # Check for AppArmor profile
-        has_apparmor = any("apparmor" in k.lower() for k in annotations.keys())
+        has_apparmor = any("apparmor" in k.lower() for k in annotations)
         if not has_apparmor:
             findings["LOW"].append(
                 f"ℹ️  {pod_id}: No AppArmor profile specified - Consider adding for additional security"
@@ -335,13 +319,12 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
         # Check for SELinux context
         selinux_options = pod_security_context.get("seLinuxOptions")
         if not selinux_options:
-            findings["INFO"].append(
-                f"ℹ️  {pod_id}: No SELinux context specified"
-            )
+            findings["INFO"].append(f"ℹ️  {pod_id}: No SELinux context specified")
 
         # Check for seccomp profile
-        seccomp_profile = pod_security_context.get("seccompProfile") or \
-                          annotations.get("seccomp.security.alpha.kubernetes.io/pod")
+        seccomp_profile = pod_security_context.get("seccompProfile") or annotations.get(
+            "seccomp.security.alpha.kubernetes.io/pod"
+        )
         if not seccomp_profile:
             findings["LOW"].append(
                 f"ℹ️  {pod_id}: No seccomp profile specified - Consider using 'RuntimeDefault' or custom profile"
@@ -372,7 +355,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
                     summary += f"{finding}\n"
                 if len(findings[severity]) > 20:
                     summary += f"... and {len(findings[severity]) - 20} more {severity} findings\n"
-                    summary += f"(Use --full-output to see all findings)\n"
+                    summary += "(Use --full-output to see all findings)\n"
 
     summary += "\n--- CHECKS PERFORMED ---\n"
     summary += "✓ Privileged containers and host namespace access\n"
@@ -386,8 +369,8 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
     summary += "✓ HostPath mounts and sensitive path access\n"
     summary += "✓ Service account configuration and token mounting\n"
     summary += "✓ AppArmor, SELinux, and seccomp profiles\n"
-    summary += "\n(Note: This offline scan checks pod configurations. Runtime behavior analysis requires additional tools.)\n"
+    summary += (
+        "\n(Note: This offline scan checks pod configurations. Runtime behavior analysis requires additional tools.)\n"
+    )
 
     return summary, findings, None
-
-

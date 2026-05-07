@@ -4,11 +4,13 @@ import re
 from collections import defaultdict
 
 from kubectl_recon.constants import (
-    FINDING_DETAILS, COMPLIANCE_MAP, SARIF_RULE_NAMES, SEVERITY_ORDER,
+    COMPLIANCE_MAP,
+    FINDING_DETAILS,
+    SARIF_RULE_NAMES,
+    SEVERITY_ORDER,
 )
 from kubectl_recon.output.classify import classify_finding, parse_finding_location
 from kubectl_recon.output.metadata import format_metadata_header
-from kubectl_recon.analysis.compliance import get_compliance_context
 
 
 def format_full_report(
@@ -33,6 +35,7 @@ def format_full_report(
 
     if scan_metadata:
         from datetime import datetime
+
         scan_metadata.setdefault("scan_end", datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ"))
         scan_metadata.setdefault("cluster_version", "unknown")
         scan_metadata.setdefault("node_count", "unknown")
@@ -42,6 +45,7 @@ def format_full_report(
 
     if operator_info:
         from kubectl_recon.scanners.operator import format_operator_report
+
         sections.append(format_operator_report(operator_info, full_output=full_output, markdown=True))
 
     structured = _structure_findings(pod_security_findings, log_summary)
@@ -62,10 +66,16 @@ def format_full_report(
 
     if target_brief_recon:
         from kubectl_recon.scanners.recon import format_recon_report
-        sections.append(format_recon_report(
-            target_brief_recon, namespace_info,
-            include_guidance=True, full_output=full_output, markdown=True,
-        ))
+
+        sections.append(
+            format_recon_report(
+                target_brief_recon,
+                namespace_info,
+                include_guidance=True,
+                full_output=full_output,
+                markdown=True,
+            )
+        )
 
     methodology = _build_methodology(
         pod_security_findings=pod_security_findings,
@@ -124,7 +134,7 @@ def _format_executive_summary(structured, log_summary="", event_summary=""):
     lines.append("## Executive Summary\n")
 
     severity_counts = defaultdict(int)
-    for rule_id, group in structured.items():
+    for _rule_id, group in structured.items():
         severity_counts[group["severity"]] += len(group["resources"])
 
     total = sum(severity_counts.values())
@@ -154,7 +164,10 @@ def _format_executive_summary(structured, log_summary="", event_summary=""):
 
     top_findings = sorted(
         structured.items(),
-        key=lambda x: (SEVERITY_ORDER.index(x[1]["severity"]) if x[1]["severity"] in SEVERITY_ORDER else -1, len(x[1]["resources"])),
+        key=lambda x: (
+            SEVERITY_ORDER.index(x[1]["severity"]) if x[1]["severity"] in SEVERITY_ORDER else -1,
+            len(x[1]["resources"]),
+        ),
         reverse=True,
     )[:5]
 
@@ -169,10 +182,14 @@ def _format_executive_summary(structured, log_summary="", event_summary=""):
         lines.append("")
 
     if log_summary and "sensitive" in log_summary.lower():
-        lines.append("**Log Scan Alert:** Sensitive patterns (credentials, API keys) were detected in pod logs. See Log Scan Results section.\n")
+        lines.append(
+            "**Log Scan Alert:** Sensitive patterns (credentials, API keys) were detected in pod logs. See Log Scan Results section.\n"
+        )
 
     if event_summary and "BackOff" in event_summary:
-        lines.append("**Cluster Events:** Warning events detected including pod restart loops. See Event Analysis section.\n")
+        lines.append(
+            "**Cluster Events:** Warning events detected including pod restart loops. See Event Analysis section.\n"
+        )
 
     return "\n".join(lines)
 
@@ -268,7 +285,9 @@ def _format_verification_section(verified_findings):
     if confirmed:
         lines.append("### Confirmed Findings\n")
         for f in confirmed:
-            lines.append(f"- **{f.get('rule_id', '?')}** {f.get('message', '')[:80]} — {f.get('verification_evidence', '')}")
+            lines.append(
+                f"- **{f.get('rule_id', '?')}** {f.get('message', '')[:80]} — {f.get('verification_evidence', '')}"
+            )
         lines.append("")
 
     return "\n".join(lines)
@@ -346,16 +365,27 @@ def _format_event_section(event_summary):
     return "\n".join(lines)
 
 
-def _build_methodology(pod_security_findings=None, log_summary="", event_summary="",
-                       operator_info=None, target_brief_recon=None,
-                       verified_findings=None, attack_paths=None, active_recon_run=False):
+def _build_methodology(
+    pod_security_findings=None,
+    log_summary="",
+    event_summary="",
+    operator_info=None,
+    target_brief_recon=None,
+    verified_findings=None,
+    attack_paths=None,
+    active_recon_run=False,
+):
     """Build a list of checks that were actually performed."""
     checks = []
 
     has_pod_findings = pod_security_findings and any(pod_security_findings.values())
     if has_pod_findings:
-        checks.append("Pod security scan (privileged containers, host namespace access, root user, privilege escalation, capabilities, read-only filesystem, image security, resource limits, probes, secrets in environment variables, hostPath mounts, service account configuration, AppArmor/SELinux/seccomp profiles)")
-        checks.append("RBAC analysis (cluster-admin bindings, wildcard roles, escalation verbs, service account permissions)")
+        checks.append(
+            "Pod security scan (privileged containers, host namespace access, root user, privilege escalation, capabilities, read-only filesystem, image security, resource limits, probes, secrets in environment variables, hostPath mounts, service account configuration, AppArmor/SELinux/seccomp profiles)"
+        )
+        checks.append(
+            "RBAC analysis (cluster-admin bindings, wildcard roles, escalation verbs, service account permissions)"
+        )
         checks.append("NetworkPolicy coverage analysis")
         checks.append("OpenShift SCC usage analysis")
 
@@ -368,10 +398,14 @@ def _build_methodology(pod_security_findings=None, log_summary="", event_summary
         checks.append("Cluster event analysis (Warning events)")
 
     if operator_info:
-        checks.append("Operator discovery and blast radius assessment (RBAC mapping, CRD ownership, webhook registration, namespace access, supply chain, availability)")
+        checks.append(
+            "Operator discovery and blast radius assessment (RBAC mapping, CRD ownership, webhook registration, namespace access, supply chain, availability)"
+        )
 
     if target_brief_recon:
-        checks.append("Penetration testing reconnaissance (exposed services, routes/ingresses, service accounts, secrets, technology detection)")
+        checks.append(
+            "Penetration testing reconnaissance (exposed services, routes/ingresses, service accounts, secrets, technology detection)"
+        )
 
     if verified_findings:
         confirmed = sum(1 for f in verified_findings if f.get("verification_status") == "CONFIRMED")
@@ -381,7 +415,9 @@ def _build_methodology(pod_security_findings=None, log_summary="", event_summary
         checks.append(f"Attack path analysis ({len(attack_paths)} paths identified)")
 
     if active_recon_run:
-        checks.append("Active reconnaissance (ephemeral pod deployment: metadata service probe, SA token test, egress test, kubelet API probe, cross-namespace access, TLS validation, plaintext service detection, undeclared port scan)")
+        checks.append(
+            "Active reconnaissance (ephemeral pod deployment: metadata service probe, SA token test, egress test, kubelet API probe, cross-namespace access, TLS validation, plaintext service detection, undeclared port scan)"
+        )
 
     if not checks:
         checks.append("No checks were performed")
@@ -394,7 +430,9 @@ def _format_appendix(checked_patterns=None, methodology=None):
     lines = []
     lines.append("## Appendix\n")
     lines.append("### Methodology\n")
-    lines.append("This analysis was performed using kubectl-recon, an automated OpenShift/Kubernetes security scanner. The following checks were performed:\n")
+    lines.append(
+        "This analysis was performed using kubectl-recon, an automated OpenShift/Kubernetes security scanner. The following checks were performed:\n"
+    )
 
     if methodology:
         for check in methodology:
@@ -409,6 +447,8 @@ def _format_appendix(checked_patterns=None, methodology=None):
         lines.append("")
 
     lines.append("### Disclaimer\n")
-    lines.append("*This analysis is based on pod configuration data and cluster state. It may not represent the full security posture of the live environment. Runtime behavior analysis and CVE scanning require additional tools (Falco, Trivy, etc.). It is recommended to perform a comprehensive security audit on the live environment.*\n")
+    lines.append(
+        "*This analysis is based on pod configuration data and cluster state. It may not represent the full security posture of the live environment. Runtime behavior analysis and CVE scanning require additional tools (Falco, Trivy, etc.). It is recommended to perform a comprehensive security audit on the live environment.*\n"
+    )
 
     return "\n".join(lines)

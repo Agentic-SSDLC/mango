@@ -1,6 +1,7 @@
 """Pytest configuration and shared fixtures."""
 
 import subprocess
+
 import pytest
 
 
@@ -31,7 +32,4 @@ def _cluster_available():
             return False
 
 
-requires_cluster = pytest.mark.skipif(
-    not _cluster_available(),
-    reason="No cluster connection available"
-)
+requires_cluster = pytest.mark.skipif(not _cluster_available(), reason="No cluster connection available")

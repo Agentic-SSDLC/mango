@@ -1,0 +1,47 @@
+[project]
+name = "kubectl-recon"
+version = "1.1.0"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "W",    # pycodestyle warnings
+    "I",    # isort
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "RUF",  # ruff-specific rules
+]
+ignore = [
+    "E501",    # line length (handled by formatter)
+    "F841",    # unused variable (intentional in unpacking)
+    "E741",    # ambiguous variable name (e, l fine in context)
+    "B904",    # raise from in except (too noisy for subprocess patterns)
+    "SIM108",  # ternary instead of if/else (readability preference)
+    "SIM102",  # collapsible-if (readability preference)
+    "SIM115",  # open-file-with-context-handler (false positives)
+    "UP031",   # printf-style formatting (existing convention)
+    "RUF001",  # ambiguous unicode characters (emoji in findings)
+    "RUF005",  # collection-literal-concatenation (readability)
+    "RUF059",  # unused unpacked variable (_, findings, warning pattern)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["F811", "F401"]  # redefined fixtures and fixture imports are normal in pytest
+"kubectl-recon.py" = ["F811"]  # argparse redefines some names
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "requires_cluster: test requires a live OpenShift/Kubernetes cluster",
+]

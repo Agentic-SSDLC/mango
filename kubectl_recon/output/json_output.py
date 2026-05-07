@@ -2,14 +2,14 @@
 
 import json
 import re
-import time
 import sys
 from datetime import datetime
-from kubectl_recon.constants import COMPLIANCE_MAP, SARIF_RULE_NAMES
-from kubectl_recon.output.classify import classify_finding, parse_finding_location
+
+from kubectl_recon.analysis.attack_paths import build_attack_paths
 from kubectl_recon.analysis.compliance import get_compliance_context
 from kubectl_recon.analysis.verify import verify_findings
-from kubectl_recon.analysis.attack_paths import build_attack_paths
+from kubectl_recon.constants import COMPLIANCE_MAP, SARIF_RULE_NAMES
+from kubectl_recon.output.classify import classify_finding, parse_finding_location
 
 
 def convert_to_json(pod_security_findings, log_summary, namespace_info, scan_metadata=None):
@@ -45,7 +45,9 @@ def convert_to_json(pod_security_findings, log_summary, namespace_info, scan_met
                                 controls.append(ref)
                     if controls:
                         seen = set()
-                        entry["compliance_details"] = [c for c in controls if c["title"] not in seen and not seen.add(c["title"])]
+                        entry["compliance_details"] = [
+                            c for c in controls if c["title"] not in seen and not seen.add(c["title"])
+                        ]
                 findings.append(entry)
 
     if log_summary:
@@ -58,15 +60,17 @@ def convert_to_json(pod_security_findings, log_summary, namespace_info, scan_met
                 pod = pod_ref
                 if "/" in pod_ref:
                     namespace, pod = pod_ref.split("/", 1)
-                findings.append({
-                    "severity": "CRITICAL",
-                    "rule_id": "K8S-SEC-010",
-                    "check_type": "LogSecretExposure",
-                    "namespace": namespace,
-                    "pod": pod,
-                    "message": f"Sensitive patterns detected in logs: {patterns}",
-                    "compliance": COMPLIANCE_MAP.get("K8S-SEC-010", {}),
-                })
+                findings.append(
+                    {
+                        "severity": "CRITICAL",
+                        "rule_id": "K8S-SEC-010",
+                        "check_type": "LogSecretExposure",
+                        "namespace": namespace,
+                        "pod": pod,
+                        "message": f"Sensitive patterns detected in logs: {patterns}",
+                        "compliance": COMPLIANCE_MAP.get("K8S-SEC-010", {}),
+                    }
+                )
 
     by_severity = {}
     for f in findings:
@@ -88,7 +92,7 @@ def write_json_output(args, pod_security_findings, log_summary, namespace_info, 
     scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
     json_data = convert_to_json(pod_security_findings, log_summary, namespace_info, scan_metadata)
 
-    if hasattr(args, 'verify') and args.verify and json_data.get("findings"):
+    if hasattr(args, "verify") and args.verify and json_data.get("findings"):
         json_data["findings"] = verify_findings(json_data["findings"])
         confirmed = sum(1 for f in json_data["findings"] if f.get("verification_status") == "CONFIRMED")
         json_data["verification_summary"] = {
@@ -97,7 +101,7 @@ def write_json_output(args, pod_security_findings, log_summary, namespace_info, 
             "total": len(json_data["findings"]),
         }
 
-    if hasattr(args, 'attack_paths') and args.attack_paths and json_data.get("findings"):
+    if hasattr(args, "attack_paths") and args.attack_paths and json_data.get("findings"):
         paths = build_attack_paths(json_data["findings"])
         json_data["attack_paths"] = paths
         if paths:
@@ -109,9 +113,7 @@ def write_json_output(args, pod_security_findings, log_summary, namespace_info, 
                 json.dump(json_data, f, indent=2)
             print(f"✅ JSON report saved to: {args.json_output_file}", file=sys.stderr)
             print(f"   Total findings: {json_data['summary']['total']}", file=sys.stderr)
-        except IOError as e:
+        except OSError as e:
             print(f"❌ Error saving JSON file: {e}", file=sys.stderr)
     else:
         print(json.dumps(json_data, indent=2))
-
-

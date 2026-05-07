@@ -13,7 +13,10 @@ class TestConvertToJson:
     def test_findings_structure(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod: PRIVILEGED container - test"],
-            "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": [],
+            "HIGH": [],
+            "MEDIUM": [],
+            "LOW": [],
+            "INFO": [],
         }
         result = convert_to_json(findings, "", "Namespace: test")
         assert result["summary"]["total"] == 1
@@ -30,7 +33,10 @@ class TestConvertToJson:
     def test_compliance_has_fedramp(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod: PRIVILEGED container"],
-            "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": [],
+            "HIGH": [],
+            "MEDIUM": [],
+            "LOW": [],
+            "INFO": [],
         }
         result = convert_to_json(findings, "", "test")
         f = result["findings"][0]

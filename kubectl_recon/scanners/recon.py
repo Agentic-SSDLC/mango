@@ -1,10 +1,10 @@
 """Penetration testing reconnaissance and target brief."""
 
 import json
-import re
 import subprocess
 import sys
 import time
+
 from kubectl_recon.constants import OC
 
 
@@ -13,7 +13,7 @@ def gather_recon_data(namespace=None, all_namespaces=False):
     Gathers reconnaissance data for penetration testing.
     Returns: (recon_summary, recon_details_dict)
     """
-    print(f"🔍 Gathering reconnaissance data for penetration testing...", file=sys.stderr)
+    print("🔍 Gathering reconnaissance data for penetration testing...", file=sys.stderr)
 
     recon = {
         "exposed_services": [],
@@ -55,24 +55,28 @@ def gather_recon_data(namespace=None, all_namespaces=False):
                             ip = ing.get("ip") or ing.get("hostname")
                             if ip:
                                 for port in ports:
-                                    recon["exposed_services"].append({
-                                        "name": f"{ns}/{name}",
-                                        "type": "LoadBalancer",
-                                        "endpoint": f"{ip}:{port.get('port')}",
-                                        "protocol": port.get("protocol", "TCP"),
-                                        "targetPort": port.get("targetPort"),
-                                    })
+                                    recon["exposed_services"].append(
+                                        {
+                                            "name": f"{ns}/{name}",
+                                            "type": "LoadBalancer",
+                                            "endpoint": f"{ip}:{port.get('port')}",
+                                            "protocol": port.get("protocol", "TCP"),
+                                            "targetPort": port.get("targetPort"),
+                                        }
+                                    )
                     else:  # NodePort
                         for port in ports:
                             node_port = port.get("nodePort")
                             if node_port:
-                                recon["exposed_services"].append({
-                                    "name": f"{ns}/{name}",
-                                    "type": "NodePort",
-                                    "endpoint": f"<any-node-ip>:{node_port}",
-                                    "protocol": port.get("protocol", "TCP"),
-                                    "targetPort": port.get("targetPort"),
-                                })
+                                recon["exposed_services"].append(
+                                    {
+                                        "name": f"{ns}/{name}",
+                                        "type": "NodePort",
+                                        "endpoint": f"<any-node-ip>:{node_port}",
+                                        "protocol": port.get("protocol", "TCP"),
+                                        "targetPort": port.get("targetPort"),
+                                    }
+                                )
     except subprocess.CalledProcessError:
         pass
 
@@ -95,13 +99,15 @@ def gather_recon_data(namespace=None, all_namespaces=False):
                         path = path_obj.get("path", "/")
                         backend = path_obj.get("backend", {}).get("service", {}).get("name", "unknown")
                         protocol = "https" if tls else "http"
-                        recon["ingresses_routes"].append({
-                            "name": f"{ns}/{name}",
-                            "type": "Ingress",
-                            "url": f"{protocol}://{host}{path}",
-                            "backend": backend,
-                            "tls": bool(tls),
-                        })
+                        recon["ingresses_routes"].append(
+                            {
+                                "name": f"{ns}/{name}",
+                                "type": "Ingress",
+                                "url": f"{protocol}://{host}{path}",
+                                "backend": backend,
+                                "tls": bool(tls),
+                            }
+                        )
     except subprocess.CalledProcessError:
         pass
 
@@ -119,13 +125,15 @@ def gather_recon_data(namespace=None, all_namespaces=False):
                 tls = route.get("spec", {}).get("tls")
                 protocol = "https" if tls else "http"
 
-                recon["ingresses_routes"].append({
-                    "name": f"{ns}/{name}",
-                    "type": "Route",
-                    "url": f"{protocol}://{host}{path}",
-                    "backend": route.get("spec", {}).get("to", {}).get("name", "unknown"),
-                    "tls": bool(tls),
-                })
+                recon["ingresses_routes"].append(
+                    {
+                        "name": f"{ns}/{name}",
+                        "type": "Route",
+                        "url": f"{protocol}://{host}{path}",
+                        "backend": route.get("spec", {}).get("to", {}).get("name", "unknown"),
+                        "tls": bool(tls),
+                    }
+                )
     except subprocess.CalledProcessError:
         pass
 
@@ -140,10 +148,12 @@ def gather_recon_data(namespace=None, all_namespaces=False):
                 ns = sa.get("metadata", {}).get("namespace", namespace or "default")
                 secrets = sa.get("secrets", [])
                 if name != "default":  # Skip default SA unless it has extra secrets
-                    recon["service_accounts"].append({
-                        "name": f"{ns}/{name}",
-                        "secrets": len(secrets),
-                    })
+                    recon["service_accounts"].append(
+                        {
+                            "name": f"{ns}/{name}",
+                            "secrets": len(secrets),
+                        }
+                    )
     except subprocess.CalledProcessError:
         pass
 
@@ -160,10 +170,12 @@ def gather_recon_data(namespace=None, all_namespaces=False):
 
                 # Skip service account tokens
                 if "service-account-token" not in secret_type.lower():
-                    recon["secrets"].append({
-                        "name": f"{ns}/{name}",
-                        "type": secret_type,
-                    })
+                    recon["secrets"].append(
+                        {
+                            "name": f"{ns}/{name}",
+                            "type": secret_type,
+                        }
+                    )
     except subprocess.CalledProcessError:
         pass
 
@@ -212,37 +224,45 @@ def gather_recon_data(namespace=None, all_namespaces=False):
                         if "apache" in image_lower and "httpd" in image_lower:
                             recon["technologies"].add("Apache HTTP")
 
-                        recon["pods"].append({
-                            "name": f"{ns}/{name}",
-                            "image": image,
-                        })
+                        recon["pods"].append(
+                            {
+                                "name": f"{ns}/{name}",
+                                "image": image,
+                            }
+                        )
     except subprocess.CalledProcessError:
         pass
 
     # Generate attack surface summary
     if recon["exposed_services"]:
-        recon["attack_surface"].append({
-            "vector": "External Services",
-            "count": len(recon["exposed_services"]),
-            "risk": "HIGH",
-            "description": "LoadBalancer/NodePort services exposed to network",
-        })
+        recon["attack_surface"].append(
+            {
+                "vector": "External Services",
+                "count": len(recon["exposed_services"]),
+                "risk": "HIGH",
+                "description": "LoadBalancer/NodePort services exposed to network",
+            }
+        )
 
     if recon["ingresses_routes"]:
-        recon["attack_surface"].append({
-            "vector": "HTTP/HTTPS Endpoints",
-            "count": len(recon["ingresses_routes"]),
-            "risk": "HIGH",
-            "description": "Web applications accessible via Ingress/Route",
-        })
+        recon["attack_surface"].append(
+            {
+                "vector": "HTTP/HTTPS Endpoints",
+                "count": len(recon["ingresses_routes"]),
+                "risk": "HIGH",
+                "description": "Web applications accessible via Ingress/Route",
+            }
+        )
 
     if recon["secrets"]:
-        recon["attack_surface"].append({
-            "vector": "Secrets",
-            "count": len(recon["secrets"]),
-            "risk": "MEDIUM",
-            "description": "Kubernetes secrets that may contain credentials",
-        })
+        recon["attack_surface"].append(
+            {
+                "vector": "Secrets",
+                "count": len(recon["secrets"]),
+                "risk": "MEDIUM",
+                "description": "Kubernetes secrets that may contain credentials",
+            }
+        )
 
     return recon
 
@@ -264,16 +284,16 @@ def format_recon_report(recon, namespace_info, include_guidance=True, full_outpu
         return _format_recon_markdown(recon, namespace_info, include_guidance, full_output)
 
     report = f"""
-{'=' * 80}
+{"=" * 80}
 PENETRATION TESTING RECONNAISSANCE REPORT
-{'=' * 80}
+{"=" * 80}
 
 Target: {namespace_info}
-Date: {time.strftime('%Y-%m-%d %H:%M:%S')}
+Date: {time.strftime("%Y-%m-%d %H:%M:%S")}
 
-{'=' * 80}
+{"=" * 80}
 EXECUTIVE SUMMARY
-{'=' * 80}
+{"=" * 80}
 
 This report provides reconnaissance data for penetration testing of the target
 OpenShift/Kubernetes environment. Information is organized for efficient testing
@@ -289,9 +309,9 @@ Attack Surface Overview:
 
     # External Attack Surface
     report += f"""
-{'=' * 80}
+{"=" * 80}
 1. EXTERNAL ATTACK SURFACE
-{'=' * 80}
+{"=" * 80}
 
 These are the services and endpoints accessible from outside the cluster.
 Start your testing here for external penetration tests.
@@ -309,12 +329,12 @@ Start your testing here for external penetration tests.
 
             if include_guidance:
                 report += "\n   Testing Guidance:\n"
-                if svc['protocol'] == 'TCP':
+                if svc["protocol"] == "TCP":
                     report += f"   • Nmap: nmap -p {svc['endpoint'].split(':')[1] if ':' in svc['endpoint'] else 'PORT'} -sV -sC <target>\n"
                     report += f"   • Banner grab: nc -v {svc['endpoint'].replace(':', ' ')}\n"
-                report += f"   • Check for unauthenticated access\n"
-                report += f"   • Test default credentials\n"
-                report += f"   • Enumerate service version for CVEs\n"
+                report += "   • Check for unauthenticated access\n"
+                report += "   • Test default credentials\n"
+                report += "   • Enumerate service version for CVEs\n"
             report += "\n"
     else:
         report += "No LoadBalancer or NodePort services found.\n\n"
@@ -329,21 +349,21 @@ Start your testing here for external penetration tests.
 
             if include_guidance:
                 report += "\n   Testing Guidance:\n"
-                url = ing['url']
+                url = ing["url"]
                 report += f"   • Check auth: curl -sk {url} -v (look for OAuth proxy 403 vs unauthenticated 200)\n"
                 report += f"   • Test API: curl -sk {url}/api/v1/status/config\n"
                 report += f"   • Test metrics: curl -sk {url.rsplit('/', 1)[0]}/metrics\n"
                 report += f"   • Vulnerability scan: nuclei -u {url}\n"
-                if not ing['tls']:
-                    report += f"   • ⚠️  No TLS - traffic is unencrypted and sniffable\n"
-                backend = ing.get('backend', '').lower()
-                if 'prometheus' in backend:
+                if not ing["tls"]:
+                    report += "   • ⚠️  No TLS - traffic is unencrypted and sniffable\n"
+                backend = ing.get("backend", "").lower()
+                if "prometheus" in backend:
                     report += f"   • Prometheus-specific: curl -sk {url}/v1/query?query=up\n"
-                    report += f"   • Federation: curl -sk {url.rsplit('/', 1)[0]}/federate?match[]={{__name__=~\".+\"}}\n"
-                elif 'alertmanager' in backend:
+                    report += f'   • Federation: curl -sk {url.rsplit("/", 1)[0]}/federate?match[]={{__name__=~".+"}}\n'
+                elif "alertmanager" in backend:
                     report += f"   • Alertmanager-specific: curl -sk {url}/v2/alerts\n"
-                    report += f"   • Silence creation: test if unauthenticated POST to /api/v2/silences works\n"
-                elif 'thanos' in backend or 'querier' in backend:
+                    report += "   • Silence creation: test if unauthenticated POST to /api/v2/silences works\n"
+                elif "thanos" in backend or "querier" in backend:
                     report += f"   • Thanos-specific: curl -sk {url}/v1/query?query=up\n"
                     report += f"   • Store info: curl -sk {url.rsplit('/', 1)[0]}/api/v1/stores\n"
             report += "\n"
@@ -352,9 +372,9 @@ Start your testing here for external penetration tests.
 
     # Internal reconnaissance
     report += f"""
-{'=' * 80}
+{"=" * 80}
 2. INTERNAL RECONNAISSANCE
-{'=' * 80}
+{"=" * 80}
 
 Information about internal cluster resources. Useful after initial foothold.
 
@@ -375,14 +395,14 @@ Information about internal cluster resources. Useful after initial foothold.
 
             if len(recon["service_accounts"]) > 10:
                 report += f"  ... and {len(recon['service_accounts']) - 10} more\n"
-                report += f"  (Use --full-output to see all service accounts)\n"
+                report += "  (Use --full-output to see all service accounts)\n"
 
         if include_guidance:
             report += "\nTesting Guidance:\n"
             report += "  • Check which SA your pod uses: oc get pod <name> -o yaml | grep serviceAccount\n"
             report += "  • List SA permissions: oc auth can-i --list --as=system:serviceaccount:<ns>:<sa>\n"
             report += "  • SA token location: /var/run/secrets/kubernetes.io/serviceaccount/token\n"
-            report += "  • Test API access: curl -k -H \"Authorization: Bearer $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)\" https://kubernetes.default.svc/api/v1/namespaces\n"
+            report += '  • Test API access: curl -k -H "Authorization: Bearer $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)" https://kubernetes.default.svc/api/v1/namespaces\n'
         report += "\n"
 
     if recon.get("secrets"):
@@ -400,7 +420,7 @@ Information about internal cluster resources. Useful after initial foothold.
 
             if len(recon["secrets"]) > 15:
                 report += f"  ... and {len(recon['secrets']) - 15} more\n"
-                report += f"  (Use --full-output to see all secrets)\n"
+                report += "  (Use --full-output to see all secrets)\n"
 
         if include_guidance:
             report += "\nTesting Guidance:\n"
@@ -412,7 +432,7 @@ Information about internal cluster resources. Useful after initial foothold.
         report += "\n"
 
     if recon.get("technologies"):
-        report += f"## Detected Technologies\n\n"
+        report += "## Detected Technologies\n\n"
         for tech in sorted(recon["technologies"]):
             report += f"  • {tech}\n"
 
@@ -432,9 +452,9 @@ Information about internal cluster resources. Useful after initial foothold.
     # Penetration Testing Workflow
     if include_guidance:
         report += f"""
-{'=' * 80}
+{"=" * 80}
 3. OPERATOR & CLUSTER TESTING WORKFLOW
-{'=' * 80}
+{"=" * 80}
 
 Phase 1: External Attack Surface
 ---------------------------------
@@ -488,9 +508,9 @@ Phase 2: Post-Foothold (After Getting Pod Access)
    • Test egress: curl -s https://ifconfig.me (can you reach the internet?)
    • Extract ConfigMaps with credentials: oc get configmaps -o yaml
 
-{'=' * 80}
+{"=" * 80}
 4. OPENSHIFT/KUBERNETES TOOLS
-{'=' * 80}
+{"=" * 80}
 
 Cluster Testing:
   • oc / kubectl - CLI (oc preferred on OpenShift)
@@ -512,9 +532,9 @@ Post-Exploitation:
   • LinPEAS - Privilege escalation enumeration
   • pspy - Process monitoring without root
 
-{'=' * 80}
+{"=" * 80}
 5. REPORTING GUIDELINES
-{'=' * 80}
+{"=" * 80}
 
 For each vulnerability found, document:
 1. Title (e.g., "Unauthenticated Redis Access")
@@ -541,9 +561,9 @@ Evidence: [Screenshot of docker ps output showing host containers]
 Remediation: Remove privileged: true and remove Docker socket mount. Use
              Kubernetes API for container metrics instead.
 
-{'=' * 80}
+{"=" * 80}
 7. LEGAL AND ETHICAL CONSIDERATIONS
-{'=' * 80}
+{"=" * 80}
 
 ⚠️  IMPORTANT REMINDERS:
 
@@ -560,9 +580,9 @@ Unauthorized access to computer systems is illegal under:
 • Computer Misuse Act - UK
 • Similar laws in other jurisdictions
 
-{'=' * 80}
+{"=" * 80}
 END OF RECONNAISSANCE REPORT
-{'=' * 80}
+{"=" * 80}
 """
 
     return report
@@ -595,12 +615,14 @@ def _format_recon_markdown(recon, namespace_info, include_guidance=True, full_ou
         lines.append("| Service | Type | Endpoint | Protocol | Target Port |")
         lines.append("|---------|------|----------|----------|-------------|")
         for svc in recon["exposed_services"]:
-            lines.append(f"| {svc['name']} | {svc['type']} | `{svc['endpoint']}` | {svc['protocol']} | {svc['targetPort']} |")
+            lines.append(
+                f"| {svc['name']} | {svc['type']} | `{svc['endpoint']}` | {svc['protocol']} | {svc['targetPort']} |"
+            )
         lines.append("")
         if include_guidance:
             lines.append("**Testing Guidance:**\n")
             for svc in recon["exposed_services"][:3]:
-                port = svc['endpoint'].split(':')[1] if ':' in svc['endpoint'] else 'PORT'
+                port = svc["endpoint"].split(":")[1] if ":" in svc["endpoint"] else "PORT"
                 lines.append(f"- Nmap: `nmap -p {port} -sV -sC <target>`")
             lines.append("- Check for unauthenticated access")
             lines.append("- Test default credentials")
@@ -613,18 +635,18 @@ def _format_recon_markdown(recon, namespace_info, include_guidance=True, full_ou
         lines.append("| Name | URL | Backend | TLS |")
         lines.append("|------|-----|---------|-----|")
         for ing in recon["ingresses_routes"]:
-            tls_status = "Yes" if ing['tls'] else "**No** (HTTP only)"
+            tls_status = "Yes" if ing["tls"] else "**No** (HTTP only)"
             lines.append(f"| {ing['name']} | {ing['url']} | {ing['backend']} | {tls_status} |")
         lines.append("")
         if include_guidance:
             lines.append("**Testing Guidance:**\n")
             for ing in recon["ingresses_routes"][:3]:
-                url = ing['url']
+                url = ing["url"]
                 lines.append(f"- Auth check: `curl -sk {url} -v`")
                 lines.append(f"- API probe: `curl -sk {url}/api/v1/status/config`")
                 lines.append(f"- Metrics: `curl -sk {url.rsplit('/', 1)[0]}/metrics`")
-                if not ing['tls']:
-                    lines.append(f"- **No TLS** — traffic is unencrypted and sniffable")
+                if not ing["tls"]:
+                    lines.append("- **No TLS** — traffic is unencrypted and sniffable")
             lines.append("")
     else:
         lines.append("No Ingress or Route endpoints found.\n")
@@ -662,7 +684,7 @@ def _format_recon_markdown(recon, namespace_info, include_guidance=True, full_ou
             lines.append("- Decode: `echo '<value>' | base64 -d`\n")
 
     if recon.get("technologies") and include_guidance:
-        lines.append(f"#### Detected Technologies\n")
+        lines.append("#### Detected Technologies\n")
         for tech in sorted(recon["technologies"]):
             lines.append(f"- {tech}")
         lines.append("")
@@ -684,5 +706,3 @@ def _format_recon_markdown(recon, namespace_info, include_guidance=True, full_ou
         lines.append("3. Kubelet API: `curl -sk https://<node-ip>:10250/pods`\n")
 
     return "\n".join(lines)
-
-

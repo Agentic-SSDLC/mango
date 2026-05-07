@@ -5,15 +5,13 @@ by intercepting subprocess calls and returning fixture data from the
 vulnerable test operator.
 """
 
-import json
-import pytest
 from tests.mock_cluster import mock_cluster
 
 
 class TestPodScannerMocked:
     def test_scan_pod_security(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         summary, findings, warning = scan_pod_security(namespace="vuln-operator")
         json_result = convert_to_json(findings, "", "test")
@@ -28,16 +26,16 @@ class TestPodScannerMocked:
         assert "K8S-SEC-007" in rules, "Expected LatestTag"
 
     def test_scan_pod_security_operand(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         summary, findings, warning = scan_pod_security(namespace="vuln-workloads")
         json_result = convert_to_json(findings, "", "test")
         assert json_result["summary"]["total"] > 0
 
     def test_findings_have_compliance(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         json_result = convert_to_json(findings, "", "test")
@@ -49,8 +47,8 @@ class TestPodScannerMocked:
 
 class TestNetworkScannerMocked:
     def test_no_network_policies(self, mock_cluster):
-        from kubectl_recon.scanners.network import scan_network_policies
         from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.network import scan_network_policies
 
         _, findings, _ = scan_network_policies(namespace="vuln-operator")
         json_result = convert_to_json(findings, "", "test")
@@ -167,7 +165,7 @@ class TestReconScannerMocked:
         assert len(recon["exposed_services"]) > 0 or len(recon["ingresses_routes"]) > 0
 
     def test_format_recon_report(self, mock_cluster):
-        from kubectl_recon.scanners.recon import gather_recon_data, format_recon_report
+        from kubectl_recon.scanners.recon import format_recon_report, gather_recon_data
 
         recon = gather_recon_data(namespace="vuln-workloads")
         report = format_recon_report(recon, "vuln-workloads")
@@ -199,8 +197,12 @@ class TestOperatorScannerMocked:
 
     def test_blast_radius(self, mock_cluster):
         from kubectl_recon.scanners.operator import (
-            discover_operator, map_operator_rbac, discover_operator_crds,
-            discover_operator_webhooks, discover_operand_namespaces, assess_blast_radius,
+            assess_blast_radius,
+            discover_operand_namespaces,
+            discover_operator,
+            discover_operator_crds,
+            discover_operator_webhooks,
+            map_operator_rbac,
         )
 
         info = discover_operator("vuln-operator")
@@ -214,7 +216,9 @@ class TestOperatorScannerMocked:
 
     def test_generate_findings(self, mock_cluster):
         from kubectl_recon.scanners.operator import (
-            discover_operator, map_operator_rbac, generate_operator_findings,
+            discover_operator,
+            generate_operator_findings,
+            map_operator_rbac,
         )
 
         info = discover_operator("vuln-operator")
@@ -231,9 +235,9 @@ class TestOperatorScannerMocked:
 
 class TestVerificationMocked:
     def test_verify_pod_findings(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
-        from kubectl_recon.output.json_output import convert_to_json
         from kubectl_recon.analysis.verify import verify_findings
+        from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         json_result = convert_to_json(findings, "", "test")
@@ -248,9 +252,9 @@ class TestVerificationMocked:
 
 class TestAttackPathsMocked:
     def test_attack_paths_from_scan(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
-        from kubectl_recon.output.json_output import convert_to_json
         from kubectl_recon.analysis.attack_paths import build_attack_paths
+        from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         json_result = convert_to_json(findings, "", "test")
@@ -262,8 +266,8 @@ class TestAttackPathsMocked:
 
 class TestSARIFOutputMocked:
     def test_sarif_from_scan(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.sarif import convert_to_sarif
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         sarif = convert_to_sarif(findings, "", "test")
@@ -275,8 +279,8 @@ class TestSARIFOutputMocked:
 
 class TestEnhanceMocked:
     def test_enhance_findings_verbose(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.analysis.enhance import enhance_offline_findings
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         enhanced = enhance_offline_findings(findings, verbose=True)
@@ -285,8 +289,8 @@ class TestEnhanceMocked:
         assert "CRITICAL" in enhanced
 
     def test_enhance_findings_non_verbose(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.analysis.enhance import enhance_offline_findings
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         enhanced = enhance_offline_findings(findings, verbose=False)
@@ -301,8 +305,8 @@ class TestEnhanceMocked:
         assert enhanced == ""
 
     def test_check_fail_on_critical(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.analysis.enhance import check_fail_on_policy
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         should_fail, msg = check_fail_on_policy("CRITICAL", findings)
@@ -310,8 +314,8 @@ class TestEnhanceMocked:
         assert "CRITICAL" in msg
 
     def test_check_fail_on_low_threshold(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.analysis.enhance import check_fail_on_policy
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         should_fail, msg = check_fail_on_policy("LOW", findings)
@@ -328,8 +332,9 @@ class TestEnhanceMocked:
 
 class TestMetadataMocked:
     def test_collect_metadata(self, mock_cluster):
-        from kubectl_recon.output.metadata import collect_scan_metadata
         from types import SimpleNamespace
+
+        from kubectl_recon.output.metadata import collect_scan_metadata
 
         args = SimpleNamespace(
             namespace="vuln-operator",
@@ -360,8 +365,9 @@ class TestMetadataMocked:
         assert "1.34" in header
 
     def test_metadata_all_namespaces(self, mock_cluster):
-        from kubectl_recon.output.metadata import collect_scan_metadata
         from types import SimpleNamespace
+
+        from kubectl_recon.output.metadata import collect_scan_metadata
 
         args = SimpleNamespace(
             namespace=None,
@@ -375,14 +381,14 @@ class TestFullPipelineMocked:
     """Test the complete scan -> convert -> verify -> attack paths pipeline."""
 
     def test_full_pipeline(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
-        from kubectl_recon.scanners.network import scan_network_policies
-        from kubectl_recon.scanners.rbac import scan_rbac
-        from kubectl_recon.output.json_output import convert_to_json
-        from kubectl_recon.output.sarif import convert_to_sarif
-        from kubectl_recon.analysis.verify import verify_findings
         from kubectl_recon.analysis.attack_paths import build_attack_paths
         from kubectl_recon.analysis.enhance import check_fail_on_policy
+        from kubectl_recon.analysis.verify import verify_findings
+        from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.output.sarif import convert_to_sarif
+        from kubectl_recon.scanners.network import scan_network_policies
+        from kubectl_recon.scanners.pods import scan_pod_security
+        from kubectl_recon.scanners.rbac import scan_rbac
 
         # Scan
         _, pod_findings, _ = scan_pod_security(namespace="vuln-operator")
@@ -419,9 +425,7 @@ class TestActiveReconMocked:
     def test_dry_run(self, mock_cluster):
         from kubectl_recon.scanners.active import run_active_recon
 
-        summary, findings, warning = run_active_recon(
-            namespace="vuln-operator", dry_run=True
-        )
+        summary, findings, warning = run_active_recon(namespace="vuln-operator", dry_run=True)
         assert summary == ""
         assert all(len(v) == 0 for v in findings.values())
 
@@ -465,8 +469,8 @@ class TestClassifyMocked:
 
 class TestJSONOutputMocked:
     def test_convert_to_json_structure(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         result = convert_to_json(findings, "", "test")
@@ -476,8 +480,8 @@ class TestJSONOutputMocked:
         assert isinstance(result["findings"], list)
 
     def test_json_finding_fields(self, mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         result = convert_to_json(findings, "", "test")

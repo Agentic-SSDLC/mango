@@ -1,11 +1,11 @@
 """Scan metadata collection and formatting."""
 
 import json
-import time
 import subprocess
 import sys
 from datetime import datetime
-from kubectl_recon.constants import VERSION, OC
+
+from kubectl_recon.constants import OC, VERSION
 
 
 def collect_scan_metadata(args, scan_start):
@@ -19,9 +19,7 @@ def collect_scan_metadata(args, scan_start):
     }
 
     try:
-        out = subprocess.check_output(
-            [OC, "version", "-o", "json"], stderr=subprocess.DEVNULL
-        )
+        out = subprocess.check_output([OC, "version", "-o", "json"], stderr=subprocess.DEVNULL)
         version_info = json.loads(out)
         sv = version_info.get("serverVersion", {})
         metadata["cluster_version"] = f"{sv.get('major', '?')}.{sv.get('minor', '?')}"
@@ -29,9 +27,7 @@ def collect_scan_metadata(args, scan_start):
         metadata["cluster_version"] = "unknown"
 
     try:
-        out = subprocess.check_output(
-            [OC, "get", "nodes", "--no-headers"], stderr=subprocess.DEVNULL
-        )
+        out = subprocess.check_output([OC, "get", "nodes", "--no-headers"], stderr=subprocess.DEVNULL)
         metadata["node_count"] = len([l for l in out.decode().strip().splitlines() if l.strip()])
     except Exception:
         metadata["node_count"] = "unknown"
@@ -48,8 +44,8 @@ def format_metadata_header(metadata):
     """Format scan metadata as a markdown header block."""
     lines = [
         "## Scan Metadata\n",
-        f"| Field | Value |",
-        f"|-------|-------|",
+        "| Field | Value |",
+        "|-------|-------|",
         f"| Scanner | {metadata['scanner']} v{metadata['scanner_version']} |",
         f"| Scan Start | {metadata['scan_start']} |",
         f"| Scan End | {metadata['scan_end']} |",
@@ -60,5 +56,3 @@ def format_metadata_header(metadata):
         "",
     ]
     return "\n".join(lines)
-
-

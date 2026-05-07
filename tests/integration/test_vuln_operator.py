@@ -7,7 +7,9 @@ Tear down after: ./test-operator/teardown.sh
 import json
 import os
 import subprocess
+
 import pytest
+
 from conftest import requires_cluster
 
 OPERATOR_NS = "vuln-operator"
@@ -19,7 +21,8 @@ def _vuln_operator_deployed():
     try:
         result = subprocess.run(
             ["oc", "get", "deployment", "vuln-operator", "-n", OPERATOR_NS, "--no-headers"],
-            capture_output=True, timeout=10,
+            capture_output=True,
+            timeout=10,
         )
         return result.returncode == 0
     except Exception:
@@ -27,8 +30,7 @@ def _vuln_operator_deployed():
 
 
 requires_vuln_operator = pytest.mark.skipif(
-    not _vuln_operator_deployed(),
-    reason="Vulnerable test operator not deployed (run ./test-operator/deploy.sh)"
+    not _vuln_operator_deployed(), reason="Vulnerable test operator not deployed (run ./test-operator/deploy.sh)"
 )
 
 
@@ -38,8 +40,8 @@ class TestVulnOperatorFindings:
     """Test that the vulnerable operator triggers expected SARIF rules."""
 
     def test_pod_security_findings(self):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", f"Namespace: {OPERATOR_NS}")
@@ -54,8 +56,8 @@ class TestVulnOperatorFindings:
         assert "K8S-SEC-008" in rules_found, "Expected NoResourceLimits"
 
     def test_secret_in_env(self):
-        from kubectl_recon.scanners.pods import scan_pod_security
         from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
@@ -70,8 +72,8 @@ class TestVulnOperatorFindings:
         assert "AKIA" in summary or "Generic Password" in summary or "No sensitive" in summary
 
     def test_network_policy_missing(self):
-        from kubectl_recon.scanners.network import scan_network_policies
         from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.network import scan_network_policies
 
         _, findings, _ = scan_network_policies(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
@@ -80,15 +82,16 @@ class TestVulnOperatorFindings:
         assert "K8S-SEC-011" in rules_found, "Expected MissingNetworkPolicy"
 
     def test_rbac_findings(self):
-        from kubectl_recon.scanners.rbac import scan_rbac
         from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.rbac import scan_rbac
 
         _, findings, _ = scan_rbac(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
         rules_found = {f["rule_id"] for f in json_result["findings"]}
 
-        assert "K8S-SEC-031" in rules_found or "K8S-SEC-030" in rules_found, \
+        assert "K8S-SEC-031" in rules_found or "K8S-SEC-030" in rules_found, (
             "Expected ClusterAdminBinding or OverpermissionedSA"
+        )
 
 
 @requires_cluster
@@ -113,13 +116,18 @@ class TestVulnOperatorScanning:
 
         assert len(rbac["cluster_role_bindings"]) > 0, "Expected cluster role bindings"
         assert len(rbac["dangerous_permissions"]) > 0, "Expected dangerous permissions"
-        assert any(p["severity"] == "CRITICAL" for p in rbac["dangerous_permissions"]), \
+        assert any(p["severity"] == "CRITICAL" for p in rbac["dangerous_permissions"]), (
             "Expected CRITICAL dangerous permission"
+        )
 
     def test_operator_blast_radius(self):
         from kubectl_recon.scanners.operator import (
-            discover_operator, map_operator_rbac, discover_operator_crds,
-            discover_operator_webhooks, discover_operand_namespaces, assess_blast_radius,
+            assess_blast_radius,
+            discover_operand_namespaces,
+            discover_operator,
+            discover_operator_crds,
+            discover_operator_webhooks,
+            map_operator_rbac,
         )
 
         info = discover_operator(OPERATOR_NAME)
@@ -139,27 +147,31 @@ class TestVulnOperatorScanning:
 
         assert len(crds) > 0, "Expected CRD discovered via label heuristic"
         crd_names = [c["name"] for c in crds]
-        assert any("vulnapp" in n.lower() for n in crd_names), \
-            f"Expected vulnapps CRD, found: {crd_names}"
+        assert any("vulnapp" in n.lower() for n in crd_names), f"Expected vulnapps CRD, found: {crd_names}"
 
     def test_operand_namespace_discovery(self):
         from kubectl_recon.scanners.operator import (
-            discover_operator, discover_operator_crds, discover_operand_namespaces,
+            discover_operand_namespaces,
+            discover_operator,
+            discover_operator_crds,
         )
 
         info = discover_operator(OPERATOR_NAME)
         crds = discover_operator_crds(OPERATOR_NAME, info["namespace"], None)
         operand_ns = discover_operand_namespaces(crds, info["namespace"])
 
-        assert OPERAND_NS in operand_ns, \
-            f"Expected {OPERAND_NS} in operand namespaces, found: {operand_ns}"
+        assert OPERAND_NS in operand_ns, f"Expected {OPERAND_NS} in operand namespaces, found: {operand_ns}"
 
     def test_escalation_path_via_cr(self):
         """Verify the escalation path: user creates CR → operator acts with elevated SA."""
         from kubectl_recon.scanners.operator import (
-            discover_operator, map_operator_rbac, generate_operator_findings,
-            discover_operator_crds, discover_operator_webhooks,
-            discover_operand_namespaces, assess_blast_radius,
+            assess_blast_radius,
+            discover_operand_namespaces,
+            discover_operator,
+            discover_operator_crds,
+            discover_operator_webhooks,
+            generate_operator_findings,
+            map_operator_rbac,
         )
 
         info = discover_operator(OPERATOR_NAME)
@@ -170,7 +182,9 @@ class TestVulnOperatorScanning:
         info["operand_namespaces"] = discover_operand_namespaces(info["crds_owned"], info["namespace"])
         info["rbac_drift"] = []
         info["supply_chain"] = {}
-        info["blast_radius"] = assess_blast_radius(rbac, info["crds_owned"], info["webhooks"], info["operand_namespaces"])
+        info["blast_radius"] = assess_blast_radius(
+            rbac, info["crds_owned"], info["webhooks"], info["operand_namespaces"]
+        )
 
         findings = generate_operator_findings(info)
         all_findings = []
@@ -181,8 +195,9 @@ class TestVulnOperatorScanning:
         # This means any user who can create VulnApp CRs triggers the operator
         # to act with cluster-admin, creating an escalation path
         assert len(all_findings) > 0, "Expected operator findings"
-        assert any("RBAC" in f or "secret" in f.lower() or "wildcard" in f.lower() for f in all_findings), \
+        assert any("RBAC" in f or "secret" in f.lower() or "wildcard" in f.lower() for f in all_findings), (
             "Expected RBAC/secret/wildcard findings showing escalation capability"
+        )
 
 
 @requires_cluster
@@ -191,9 +206,9 @@ class TestVulnOperatorVerification:
     """Test verification against the vulnerable operator."""
 
     def test_verify_confirms_privileged(self):
-        from kubectl_recon.scanners.pods import scan_pod_security
-        from kubectl_recon.output.json_output import convert_to_json
         from kubectl_recon.analysis.verify import verify_findings
+        from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
@@ -204,9 +219,9 @@ class TestVulnOperatorVerification:
             assert verified[0]["verification_status"] == "CONFIRMED"
 
     def test_verify_rbac_findings(self):
-        from kubectl_recon.scanners.rbac import scan_rbac
-        from kubectl_recon.output.json_output import convert_to_json
         from kubectl_recon.analysis.verify import verify_findings
+        from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.rbac import scan_rbac
 
         _, findings, _ = scan_rbac(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
@@ -222,29 +237,27 @@ class TestVulnOperatorAttackPaths:
     """Test attack path chaining against the vulnerable operator."""
 
     def test_attack_paths_detected(self):
-        from kubectl_recon.scanners.pods import scan_pod_security
-        from kubectl_recon.output.json_output import convert_to_json
         from kubectl_recon.analysis.attack_paths import build_attack_paths
+        from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
         paths = build_attack_paths(json_result["findings"])
 
         assert len(paths) > 0, "Expected at least one attack path"
-        assert any("Container Escape" in p["title"] for p in paths), \
-            "Expected container escape attack path"
+        assert any("Container Escape" in p["title"] for p in paths), "Expected container escape attack path"
 
     def test_cluster_admin_path(self):
-        from kubectl_recon.scanners.rbac import scan_rbac
-        from kubectl_recon.output.json_output import convert_to_json
         from kubectl_recon.analysis.attack_paths import build_attack_paths
+        from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.rbac import scan_rbac
 
         _, findings, _ = scan_rbac(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
         paths = build_attack_paths(json_result["findings"])
 
-        assert any("Cluster Admin" in p["title"] for p in paths), \
-            "Expected cluster admin attack path"
+        assert any("Cluster Admin" in p["title"] for p in paths), "Expected cluster admin attack path"
 
 
 @requires_cluster
@@ -254,13 +267,26 @@ class TestVulnOperatorCLI:
 
     def test_full_scan_all_formats(self):
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmpdir:
             base = os.path.join(tmpdir, "vuln")
             result = subprocess.run(
-                ["python3", "kubectl-recon.py", "--operator", OPERATOR_NAME,
-                 "--offline-only", "--verify", "--attack-paths",
-                 "--format", "all", "-o", base],
-                capture_output=True, text=True, timeout=300,
+                [
+                    "python3",
+                    "kubectl-recon.py",
+                    "--operator",
+                    OPERATOR_NAME,
+                    "--offline-only",
+                    "--verify",
+                    "--attack-paths",
+                    "--format",
+                    "all",
+                    "-o",
+                    base,
+                ],
+                capture_output=True,
+                text=True,
+                timeout=300,
             )
             assert result.returncode == 0
 
@@ -278,6 +304,7 @@ class TestVulnOperatorCLI:
 
     def test_mcp_analyze(self):
         from mcp_server import analyze
+
         result = json.loads(analyze(namespace=OPERATOR_NS))
 
         assert result["data"]["scan_results"]["total_findings"] > 10

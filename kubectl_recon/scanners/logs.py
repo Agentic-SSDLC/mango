@@ -6,8 +6,9 @@ import random
 import re
 import subprocess
 import sys
-from kubectl_recon.constants import OC, DEFAULT_LOG_PATTERNS
+
 from kubectl_recon.config import load_custom_patterns
+from kubectl_recon.constants import DEFAULT_LOG_PATTERNS, OC
 
 
 def _scan_single_pod_logs(pod, compiled_patterns, log_tail):
@@ -28,7 +29,9 @@ def _scan_single_pod_logs(pod, compiled_patterns, log_tail):
     try:
         log_cmd = [OC, "logs", pod_name, "-n", pod_ns, "--all-containers=true", f"--tail={log_tail}"]
         # Suppress stderr to keep output clean if a container fails
-        log_output = subprocess.check_output(log_cmd, stderr=subprocess.DEVNULL, timeout=30).decode("utf-8", errors="ignore")
+        log_output = subprocess.check_output(log_cmd, stderr=subprocess.DEVNULL, timeout=30).decode(
+            "utf-8", errors="ignore"
+        )
 
         # Check patterns
         pod_findings = set()
@@ -44,7 +47,9 @@ def _scan_single_pod_logs(pod, compiled_patterns, log_tail):
         return None
 
 
-def scan_logs(namespace=None, all_namespaces=False, custom_patterns_file=None, log_tail=50, parallel_workers=10, max_pods=0):
+def scan_logs(
+    namespace=None, all_namespaces=False, custom_patterns_file=None, log_tail=50, parallel_workers=10, max_pods=0
+):
     """
     Offline Logic: Scans recent logs of all pods for sensitive regex patterns.
     Returns: (summary_string, list_of_checked_patterns, warning_message)
@@ -85,7 +90,11 @@ def scan_logs(namespace=None, all_namespaces=False, custom_patterns_file=None, l
         if "forbidden" in error_msg.lower() or "unauthorized" in error_msg.lower():
             warning = "⚠️  WARNING: Insufficient permissions to list pods for log scanning."
             print(warning, file=sys.stderr)
-            return "Error: Unable to list pods for log scanning (insufficient permissions).", checked_patterns_list, warning
+            return (
+                "Error: Unable to list pods for log scanning (insufficient permissions).",
+                checked_patterns_list,
+                warning,
+            )
         return "Error: Unable to list pods for log scanning.", checked_patterns_list, None
 
     # Apply sampling if max_pods is set
@@ -107,8 +116,7 @@ def scan_logs(namespace=None, all_namespaces=False, custom_patterns_file=None, l
     with concurrent.futures.ThreadPoolExecutor(max_workers=parallel_workers) as executor:
         # Submit all pod scanning jobs
         future_to_pod = {
-            executor.submit(_scan_single_pod_logs, pod, compiled_patterns, log_tail): pod
-            for pod in running_pods
+            executor.submit(_scan_single_pod_logs, pod, compiled_patterns, log_tail): pod for pod in running_pods
         }
 
         # Collect results as they complete
@@ -136,5 +144,3 @@ def scan_logs(namespace=None, all_namespaces=False, custom_patterns_file=None, l
     summary += "\n(Note: Raw log data was NOT sent to the AI. Only these metadata findings are included.)"
 
     return summary, checked_patterns_list, None
-
-

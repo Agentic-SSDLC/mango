@@ -48,7 +48,13 @@ def classify_finding(message):
         return "K8S-SEC-032"
     elif ("BIND " in msg_upper or "IMPERSONATE" in msg_upper or "ESCALATE" in msg_upper) and "RBAC" in msg_upper:
         return "K8S-SEC-033"
-    elif "OVERPERMISSION" in msg_upper or ("SA " in msg_upper and "DANGEROUS" in msg_upper) or ("SA " in msg_upper and "SECRET" in msg_upper and "ACCESS" in msg_upper) or ("SA " in msg_upper and "EXEC" in msg_upper) or ("SA " in msg_upper and "WILDCARD" in msg_upper):
+    elif (
+        "OVERPERMISSION" in msg_upper
+        or ("SA " in msg_upper and "DANGEROUS" in msg_upper)
+        or ("SA " in msg_upper and "SECRET" in msg_upper and "ACCESS" in msg_upper)
+        or ("SA " in msg_upper and "EXEC" in msg_upper)
+        or ("SA " in msg_upper and "WILDCARD" in msg_upper)
+    ):
         return "K8S-SEC-030"
     elif "METADATA SERVICE" in msg_upper or "169.254.169.254" in message:
         return "K8S-SEC-020"
@@ -140,5 +146,3 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-028": "SidecarBypass",
     "K8S-SEC-029": "OperatorCRDExposure",
 }
-
-

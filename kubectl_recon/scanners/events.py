@@ -1,9 +1,10 @@
 """Cluster event monitoring."""
 
 import json
-import sys
 import subprocess
+import sys
 from collections import Counter
+
 from kubectl_recon.constants import OC
 
 
@@ -12,7 +13,7 @@ def get_event_summary(namespace=None, all_namespaces=False):
     Offline Logic: Fetches 'Warning' type events and summarizes them.
     Returns: (summary_text, warning_message)
     """
-    print(f"⚡ Running offline analysis on cluster events...", file=sys.stderr)
+    print("⚡ Running offline analysis on cluster events...", file=sys.stderr)
     cmd = [OC, "get", "events", "--field-selector", "type=Warning", "-o", "json"]
     if all_namespaces:
         cmd.append("--all-namespaces")
@@ -63,5 +64,3 @@ def get_event_summary(namespace=None, all_namespaces=False):
         summary_text += f"- {key}: {count} occurrences\n"
     summary_text += "\nRecent Sample Messages:\n" + "\n".join(list(set(detailed_samples)))
     return summary_text, None
-
-

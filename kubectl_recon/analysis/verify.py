@@ -4,12 +4,20 @@ import json
 import re
 import subprocess
 import sys
+
 from kubectl_recon.constants import OC
 
-
-ACTIVE_RECON_CONFIRMED_RULES = {'K8S-SEC-020', 'K8S-SEC-026', 'K8S-SEC-024', 'K8S-SEC-027', 'K8S-SEC-028', 'K8S-SEC-025', 'K8S-SEC-022'}
-RBAC_VERIFIABLE_RULES = {'K8S-SEC-031', 'K8S-SEC-033', 'K8S-SEC-032', 'K8S-SEC-030'}
-POD_SPEC_VERIFIABLE_RULES = {'K8S-SEC-001', 'K8S-SEC-002', 'K8S-SEC-003'}
+ACTIVE_RECON_CONFIRMED_RULES = {
+    "K8S-SEC-020",
+    "K8S-SEC-026",
+    "K8S-SEC-024",
+    "K8S-SEC-027",
+    "K8S-SEC-028",
+    "K8S-SEC-025",
+    "K8S-SEC-022",
+}
+RBAC_VERIFIABLE_RULES = {"K8S-SEC-031", "K8S-SEC-033", "K8S-SEC-032", "K8S-SEC-030"}
+POD_SPEC_VERIFIABLE_RULES = {"K8S-SEC-001", "K8S-SEC-002", "K8S-SEC-003"}
 
 
 def _extract_sa_from_finding(finding):
@@ -43,8 +51,7 @@ def _verify_rbac_finding(rule_id, namespace, sa_name):
     }
     for verb, resource in checks.get(rule_id, []):
         try:
-            cmd = [OC, "auth", "can-i", verb, resource,
-                   f"--as=system:serviceaccount:{namespace}:{sa_name}"]
+            cmd = [OC, "auth", "can-i", verb, resource, f"--as=system:serviceaccount:{namespace}:{sa_name}"]
             output = subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=10)
             if "yes" in output.decode().lower():
                 return "CONFIRMED", f"{OC} auth can-i {verb} {resource} --as=...:{sa_name} = yes"
@@ -87,7 +94,15 @@ def _verify_pod_spec(rule_id, namespace, pod_name):
         return "POTENTIAL", f"Verification error: {str(e)[:50]}"
 
 
-ACTIVE_RECON_CONFIRMED_RULES = {"K8S-SEC-020", "K8S-SEC-022", "K8S-SEC-024", "K8S-SEC-025", "K8S-SEC-026", "K8S-SEC-027", "K8S-SEC-028"}
+ACTIVE_RECON_CONFIRMED_RULES = {
+    "K8S-SEC-020",
+    "K8S-SEC-022",
+    "K8S-SEC-024",
+    "K8S-SEC-025",
+    "K8S-SEC-026",
+    "K8S-SEC-027",
+    "K8S-SEC-028",
+}
 
 RBAC_VERIFIABLE_RULES = {"K8S-SEC-030", "K8S-SEC-031", "K8S-SEC-032", "K8S-SEC-033"}
 
@@ -102,7 +117,7 @@ def verify_findings(findings, namespace=None):
 
     print(f"\n🔍 Verifying {len(findings)} findings...", file=sys.stderr)
 
-    for i, finding in enumerate(findings):
+    for finding in findings:
         result = dict(finding)
         rule = finding.get("rule_id", "")
         ns = finding.get("namespace", namespace or "default")
@@ -235,5 +250,3 @@ ATTACK_PATH_TEMPLATES = [
         ],
     },
 ]
-
-

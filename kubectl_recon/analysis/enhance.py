@@ -1,7 +1,7 @@
 """Finding enhancement and policy checking."""
 
-from kubectl_recon.constants import FINDING_EXPLANATIONS, COMPLIANCE_MAP, SEVERITY_ORDER
 from kubectl_recon.analysis.compliance import get_compliance_context
+from kubectl_recon.constants import COMPLIANCE_MAP, FINDING_EXPLANATIONS, SEVERITY_ORDER
 from kubectl_recon.output.classify import classify_finding
 
 
@@ -64,7 +64,7 @@ def enhance_offline_findings(findings, verbose=False):
                             if ref and ref["title"] not in [r["title"] for r in ctrl_refs]:
                                 ctrl_refs.append(ref)
                     if ctrl_refs:
-                        enhanced += f"  📋 Compliance:\n"
+                        enhanced += "  📋 Compliance:\n"
                         for ref in ctrl_refs[:4]:
                             enhanced += f"     - {ref['framework']}: {ref['title']} ({ref['url']})\n"
 
@@ -124,5 +124,3 @@ def check_fail_on_policy(threshold, pod_security_findings, log_summary=None):
         parts = [f"{c} {s}" for s, c in sorted(counts.items(), key=lambda x: SEVERITY_ORDER.index(x[0]), reverse=True)]
         return True, f"Policy violation (--fail-on {threshold}): {', '.join(parts)} finding(s)"
     return False, ""
-
-

@@ -14,7 +14,10 @@ class TestConvertToSarif:
     def test_findings_converted(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod[c]: PRIVILEGED container - test"],
-            "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": [],
+            "HIGH": [],
+            "MEDIUM": [],
+            "LOW": [],
+            "INFO": [],
         }
         result = convert_to_sarif(findings, "", "Namespace: test")
         assert len(result["runs"][0]["results"]) == 1
@@ -37,6 +40,7 @@ class TestConvertToSarif:
 
     def test_tool_version(self):
         from kubectl_recon.constants import VERSION
+
         result = convert_to_sarif({}, "", "test")
         driver = result["runs"][0]["tool"]["driver"]
         assert driver["name"] == "kubectl-recon"

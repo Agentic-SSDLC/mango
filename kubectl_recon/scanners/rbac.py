@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+
 from kubectl_recon.constants import OC
 
 
@@ -106,9 +107,7 @@ def scan_rbac(namespace=None, all_namespaces=False):
                 verbs = rule.get("verbs", [])
 
                 if any(r in resources for r in ["pods/exec", "pods/attach"]):
-                    findings["HIGH"].append(
-                        f"⚠️  {sa_id}: SA has pod exec/attach access via role '{role_name}'"
-                    )
+                    findings["HIGH"].append(f"⚠️  {sa_id}: SA has pod exec/attach access via role '{role_name}'")
                     break
 
             for rule in rules:
@@ -158,5 +157,3 @@ def scan_rbac(namespace=None, all_namespaces=False):
 
 
 DEFAULT_RECON_IMAGE = "alpine/curl:latest"
-
-

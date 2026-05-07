@@ -1,6 +1,6 @@
 """Tests for compliance context building."""
 
-from kubectl_recon.analysis.compliance import get_compliance_context, build_compliance_context
+from kubectl_recon.analysis.compliance import build_compliance_context, get_compliance_context
 
 
 class TestGetComplianceContext:
@@ -30,7 +30,10 @@ class TestBuildComplianceContext:
     def test_with_findings(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod: PRIVILEGED container"],
-            "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": [],
+            "HIGH": [],
+            "MEDIUM": [],
+            "LOW": [],
+            "INFO": [],
         }
         context = build_compliance_context(findings)
         assert "K8S-SEC-001" in context
@@ -45,7 +48,10 @@ class TestBuildComplianceContext:
     def test_filters_to_relevant_rules(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod: Uses HOST NETWORK"],
-            "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": [],
+            "HIGH": [],
+            "MEDIUM": [],
+            "LOW": [],
+            "INFO": [],
         }
         context = build_compliance_context(findings)
         assert "K8S-SEC-002" in context

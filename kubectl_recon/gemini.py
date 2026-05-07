@@ -4,12 +4,10 @@ import json
 import random
 import sys
 import time
-import urllib.request
 import urllib.error
-from kubectl_recon.constants import OC, FINDING_DETAILS, SARIF_RULE_NAMES
+import urllib.request
+
 from kubectl_recon.analysis.compliance import build_compliance_context
-from kubectl_recon.output.classify import classify_finding
-from kubectl_recon.output.json_output import convert_to_json
 
 
 def query_gemini_pods_only(api_key, model, pod_security_summary, pod_security_findings, namespace_info):
@@ -159,7 +157,9 @@ def query_gemini(
     elif pod_security_summary:
         pod_scan_appendix = "* **Pod Security Scan:** A pod security scan was attempted but yielded no issues or encountered errors (see above for details)."
     else:
-        pod_scan_appendix = "* **Pod Security Scan:** Offline pod security scanning was **NOT performed** during this audit run."
+        pod_scan_appendix = (
+            "* **Pod Security Scan:** Offline pod security scanning was **NOT performed** during this audit run."
+        )
 
     # Add information about skipped resources
     if skipped_resources:
@@ -306,8 +306,6 @@ These files represent the current state of the cluster's configuration."
     structured_findings = ""
     if pod_security_summary:
         try:
-            from kubectl_recon.output.classify import parse_finding_location
-            from collections import defaultdict
             findings_by_sev = {}
             for line in pod_security_summary.split("\n"):
                 for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
@@ -364,5 +362,3 @@ These files represent the current state of the cluster's configuration."
                 return f"API Error: {e.code} {e.reason}"
 
     return "Error: Failed to query Gemini API after multiple retries."
-
-

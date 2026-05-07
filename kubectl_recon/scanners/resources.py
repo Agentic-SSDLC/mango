@@ -3,7 +3,8 @@
 import json
 import subprocess
 import sys
-from kubectl_recon.constants import OC, CLUSTER_RESOURCES
+
+from kubectl_recon.constants import CLUSTER_RESOURCES, OC
 
 IGNORED_RESOURCES = ["events", "endpoints", "endpointslices", "componentstatuses", "apiservices"]
 
@@ -26,7 +27,7 @@ def get_namespaced_resources(namespace=None, all_namespaces=False):
         sys.exit(1)
 
     joined_resources = ",".join(resource_types)
-    print(f"📦 Fetching namespaced resource data...", file=sys.stderr)
+    print("📦 Fetching namespaced resource data...", file=sys.stderr)
     skipped = {}
 
     try:
@@ -53,8 +54,8 @@ def get_namespaced_resources(namespace=None, all_namespaces=False):
 
         # Check if it's a permission error
         if "forbidden" in error_msg.lower() or "unauthorized" in error_msg.lower():
-            print(f"⚠️  WARNING: Insufficient permissions for some namespaced resources.", file=sys.stderr)
-            print(f"   Attempting to fetch resources individually...", file=sys.stderr)
+            print("⚠️  WARNING: Insufficient permissions for some namespaced resources.", file=sys.stderr)
+            print("   Attempting to fetch resources individually...", file=sys.stderr)
 
             # Try fetching resources individually to get what we can
             all_items = []
@@ -85,7 +86,10 @@ def get_namespaced_resources(namespace=None, all_namespaces=False):
                         skipped[resource_type] = f"Error: {inner_error[:100]}"
 
             if skipped:
-                print(f"   ⚠️  Could not access {len(skipped)} resource type(s): {', '.join(list(skipped.keys())[:5])}", file=sys.stderr)
+                print(
+                    f"   ⚠️  Could not access {len(skipped)} resource type(s): {', '.join(list(skipped.keys())[:5])}",
+                    file=sys.stderr,
+                )
 
             return all_items, skipped
         else:
@@ -98,7 +102,7 @@ def get_cluster_resources(related_namespace=None):
     Fetches cluster-scoped resources with smart RBAC filtering.
     Returns: (items_list, skipped_resources_dict)
     """
-    print(f"🌐 Attempting to fetch cluster-scoped security resources...", file=sys.stderr)
+    print("🌐 Attempting to fetch cluster-scoped security resources...", file=sys.stderr)
     joined_resources = ",".join(CLUSTER_RESOURCES)
     skipped = {}
 
@@ -121,9 +125,9 @@ def get_cluster_resources(related_namespace=None):
 
         # Check if it's a permission error
         if "forbidden" in error_output.lower() or "unauthorized" in error_output.lower():
-            print(f"⚠️  WARNING: Insufficient permissions for cluster-scoped resources.", file=sys.stderr)
+            print("⚠️  WARNING: Insufficient permissions for cluster-scoped resources.", file=sys.stderr)
             print(f"   This audit will be incomplete. Missing: {', '.join(CLUSTER_RESOURCES)}", file=sys.stderr)
-            print(f"   💡 TIP: Use --no-cluster-scope flag for namespace-only audits", file=sys.stderr)
+            print("   💡 TIP: Use --no-cluster-scope flag for namespace-only audits", file=sys.stderr)
             skipped = {res: "Insufficient permissions" for res in CLUSTER_RESOURCES}
         else:
             print(f"⚠️  WARNING: Failed to fetch cluster resources: {error_output}", file=sys.stderr)
@@ -195,5 +199,3 @@ def sanitize_data(items):
 
         cleaned_items.append(item)
     return cleaned_items
-
-

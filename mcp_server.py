@@ -8,27 +8,36 @@ from datetime import datetime
 
 from mcp.server.fastmcp import FastMCP
 
-# Import from the package
-from kubectl_recon.constants import VERSION, OC
-from kubectl_recon.scanners.pods import scan_pod_security as _scan_pod_security
-from kubectl_recon.scanners.logs import scan_logs as _scan_logs
-from kubectl_recon.scanners.network import scan_network_policies as _scan_network_policies, scan_psa_labels as _scan_psa_labels, scan_scc_usage as _scan_scc_usage
-from kubectl_recon.scanners.rbac import scan_rbac as _scan_rbac
-from kubectl_recon.scanners.events import get_event_summary as _get_event_summary
-from kubectl_recon.scanners.active import run_active_recon as _run_active_recon
-from kubectl_recon.scanners.recon import gather_recon_data as _gather_recon_data
-from kubectl_recon.scanners.operator import (
-    get_csv_data, discover_operator, map_operator_rbac,
-    discover_operator_crds, discover_operator_webhooks,
-    discover_operand_namespaces, detect_rbac_drift,
-    assess_blast_radius, generate_operator_findings, format_operator_report,
-)
-from kubectl_recon.output.json_output import convert_to_json
-from kubectl_recon.output.sarif import convert_to_sarif
-from kubectl_recon.analysis.compliance import build_compliance_context
-from kubectl_recon.analysis.verify import verify_findings
 from kubectl_recon.analysis.attack_paths import build_attack_paths
+from kubectl_recon.analysis.compliance import build_compliance_context
 from kubectl_recon.analysis.enhance import check_fail_on_policy
+from kubectl_recon.analysis.verify import verify_findings
+
+# Import from the package
+from kubectl_recon.constants import OC, VERSION
+from kubectl_recon.output.json_output import convert_to_json
+from kubectl_recon.scanners.active import run_active_recon as _run_active_recon
+from kubectl_recon.scanners.events import get_event_summary as _get_event_summary
+from kubectl_recon.scanners.logs import scan_logs as _scan_logs
+from kubectl_recon.scanners.network import scan_network_policies as _scan_network_policies
+from kubectl_recon.scanners.network import scan_psa_labels as _scan_psa_labels
+from kubectl_recon.scanners.network import scan_scc_usage as _scan_scc_usage
+from kubectl_recon.scanners.operator import (
+    assess_blast_radius,
+    detect_rbac_drift,
+    discover_operand_namespaces,
+    discover_operator,
+    discover_operator_crds,
+    discover_operator_webhooks,
+    format_operator_report,
+    generate_operator_findings,
+    get_csv_data,
+    map_operator_rbac,
+)
+from kubectl_recon.scanners.pods import scan_pod_security as _scan_pod_security
+from kubectl_recon.scanners.rbac import scan_rbac as _scan_rbac
+from kubectl_recon.scanners.recon import gather_recon_data as _gather_recon_data
+from kubectl_recon.scanners.resources import get_cluster_resources, get_namespaced_resources
 
 mcp = FastMCP(
     name="kubectl-recon",
@@ -66,17 +75,13 @@ def _collect_metadata(namespace: str | None, all_namespaces: bool) -> dict:
         "scope": _namespace_info(namespace, all_namespaces),
     }
     try:
-        out = subprocess.check_output(
-            [OC, "version", "-o", "json"], stderr=subprocess.DEVNULL
-        )
+        out = subprocess.check_output([OC, "version", "-o", "json"], stderr=subprocess.DEVNULL)
         sv = json.loads(out).get("serverVersion", {})
         meta["cluster_version"] = f"{sv.get('major', '?')}.{sv.get('minor', '?')}"
     except Exception:
         meta["cluster_version"] = "unknown"
     try:
-        out = subprocess.check_output(
-            [OC, "get", "nodes", "--no-headers"], stderr=subprocess.DEVNULL
-        )
+        out = subprocess.check_output([OC, "get", "nodes", "--no-headers"], stderr=subprocess.DEVNULL)
         meta["node_count"] = len([l for l in out.decode().strip().splitlines() if l.strip()])
     except Exception:
         meta["node_count"] = "unknown"
@@ -89,12 +94,16 @@ def _finalize_metadata(meta: dict) -> dict:
 
 
 def _make_envelope(tool_name: str, data: dict, metadata: dict, warnings: list) -> str:
-    return json.dumps({
-        "tool": tool_name,
-        "metadata": _finalize_metadata(metadata),
-        "data": data,
-        "warnings": [w for w in warnings if w],
-    }, indent=2, default=str)
+    return json.dumps(
+        {
+            "tool": tool_name,
+            "metadata": _finalize_metadata(metadata),
+            "data": data,
+            "warnings": [w for w in warnings if w],
+        },
+        indent=2,
+        default=str,
+    )
 
 
 def _parse_log_exposures(summary: str) -> list[dict]:
@@ -108,11 +117,13 @@ def _parse_log_exposures(summary: str) -> list[dict]:
             pod = pod_ref
             if "/" in pod_ref:
                 namespace, pod = pod_ref.split("/", 1)
-            exposures.append({
-                "namespace": namespace,
-                "pod": pod,
-                "matched_patterns": patterns,
-            })
+            exposures.append(
+                {
+                    "namespace": namespace,
+                    "pod": pod,
+                    "matched_patterns": patterns,
+                }
+            )
     return exposures
 
 
@@ -240,19 +251,22 @@ def scan_network_policies(
     warnings = []
 
     netpol_summary, netpol_findings, netpol_warning = _scan_network_policies(
-        namespace=namespace, all_namespaces=all_namespaces,
+        namespace=namespace,
+        all_namespaces=all_namespaces,
     )
     if netpol_warning:
         warnings.append(netpol_warning)
 
     psa_summary, psa_findings, psa_warning = _scan_psa_labels(
-        namespace=namespace, all_namespaces=all_namespaces,
+        namespace=namespace,
+        all_namespaces=all_namespaces,
     )
     if psa_warning:
         warnings.append(psa_warning)
 
     scc_summary, scc_findings, scc_warning = _scan_scc_usage(
-        namespace=namespace, all_namespaces=all_namespaces,
+        namespace=namespace,
+        all_namespaces=all_namespaces,
     )
     if scc_warning:
         warnings.append(scc_warning)
@@ -292,7 +306,8 @@ def scan_rbac(
     warnings = []
 
     rbac_summary, rbac_findings, rbac_warning = _scan_rbac(
-        namespace=namespace, all_namespaces=all_namespaces,
+        namespace=namespace,
+        all_namespaces=all_namespaces,
     )
     if rbac_warning:
         warnings.append(rbac_warning)
@@ -511,7 +526,9 @@ def analyze(
         operator_info["rbac"] = rbac
         operator_info["crds_owned"] = discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
         operator_info["webhooks"] = discover_operator_webhooks(operator_name, operator_info["namespace"], csv_data)
-        operator_info["operand_namespaces"] = discover_operand_namespaces(operator_info["crds_owned"], operator_info["namespace"])
+        operator_info["operand_namespaces"] = discover_operand_namespaces(
+            operator_info["crds_owned"], operator_info["namespace"]
+        )
         if csv_data:
             operator_info["rbac_drift"] = detect_rbac_drift(csv_data, rbac)
             operator_info["csv_name"] = csv_data.get("metadata", {}).get("name")
@@ -575,8 +592,12 @@ def analyze(
 
     # Build recon data
     combined_recon = {
-        "exposed_services": [], "ingresses_routes": [], "service_accounts": [],
-        "secrets": [], "technologies": set(), "attack_surface": [],
+        "exposed_services": [],
+        "ingresses_routes": [],
+        "service_accounts": [],
+        "secrets": [],
+        "technologies": set(),
+        "attack_surface": [],
     }
     for ns in scan_namespaces:
         ns_recon = _gather_recon_data(namespace=ns)
@@ -753,7 +774,9 @@ def scan_operator(
     operator_info["rbac"] = rbac
     operator_info["crds_owned"] = discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
     operator_info["webhooks"] = discover_operator_webhooks(operator_name, operator_info["namespace"], csv_data)
-    operator_info["operand_namespaces"] = discover_operand_namespaces(operator_info["crds_owned"], operator_info["namespace"])
+    operator_info["operand_namespaces"] = discover_operand_namespaces(
+        operator_info["crds_owned"], operator_info["namespace"]
+    )
 
     if csv_data:
         operator_info["rbac_drift"] = detect_rbac_drift(csv_data, rbac)

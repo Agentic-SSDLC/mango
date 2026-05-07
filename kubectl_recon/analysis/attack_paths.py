@@ -1,6 +1,5 @@
 """Attack path chaining — correlate findings into exploitation sequences."""
 
-
 ATTACK_PATH_TEMPLATES = [
     {
         "name": "Container Escape via Privileged + Host Filesystem",
@@ -145,15 +144,17 @@ def build_attack_paths(findings):
                             step["finding_index"] = matching[si - 1][0]
                             step["rule_id"] = matching[si - 1][1].get("rule_id")
                         steps.append(step)
-                    paths.append({
-                        "id": f"AP-{path_id:03d}",
-                        "risk_score": template["risk"],
-                        "title": template["name"],
-                        "entry_point": pod_key,
-                        "impact": template["impact"],
-                        "steps": steps,
-                        "findings_involved": [i for i, _ in matching],
-                    })
+                    paths.append(
+                        {
+                            "id": f"AP-{path_id:03d}",
+                            "risk_score": template["risk"],
+                            "title": template["name"],
+                            "entry_point": pod_key,
+                            "impact": template["impact"],
+                            "steps": steps,
+                            "findings_involved": [i for i, _ in matching],
+                        }
+                    )
                     break
             else:
                 for pod_key, pod_findings in by_pod.items():
@@ -172,38 +173,45 @@ def build_attack_paths(findings):
                                     involved.append(idx)
                                     break
                             steps.append(step)
-                        paths.append({
-                            "id": f"AP-{path_id:03d}",
-                            "risk_score": template["risk"],
-                            "title": template["name"],
-                            "entry_point": pod_key,
-                            "impact": template["impact"],
-                            "steps": steps,
-                            "findings_involved": involved,
-                        })
+                        paths.append(
+                            {
+                                "id": f"AP-{path_id:03d}",
+                                "risk_score": template["risk"],
+                                "title": template["name"],
+                                "entry_point": pod_key,
+                                "impact": template["impact"],
+                                "steps": steps,
+                                "findings_involved": involved,
+                            }
+                        )
 
             if len(combo) > 1:
                 for ns, ns_rules in by_namespace.items():
-                    if all(r in ns_rules for r in combo) and not any(p["entry_point"].startswith(f"{ns}/") for p in paths if p["title"] == template["name"]):
+                    if all(r in ns_rules for r in combo) and not any(
+                        p["entry_point"].startswith(f"{ns}/") for p in paths if p["title"] == template["name"]
+                    ):
                         path_id += 1
                         involved = []
                         for i, f in enumerate(findings):
                             if f.get("namespace") == ns and f.get("rule_id") in combo:
                                 involved.append(i)
-                        steps = [{"step": si, "action": s.format(pod=f"{ns}/*", namespace=ns)} for si, s in enumerate(template["steps_template"], 1)]
-                        paths.append({
-                            "id": f"AP-{path_id:03d}",
-                            "risk_score": template["risk"],
-                            "title": f"{template['name']} (namespace-level)",
-                            "entry_point": f"{ns}/*",
-                            "impact": template["impact"],
-                            "steps": steps,
-                            "findings_involved": involved[:5],
-                        })
+                        steps = [
+                            {"step": si, "action": s.format(pod=f"{ns}/*", namespace=ns)}
+                            for si, s in enumerate(template["steps_template"], 1)
+                        ]
+                        paths.append(
+                            {
+                                "id": f"AP-{path_id:03d}",
+                                "risk_score": template["risk"],
+                                "title": f"{template['name']} (namespace-level)",
+                                "entry_point": f"{ns}/*",
+                                "impact": template["impact"],
+                                "steps": steps,
+                                "findings_involved": involved[:5],
+                            }
+                        )
 
     severity_order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
     paths.sort(key=lambda p: (severity_order.get(p["risk_score"], 9), -len(p["steps"])))
 
     return paths
-
-

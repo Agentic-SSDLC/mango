@@ -7,7 +7,6 @@ DEFAULT_CONFIG_PATH = "~/.kubectl-recon.yaml"
 DEFAULT_MODEL = "gemini-2.5-pro"
 ENV_API_KEY = "GEMINI_API_KEY"
 
-import shutil
 OC = "oc" if shutil.which("oc") else "kubectl"
 
 # Default regex patterns to scan logs for
@@ -143,7 +142,7 @@ FINDING_DETAILS = {
         "attack": "1. Attacker compromises application running in privileged container\n2. Uses device access to read/write raw disk or load kernel modules\n3. Escapes container to host with full root privileges\n4. Pivots to other containers and nodes via kubelet or container runtime",
         "remediation": "Remove privileged: true from the container securityContext. Use specific Linux capabilities instead of full privileged access. If host device access is truly required, mount only the specific device needed.",
         "yaml_insecure": "securityContext:\n  privileged: true",
-        "yaml_secure": "securityContext:\n  privileged: false\n  allowPrivilegeEscalation: false\n  capabilities:\n    drop: [\"ALL\"]",
+        "yaml_secure": 'securityContext:\n  privileged: false\n  allowPrivilegeEscalation: false\n  capabilities:\n    drop: ["ALL"]',
     },
     "K8S-SEC-002": {
         "title": "Host Network Access",
@@ -206,7 +205,7 @@ FINDING_DETAILS = {
         "description": "Sensitive data (passwords, API tokens, private keys) is set directly as a plain-text environment variable in the pod spec. Environment variables are visible in pod definitions, process listings, logs, and crash dumps.",
         "attack": "1. Attacker with pod read permissions runs: oc get pod <name> -o yaml\n2. All environment variables including secrets are visible in plaintext\n3. Or: attacker compromises the container and runs 'env' to list all secrets\n4. Stolen credentials enable lateral movement to databases, APIs, or cloud services",
         "remediation": "Store secrets in Kubernetes Secret objects and mount them as files, not environment variables. Rotate any secrets that were previously exposed as env vars.",
-        "yaml_insecure": "env:\n- name: DB_PASSWORD\n  value: \"supersecret123\"",
+        "yaml_insecure": 'env:\n- name: DB_PASSWORD\n  value: "supersecret123"',
         "yaml_secure": "env:\n- name: DB_PASSWORD\n  valueFrom:\n    secretKeyRef:\n      name: db-credentials\n      key: password",
     },
     "K8S-SEC-010": {
@@ -352,8 +351,8 @@ FINDING_DETAILS = {
         "description": "A ClusterRole or Role uses wildcard (*) for resources and/or verbs, granting access to all current and future API resources with all possible operations.",
         "attack": "1. Wildcard role grants access to resources that may be added in the future\n2. Attacker compromises SA bound to this role\n3. New CRDs or API resources are automatically accessible without RBAC update\n4. Security reviews cannot enumerate the actual access surface of a wildcard role",
         "remediation": "Replace wildcard permissions with explicit lists of resources and verbs. Audit which resources the service account actually uses (via audit logs) and restrict to those.",
-        "yaml_insecure": "rules:\n- apiGroups: [\"*\"]\n  resources: [\"*\"]\n  verbs: [\"*\"]",
-        "yaml_secure": "rules:\n- apiGroups: [\"\"]\n  resources: [\"pods\", \"services\"]\n  verbs: [\"get\", \"list\", \"watch\"]",
+        "yaml_insecure": 'rules:\n- apiGroups: ["*"]\n  resources: ["*"]\n  verbs: ["*"]',
+        "yaml_secure": 'rules:\n- apiGroups: [""]\n  resources: ["pods", "services"]\n  verbs: ["get", "list", "watch"]',
     },
     "K8S-SEC-033": {
         "title": "RBAC Escalation Permissions",
@@ -375,14 +374,22 @@ COMPLIANCE_MAP = {
         "cis_benchmark": ["5.2.1 - Minimize the admission of privileged containers"],
         "nist_800_190": ["CM-7 - Least Functionality", "SC-39 - Process Isolation"],
         "nsa_cisa": ["Section 3 - Pod Security: Containers should not run as privileged"],
-        "nist_800_53": ["AC-6(9) - Least Privilege: Log Use of Privileged Functions", "AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions", "CM-7(1) - Least Functionality: Periodic Review"],
+        "nist_800_53": [
+            "AC-6(9) - Least Privilege: Log Use of Privileged Functions",
+            "AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions",
+            "CM-7(1) - Least Functionality: Periodic Review",
+        ],
         "fedramp": ["AC-6(9) [Moderate, High]", "AC-6(10) [Moderate, High]", "CM-7(1) [Moderate, High]"],
     },
     "K8S-SEC-002": {
         "cis_benchmark": ["5.2.4 - Minimize the admission of containers with hostNetwork"],
         "nist_800_190": ["SC-7 - Boundary Protection", "CM-7 - Least Functionality"],
         "nsa_cisa": ["Section 3 - Pod Security: Restrict host network namespace sharing"],
-        "nist_800_53": ["SC-7 - Boundary Protection", "SC-7(5) - Deny by Default / Allow by Exception", "AC-4 - Information Flow Enforcement"],
+        "nist_800_53": [
+            "SC-7 - Boundary Protection",
+            "SC-7(5) - Deny by Default / Allow by Exception",
+            "AC-4 - Information Flow Enforcement",
+        ],
         "fedramp": ["SC-7 [Low, Moderate, High]", "AC-4 [Moderate, High]"],
     },
     "K8S-SEC-003": {
@@ -396,56 +403,90 @@ COMPLIANCE_MAP = {
         "cis_benchmark": ["5.2.6 - Minimize the admission of root containers"],
         "nist_800_190": ["AC-6 - Least Privilege", "CM-7 - Least Functionality"],
         "nsa_cisa": ["Section 3 - Pod Security: Containers should run as non-root user"],
-        "nist_800_53": ["AC-6 - Least Privilege", "AC-6(2) - Non-Privileged Access for Nonsecurity Functions", "CM-7(1) - Least Functionality: Periodic Review"],
+        "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-6(2) - Non-Privileged Access for Nonsecurity Functions",
+            "CM-7(1) - Least Functionality: Periodic Review",
+        ],
         "fedramp": ["AC-6 [Moderate, High]", "AC-6(2) [Moderate, High]"],
     },
     "K8S-SEC-005": {
         "cis_benchmark": ["5.2.5 - Minimize the admission of containers with allowPrivilegeEscalation"],
         "nist_800_190": ["AC-6 - Least Privilege"],
         "nsa_cisa": ["Section 3 - Pod Security: Prevent privilege escalation"],
-        "nist_800_53": ["AC-6 - Least Privilege", "AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions"],
+        "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions",
+        ],
         "fedramp": ["AC-6 [Moderate, High]", "AC-6(10) [Moderate, High]"],
     },
     "K8S-SEC-006": {
         "cis_benchmark": ["5.2.13 - Minimize the admission of containers with host path volumes"],
         "nist_800_190": ["SC-4 - Information in Shared System Resources", "SC-39 - Process Isolation"],
         "nsa_cisa": ["Section 3 - Pod Security: Restrict hostPath volume mounts"],
-        "nist_800_53": ["SC-4 - Information in Shared System Resources", "SC-28 - Protection of Information at Rest", "AC-3 - Access Enforcement"],
+        "nist_800_53": [
+            "SC-4 - Information in Shared System Resources",
+            "SC-28 - Protection of Information at Rest",
+            "AC-3 - Access Enforcement",
+        ],
         "fedramp": ["SC-4 [Moderate, High]", "SC-28 [Moderate, High]", "AC-3 [Low, Moderate, High]"],
     },
     "K8S-SEC-007": {
         "cis_benchmark": ["5.5.1 - Configure Image Provenance using ImagePolicyWebhook"],
         "nist_800_190": ["SI-7 - Software Integrity", "CM-2 - Baseline Configuration"],
         "nsa_cisa": ["Section 4 - Image Security: Use image digests instead of tags"],
-        "nist_800_53": ["SI-7 - Software, Firmware, and Information Integrity", "SI-7(1) - Integrity Checks", "SA-12 - Supply Chain Protection", "CM-2 - Baseline Configuration"],
+        "nist_800_53": [
+            "SI-7 - Software, Firmware, and Information Integrity",
+            "SI-7(1) - Integrity Checks",
+            "SA-12 - Supply Chain Protection",
+            "CM-2 - Baseline Configuration",
+        ],
         "fedramp": ["SI-7 [Moderate, High]", "SI-7(1) [Moderate, High]", "CM-2 [Low, Moderate, High]"],
     },
     "K8S-SEC-008": {
         "cis_benchmark": ["5.4.1 - Ensure resource requests and limits are set"],
         "nist_800_190": ["SC-6 - Resource Availability", "AU-4 - Audit Log Storage Capacity"],
         "nsa_cisa": ["Section 3 - Pod Security: Set resource requests and limits"],
-        "nist_800_53": ["SC-6 - Resource Availability", "SC-5 - Denial-of-Service Protection", "CP-2 - Contingency Plan"],
+        "nist_800_53": [
+            "SC-6 - Resource Availability",
+            "SC-5 - Denial-of-Service Protection",
+            "CP-2 - Contingency Plan",
+        ],
         "fedramp": ["SC-5 [Low, Moderate, High]", "SC-6 [High]"],
     },
     "K8S-SEC-009": {
         "cis_benchmark": ["5.4.1 - Prefer using secrets as files over environment variables"],
         "nist_800_190": ["SC-28 - Protection of Information at Rest", "IA-5 - Authenticator Management"],
         "nsa_cisa": ["Section 5 - Secrets Management: Mount secrets as volumes, not env vars"],
-        "nist_800_53": ["SC-28 - Protection of Information at Rest", "SC-28(1) - Cryptographic Protection", "IA-5 - Authenticator Management", "IA-5(7) - No Embedded Unencrypted Static Authenticators"],
+        "nist_800_53": [
+            "SC-28 - Protection of Information at Rest",
+            "SC-28(1) - Cryptographic Protection",
+            "IA-5 - Authenticator Management",
+            "IA-5(7) - No Embedded Unencrypted Static Authenticators",
+        ],
         "fedramp": ["SC-28 [Moderate, High]", "IA-5 [Low, Moderate, High]", "IA-5(7) [Moderate, High]"],
     },
     "K8S-SEC-010": {
         "cis_benchmark": ["5.1.2 - Minimize access to secrets"],
         "nist_800_190": ["AU-3 - Content of Audit Records", "SI-4 - System Monitoring"],
         "nsa_cisa": ["Section 5 - Secrets Management: Prevent secret leakage in logs"],
-        "nist_800_53": ["AU-3 - Content of Audit Records", "AU-12 - Audit Record Generation", "SI-4 - System Monitoring", "SI-11 - Error Handling"],
+        "nist_800_53": [
+            "AU-3 - Content of Audit Records",
+            "AU-12 - Audit Record Generation",
+            "SI-4 - System Monitoring",
+            "SI-11 - Error Handling",
+        ],
         "fedramp": ["AU-3 [Low, Moderate, High]", "AU-12 [Low, Moderate, High]", "SI-4 [Low, Moderate, High]"],
     },
     "K8S-SEC-011": {
         "cis_benchmark": ["5.3.2 - Ensure NetworkPolicy is configured for all namespaces"],
         "nist_800_190": ["SC-7 - Boundary Protection", "AC-4 - Information Flow Enforcement"],
         "nsa_cisa": ["Section 6 - Network Separation: Use NetworkPolicies to restrict traffic"],
-        "nist_800_53": ["SC-7 - Boundary Protection", "SC-7(5) - Deny by Default / Allow by Exception", "AC-4 - Information Flow Enforcement"],
+        "nist_800_53": [
+            "SC-7 - Boundary Protection",
+            "SC-7(5) - Deny by Default / Allow by Exception",
+            "AC-4 - Information Flow Enforcement",
+        ],
         "fedramp": ["SC-7 [Low, Moderate, High]", "SC-7(5) [Moderate, High]", "AC-4 [Moderate, High]"],
     },
     "K8S-SEC-012": {
@@ -453,28 +494,43 @@ COMPLIANCE_MAP = {
         "nist_800_190": ["AC-6 - Least Privilege", "CM-7 - Least Functionality"],
         "nsa_cisa": ["Section 3 - Pod Security: Use restricted SCCs where possible"],
         "openshift": ["Use restricted or restricted-v2 SCC; avoid privileged, anyuid, hostaccess"],
-        "nist_800_53": ["AC-6 - Least Privilege", "AC-6(9) - Least Privilege: Log Use of Privileged Functions", "CM-7 - Least Functionality"],
+        "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-6(9) - Least Privilege: Log Use of Privileged Functions",
+            "CM-7 - Least Functionality",
+        ],
         "fedramp": ["AC-6 [Moderate, High]", "CM-7 [Low, Moderate, High]"],
     },
     "K8S-SEC-013": {
         "cis_benchmark": ["5.7.1 - Create administrative boundaries using namespaces"],
         "nist_800_190": ["CM-6 - Configuration Settings", "AC-3 - Access Enforcement"],
         "nsa_cisa": ["Section 3 - Pod Security: Enforce Pod Security Standards at namespace level"],
-        "nist_800_53": ["CM-6 - Configuration Settings", "CM-6(1) - Automated Management, Application, and Verification", "AC-3 - Access Enforcement"],
+        "nist_800_53": [
+            "CM-6 - Configuration Settings",
+            "CM-6(1) - Automated Management, Application, and Verification",
+            "AC-3 - Access Enforcement",
+        ],
         "fedramp": ["CM-6 [Low, Moderate, High]", "AC-3 [Low, Moderate, High]"],
     },
     "K8S-SEC-014": {
         "cis_benchmark": ["5.5.1 - Configure Image Provenance using ImagePolicyWebhook"],
         "nist_800_190": ["SI-7 - Software Integrity", "CM-3 - Configuration Change Control"],
         "nsa_cisa": ["Section 4 - Image Security: Ensure images are pulled from trusted sources"],
-        "nist_800_53": ["SI-7 - Software, Firmware, and Information Integrity", "SI-7(1) - Integrity Checks", "CM-3 - Configuration Change Control"],
+        "nist_800_53": [
+            "SI-7 - Software, Firmware, and Information Integrity",
+            "SI-7(1) - Integrity Checks",
+            "CM-3 - Configuration Change Control",
+        ],
         "fedramp": ["SI-7 [Moderate, High]", "SI-7(1) [Moderate, High]", "CM-3 [Moderate, High]"],
     },
     "K8S-SEC-015": {
         "cis_benchmark": ["5.1.1 - Ensure that the cluster-admin role is only used where required"],
         "nist_800_190": ["AC-6 - Least Privilege"],
         "nsa_cisa": ["Section 2 - RBAC: Restrict access to sensitive resources"],
-        "nist_800_53": ["AC-6 - Least Privilege", "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions"],
+        "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions",
+        ],
         "fedramp": ["AC-6 [Moderate, High]", "AC-6(10) [Moderate, High]"],
     },
     "K8S-SEC-016": {
@@ -495,7 +551,11 @@ COMPLIANCE_MAP = {
         "cis_benchmark": [],
         "nist_800_190": ["CM-3 - Configuration Change Control"],
         "nsa_cisa": ["Section 2 - RBAC: Audit RBAC configuration regularly"],
-        "nist_800_53": ["CM-3 - Configuration Change Control", "SA-10 - Developer Configuration Management", "AU-6 - Audit Record Review"],
+        "nist_800_53": [
+            "CM-3 - Configuration Change Control",
+            "SA-10 - Developer Configuration Management",
+            "AU-6 - Audit Record Review",
+        ],
         "fedramp": ["CM-3 [Moderate, High]", "AU-6 [Low, Moderate, High]"],
         "openshift": ["Compare CSV-declared permissions against actual ClusterRole/Role bindings"],
     },
@@ -503,7 +563,11 @@ COMPLIANCE_MAP = {
         "cis_benchmark": [],
         "nist_800_190": ["SI-7 - Software Integrity", "SA-12 - Supply Chain Protection"],
         "nsa_cisa": ["Section 4 - Image Security: Verify operator supply chain"],
-        "nist_800_53": ["SI-7 - Software, Firmware, and Information Integrity", "SA-12 - Supply Chain Protection", "CM-3 - Configuration Change Control"],
+        "nist_800_53": [
+            "SI-7 - Software, Firmware, and Information Integrity",
+            "SA-12 - Supply Chain Protection",
+            "CM-3 - Configuration Change Control",
+        ],
         "fedramp": ["SI-7 [Moderate, High]", "CM-3 [Moderate, High]"],
         "openshift": ["Set InstallPlan approval to Manual for production operators"],
     },
@@ -511,7 +575,10 @@ COMPLIANCE_MAP = {
         "cis_benchmark": ["5.1.1 - Ensure that the cluster-admin role is only used where required"],
         "nist_800_190": ["AC-6 - Least Privilege"],
         "nsa_cisa": ["Section 2 - RBAC: Restrict service account permissions"],
-        "nist_800_53": ["AC-6 - Least Privilege", "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions"],
+        "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions",
+        ],
         "fedramp": ["AC-6 [Moderate, High]", "AC-6(10) [Moderate, High]"],
     },
     "K8S-SEC-031": {
@@ -532,7 +599,11 @@ COMPLIANCE_MAP = {
         "cis_benchmark": ["5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions"],
         "nist_800_190": ["AC-6 - Least Privilege"],
         "nsa_cisa": ["Section 2 - RBAC: Prevent RBAC privilege escalation"],
-        "nist_800_53": ["AC-6 - Least Privilege", "AC-3 - Access Enforcement", "AC-6(2) - Non-Privileged Access for Nonsecurity Functions"],
+        "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-3 - Access Enforcement",
+            "AC-6(2) - Non-Privileged Access for Nonsecurity Functions",
+        ],
         "fedramp": ["AC-6 [Moderate, High]", "AC-6(2) [Moderate, High]"],
     },
     "K8S-SEC-020": {
@@ -546,7 +617,11 @@ COMPLIANCE_MAP = {
         "cis_benchmark": [],
         "nist_800_190": ["SC-8 - Transmission Confidentiality and Integrity"],
         "nsa_cisa": ["Section 6 - Network Separation: Encrypt all traffic"],
-        "nist_800_53": ["SC-8 - Transmission Confidentiality and Integrity", "SC-8(1) - Cryptographic Protection", "SC-23 - Session Authenticity"],
+        "nist_800_53": [
+            "SC-8 - Transmission Confidentiality and Integrity",
+            "SC-8(1) - Cryptographic Protection",
+            "SC-23 - Session Authenticity",
+        ],
         "fedramp": ["SC-8 [Moderate, High]", "SC-8(1) [Moderate, High]"],
     },
     "K8S-SEC-022": {
@@ -560,7 +635,10 @@ COMPLIANCE_MAP = {
         "cis_benchmark": ["5.1.5 - Ensure that default service accounts are not actively used"],
         "nist_800_190": ["AC-6 - Least Privilege"],
         "nsa_cisa": ["Section 2 - RBAC: Verify actual SA permissions match declared"],
-        "nist_800_53": ["AC-6 - Least Privilege", "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions"],
+        "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions",
+        ],
         "fedramp": ["AC-6 [Moderate, High]"],
     },
     "K8S-SEC-024": {
@@ -588,7 +666,11 @@ COMPLIANCE_MAP = {
         "cis_benchmark": [],
         "nist_800_190": ["SC-7 - Boundary Protection"],
         "nsa_cisa": ["Section 6 - Network Separation: Restrict egress traffic"],
-        "nist_800_53": ["SC-7 - Boundary Protection", "SC-7(5) - Deny by Default / Allow by Exception", "AC-4 - Information Flow Enforcement"],
+        "nist_800_53": [
+            "SC-7 - Boundary Protection",
+            "SC-7(5) - Deny by Default / Allow by Exception",
+            "AC-4 - Information Flow Enforcement",
+        ],
         "fedramp": ["SC-7 [Low, Moderate, High]", "AC-4 [Moderate, High]"],
     },
     "K8S-SEC-028": {
@@ -866,5 +948,3 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-028": "SidecarBypass",
     "K8S-SEC-029": "OperatorCRDExposure",
 }
-
-

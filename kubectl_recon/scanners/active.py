@@ -4,8 +4,8 @@ import json
 import random
 import subprocess
 import sys
-from kubectl_recon.constants import OC
 
+from kubectl_recon.constants import OC
 
 DEFAULT_RECON_IMAGE = "alpine/curl:latest"
 
@@ -36,11 +36,15 @@ def _get_services_for_recon(namespace):
             cluster_ip = svc.get("spec", {}).get("clusterIP", "")
             if cluster_ip and cluster_ip != "None":
                 for port in svc.get("spec", {}).get("ports", []):
-                    services.append({
-                        "name": name, "namespace": ns,
-                        "ip": cluster_ip, "port": port.get("port"),
-                        "protocol": port.get("protocol", "TCP"),
-                    })
+                    services.append(
+                        {
+                            "name": name,
+                            "namespace": ns,
+                            "ip": cluster_ip,
+                            "port": port.get("port"),
+                            "protocol": port.get("protocol", "TCP"),
+                        }
+                    )
     except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         pass
     return services
@@ -89,20 +93,27 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
     ns = namespace or "default"
     pod_name = f"recon-{random.randint(10000, 99999)}"
 
-    pod_overrides = json.dumps({
-        "apiVersion": "v1",
-        "spec": {
-            "containers": [{
-                "name": "recon",
-                "image": image,
-                "command": ["sleep", str(timeout)],
-                "resources": {"limits": {"cpu": "100m", "memory": "128Mi"}, "requests": {"cpu": "50m", "memory": "64Mi"}},
-                "securityContext": {"allowPrivilegeEscalation": False},
-            }],
-            "restartPolicy": "Never",
-            "activeDeadlineSeconds": timeout,
+    pod_overrides = json.dumps(
+        {
+            "apiVersion": "v1",
+            "spec": {
+                "containers": [
+                    {
+                        "name": "recon",
+                        "image": image,
+                        "command": ["sleep", str(timeout)],
+                        "resources": {
+                            "limits": {"cpu": "100m", "memory": "128Mi"},
+                            "requests": {"cpu": "50m", "memory": "64Mi"},
+                        },
+                        "securityContext": {"allowPrivilegeEscalation": False},
+                    }
+                ],
+                "restartPolicy": "Never",
+                "activeDeadlineSeconds": timeout,
+            },
         }
-    })
+    )
 
     if dry_run:
         print(f"\n{'=' * 70}")
@@ -113,15 +124,15 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
         print(f"Image:     {image}")
         print(f"Timeout:   {timeout}s")
         print(f"\nPod spec:\n{json.dumps(json.loads(pod_overrides), indent=2)}")
-        print(f"\nChecks that would run:")
-        print(f"  1. Cloud metadata service probe (169.254.169.254)")
-        print(f"  2. SA token permission test (Kubernetes API)")
-        print(f"  3. Egress test (outbound internet)")
-        print(f"  4. Kubelet API probe (node IPs port 10250)")
-        print(f"  5. Cross-namespace service access")
-        print(f"  6. Internal service TLS validation")
-        print(f"  7. Plaintext service detection")
-        print(f"  8. Undeclared open port scan (pod IPs vs declared containerPorts)")
+        print("\nChecks that would run:")
+        print("  1. Cloud metadata service probe (169.254.169.254)")
+        print("  2. SA token permission test (Kubernetes API)")
+        print("  3. Egress test (outbound internet)")
+        print("  4. Kubelet API probe (node IPs port 10250)")
+        print("  5. Cross-namespace service access")
+        print("  6. Internal service TLS validation")
+        print("  7. Plaintext service detection")
+        print("  8. Undeclared open port scan (pod IPs vs declared containerPorts)")
         print(f"{'=' * 70}")
         return "", findings, None
 
@@ -145,19 +156,24 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
 
     try:
         deploy_cmd = [
-            OC, "run", pod_name, f"--image={image}",
-            "--restart=Never", "-n", ns,
+            OC,
+            "run",
+            pod_name,
+            f"--image={image}",
+            "--restart=Never",
+            "-n",
+            ns,
             f"--overrides={pod_overrides}",
         ]
         subprocess.check_output(deploy_cmd, stderr=subprocess.PIPE, timeout=30)
 
-        print(f"   Waiting for pod to be ready...", file=sys.stderr)
+        print("   Waiting for pod to be ready...", file=sys.stderr)
         wait_cmd = [OC, "wait", "--for=condition=Ready", f"pod/{pod_name}", "-n", ns, "--timeout=60s"]
         subprocess.check_output(wait_cmd, stderr=subprocess.PIPE, timeout=65)
-        print(f"   Pod is running. Executing checks...\n", file=sys.stderr)
+        print("   Pod is running. Executing checks...\n", file=sys.stderr)
 
         # Check 1: Cloud metadata service
-        print(f"   [1/8] Probing cloud metadata service...", file=sys.stderr)
+        print("   [1/8] Probing cloud metadata service...", file=sys.stderr)
         rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "3", "http://169.254.169.254/latest/meta-data/"])
         if rc == 0 and out and "404" not in out:
             findings["CRITICAL"].append(
@@ -165,14 +181,26 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
             )
         else:
             # Try Azure
-            rc2, out2 = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "3", "-H", "Metadata:true", "http://169.254.169.254/metadata/instance?api-version=2021-02-01"])
+            rc2, out2 = _exec_in_pod(
+                pod_name,
+                ns,
+                [
+                    "curl",
+                    "-s",
+                    "-m",
+                    "3",
+                    "-H",
+                    "Metadata:true",
+                    "http://169.254.169.254/metadata/instance?api-version=2021-02-01",
+                ],
+            )
             if rc2 == 0 and out2 and "error" not in out2.lower():
                 findings["CRITICAL"].append(
                     f"🚨 {ns}/{pod_name}: Azure metadata service accessible - Instance metadata exposed"
                 )
 
         # Check 2: SA token permissions
-        print(f"   [2/8] Testing service account token permissions...", file=sys.stderr)
+        print("   [2/8] Testing service account token permissions...", file=sys.stderr)
         rc, out = _exec_in_pod(pod_name, ns, ["curl", "-sk", "https://kubernetes.default.svc/api/v1/namespaces"])
         if rc == 0 and "items" in out:
             ns_count = out.count('"name"')
@@ -186,7 +214,7 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
             )
 
         # Check 3: Egress (internet access)
-        print(f"   [3/8] Testing egress (internet access)...", file=sys.stderr)
+        print("   [3/8] Testing egress (internet access)...", file=sys.stderr)
         rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "5", "https://ifconfig.me"])
         if rc == 0 and out and len(out) < 50:
             findings["MEDIUM"].append(
@@ -194,7 +222,7 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
             )
 
         # Check 4: Kubelet API
-        print(f"   [4/8] Probing kubelet API on nodes...", file=sys.stderr)
+        print("   [4/8] Probing kubelet API on nodes...", file=sys.stderr)
         for node_ip in node_ips[:3]:
             rc, out = _exec_in_pod(pod_name, ns, ["curl", "-sk", "-m", "3", f"https://{node_ip}:10250/pods"])
             if rc == 0 and "items" in out:
@@ -204,16 +232,18 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
                 break
             rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "3", f"http://{node_ip}:10255/pods"])
             if rc == 0 and "items" in out:
-                findings["HIGH"].append(
-                    f"⚠️  {ns}/{pod_name}: Kubelet read-only API accessible at {node_ip}:10255"
-                )
+                findings["HIGH"].append(f"⚠️  {ns}/{pod_name}: Kubelet read-only API accessible at {node_ip}:10255")
                 break
 
         # Check 5: Cross-namespace service access
         print(f"   [5/8] Testing cross-namespace access ({len(cross_ns_services)} services)...", file=sys.stderr)
         for svc in cross_ns_services[:10]:
             fqdn = f"{svc['name']}.{svc['namespace']}.svc.cluster.local"
-            rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "2", "-o", "/dev/null", "-w", "%{http_code}", f"http://{fqdn}:{svc['port']}"])
+            rc, out = _exec_in_pod(
+                pod_name,
+                ns,
+                ["curl", "-s", "-m", "2", "-o", "/dev/null", "-w", "%{http_code}", f"http://{fqdn}:{svc['port']}"],
+            )
             if rc == 0 and out and out != "000":
                 findings["MEDIUM"].append(
                     f"⚠️  {ns}/{pod_name}: Cross-namespace access to {svc['namespace']}/{svc['name']}:{svc['port']} reachable (HTTP {out})"
@@ -223,7 +253,12 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
         print(f"   [6/8] Checking TLS on local services ({len(services)} services)...", file=sys.stderr)
         for svc in services[:10]:
             if svc["port"] in (443, 8443, 6443, 9443):
-                rc, out = _exec_in_pod(pod_name, ns, ["sh", "-c", f"echo | openssl s_client -connect {svc['ip']}:{svc['port']} 2>&1 | head -20"], timeout=8)
+                rc, out = _exec_in_pod(
+                    pod_name,
+                    ns,
+                    ["sh", "-c", f"echo | openssl s_client -connect {svc['ip']}:{svc['port']} 2>&1 | head -20"],
+                    timeout=8,
+                )
                 if "verify error" in out.lower() or "certificate has expired" in out.lower():
                     findings["HIGH"].append(
                         f"⚠️  {ns}/{svc['name']}: Weak TLS - certificate issue on {svc['name']}:{svc['port']}"
@@ -232,10 +267,24 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
                     pass
 
         # Check 7: Plaintext service detection
-        print(f"   [7/8] Checking for plaintext services...", file=sys.stderr)
+        print("   [7/8] Checking for plaintext services...", file=sys.stderr)
         for svc in services[:10]:
             if svc["port"] in (80, 8080, 8000, 3000, 5000):
-                rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "2", "-o", "/dev/null", "-w", "%{http_code}", f"http://{svc['ip']}:{svc['port']}"])
+                rc, out = _exec_in_pod(
+                    pod_name,
+                    ns,
+                    [
+                        "curl",
+                        "-s",
+                        "-m",
+                        "2",
+                        "-o",
+                        "/dev/null",
+                        "-w",
+                        "%{http_code}",
+                        f"http://{svc['ip']}:{svc['port']}",
+                    ],
+                )
                 if rc == 0 and out and out != "000":
                     findings["MEDIUM"].append(
                         f"⚠️  {ns}/{svc['name']}: Plaintext HTTP service on port {svc['port']} - No TLS"
@@ -246,10 +295,12 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
         print(f"   [8/8] Scanning for undeclared open ports ({len(scan_pods)} pods)...", file=sys.stderr)
         common_ports = "22,80,443,2379,2380,3000,3306,4443,5000,5432,5672,6379,6443,8080,8443,8888,9090,9200,9443,10250,10255,15000,15020,27017"
         for pod_info in scan_pods[:10]:
-            rc, out = _exec_in_pod(pod_name, ns, [
-                "nmap", "-sT", "-p", common_ports, "--open", "-T4", "--max-retries", "1",
-                pod_info["ip"], "-oG", "-"
-            ], timeout=15)
+            rc, out = _exec_in_pod(
+                pod_name,
+                ns,
+                ["nmap", "-sT", "-p", common_ports, "--open", "-T4", "--max-retries", "1", pod_info["ip"], "-oG", "-"],
+                timeout=15,
+            )
             if rc == 0 and "Ports:" in out:
                 for line in out.splitlines():
                     if "Ports: " not in line:
@@ -268,8 +319,8 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
                                 pass
 
     except subprocess.TimeoutExpired:
-        print(f"   ❌ Pod deployment timed out", file=sys.stderr)
-        return "", findings, f"Recon pod deployment timed out"
+        print("   ❌ Pod deployment timed out", file=sys.stderr)
+        return "", findings, "Recon pod deployment timed out"
     except subprocess.CalledProcessError as e:
         err_msg = e.stderr.decode("utf-8", errors="ignore") if e.stderr else str(e)
         print(f"   ❌ Pod deployment failed: {err_msg[:200]}", file=sys.stderr)
@@ -278,22 +329,19 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
         print(f"\n   🧹 Cleaning up recon pod '{pod_name}'...", file=sys.stderr)
         try:
             subprocess.check_output(
-                [OC, "delete", "pod", pod_name, "-n", ns, "--grace-period=5"],
-                stderr=subprocess.PIPE, timeout=15
+                [OC, "delete", "pod", pod_name, "-n", ns, "--grace-period=5"], stderr=subprocess.PIPE, timeout=15
             )
-            print(f"   ✅ Recon pod deleted", file=sys.stderr)
+            print("   ✅ Recon pod deleted", file=sys.stderr)
         except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
             print(f"   ⚠️  Could not delete pod '{pod_name}' in '{ns}' — clean up manually", file=sys.stderr)
 
     total = sum(len(v) for v in findings.values())
-    summary = f"--- ACTIVE RECON RESULTS ---\n"
+    summary = "--- ACTIVE RECON RESULTS ---\n"
     summary += f"Pod: {pod_name} in {ns} (image: {image})\n"
-    summary += f"Checks: 8 executed\n"
+    summary += "Checks: 8 executed\n"
     if total:
         summary += f"Found {total} active recon finding(s)\n"
     else:
         summary += "No active recon issues found\n"
 
     return summary, findings, None
-
-

@@ -1,6 +1,6 @@
 """Tests for finding enhancement and policy checking."""
 
-from kubectl_recon.analysis.enhance import enhance_offline_findings, check_fail_on_policy
+from kubectl_recon.analysis.enhance import check_fail_on_policy, enhance_offline_findings
 
 
 class TestCheckFailOnPolicy:
@@ -48,7 +48,10 @@ class TestEnhanceOfflineFindings:
     def test_critical_findings_get_explanations(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod: PRIVILEGED container - full access"],
-            "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": [],
+            "HIGH": [],
+            "MEDIUM": [],
+            "LOW": [],
+            "INFO": [],
         }
         result = enhance_offline_findings(findings, verbose=True)
         assert "Why this matters" in result
@@ -58,7 +61,10 @@ class TestEnhanceOfflineFindings:
     def test_non_verbose_skips_explanations(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod: PRIVILEGED container - full access"],
-            "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": [],
+            "HIGH": [],
+            "MEDIUM": [],
+            "LOW": [],
+            "INFO": [],
         }
         result = enhance_offline_findings(findings, verbose=False)
         assert "Why this matters" not in result

@@ -28,7 +28,7 @@ def build_compliance_context(findings=None):
 
     relevant_rules = set()
     if findings:
-        for severity, finding_list in findings.items():
+        for _severity, finding_list in findings.items():
             for finding in finding_list:
                 rule_id = classify_finding(finding)
                 if rule_id != "K8S-SEC-999":
@@ -55,5 +55,3 @@ def build_compliance_context(findings=None):
         lines.append("")
 
     return "\n".join(lines)
-
-

@@ -3,51 +3,58 @@
 import argparse
 import concurrent.futures
 import json
-import re
 import subprocess
 import sys
 from datetime import datetime
 
-from kubectl_recon.constants import (
-    VERSION, OC, DEFAULT_MODEL, DEFAULT_CHECKS, DEFAULT_CONFIG_PATH,
-    DEFAULT_LOG_PATTERNS,
-)
-from kubectl_recon.config import load_config, get_api_key, load_custom_patterns
-from kubectl_recon.output.classify import classify_finding, parse_finding_location
-from kubectl_recon.output.metadata import collect_scan_metadata, format_metadata_header
-from kubectl_recon.output.json_output import convert_to_json, write_json_output
-from kubectl_recon.output.sarif import convert_to_sarif, write_sarif_output
-from kubectl_recon.analysis.compliance import get_compliance_context, build_compliance_context
-from kubectl_recon.analysis.enhance import enhance_offline_findings, check_fail_on_policy
-from kubectl_recon.analysis.verify import verify_findings
 from kubectl_recon.analysis.attack_paths import build_attack_paths
-from kubectl_recon.scanners.pods import scan_pod_security
+from kubectl_recon.analysis.enhance import check_fail_on_policy, enhance_offline_findings
+from kubectl_recon.analysis.verify import verify_findings
+from kubectl_recon.config import get_api_key, load_config
+from kubectl_recon.constants import (
+    DEFAULT_CONFIG_PATH,
+    DEFAULT_LOG_PATTERNS,
+    DEFAULT_MODEL,
+    OC,
+    VERSION,
+)
+from kubectl_recon.gemini import query_gemini
+from kubectl_recon.output.json_output import convert_to_json, write_json_output
+from kubectl_recon.output.markdown import format_full_report as format_markdown_report
+from kubectl_recon.output.metadata import collect_scan_metadata, format_metadata_header
+from kubectl_recon.output.sarif import convert_to_sarif, write_sarif_output
+from kubectl_recon.scanners.active import run_active_recon
+from kubectl_recon.scanners.events import get_event_summary
 from kubectl_recon.scanners.logs import scan_logs
 from kubectl_recon.scanners.network import scan_network_policies, scan_psa_labels, scan_scc_usage
-from kubectl_recon.scanners.rbac import scan_rbac
-from kubectl_recon.scanners.events import get_event_summary
-from kubectl_recon.scanners.active import run_active_recon, DEFAULT_RECON_IMAGE
 from kubectl_recon.scanners.operator import (
-    get_csv_data, discover_operator, map_operator_rbac,
-    discover_operator_crds, discover_operator_webhooks,
-    discover_operand_namespaces, detect_rbac_drift,
-    assess_blast_radius, generate_operator_findings, format_operator_report,
+    assess_blast_radius,
+    detect_rbac_drift,
+    discover_operand_namespaces,
+    discover_operator,
+    discover_operator_crds,
+    discover_operator_webhooks,
+    format_operator_report,
+    generate_operator_findings,
+    get_csv_data,
+    map_operator_rbac,
 )
-from kubectl_recon.scanners.recon import gather_recon_data, format_recon_report
-from kubectl_recon.scanners.resources import get_namespaced_resources, get_cluster_resources, sanitize_data
-from kubectl_recon.output.markdown import format_full_report as format_markdown_report
-from kubectl_recon.gemini import query_gemini, query_gemini_pods_only
+from kubectl_recon.scanners.pods import scan_pod_security
+from kubectl_recon.scanners.rbac import scan_rbac
+from kubectl_recon.scanners.recon import format_recon_report, gather_recon_data
+from kubectl_recon.scanners.resources import get_cluster_resources, get_namespaced_resources, sanitize_data
+
 
 def _namespace_info(args):
     """Build namespace scope description string."""
-    if hasattr(args, 'operator') and args.operator:
+    if hasattr(args, "operator") and args.operator:
         return f"Operator: {args.operator}"
     if args.all_namespaces:
         return "All namespaces (cluster-wide)"
     return f"Namespace: {args.namespace}"
 
 
-def scan_namespace_batched(args, api_key, model):
+def scan_namespace_batched(args, api_key, model, scan_metadata=None):
     """
     Optimized full cluster scanning that processes one namespace at a time.
     This dramatically improves performance and reduces memory usage for large clusters.
@@ -59,8 +66,8 @@ def scan_namespace_batched(args, api_key, model):
 
     Returns: None (outputs directly)
     """
-    print(f"\n🚀 NAMESPACE-BATCHED SCAN MODE (Optimized for Large Clusters)", file=sys.stderr)
-    print(f"=" * 70, file=sys.stderr)
+    print("\n🚀 NAMESPACE-BATCHED SCAN MODE (Optimized for Large Clusters)", file=sys.stderr)
+    print("=" * 70, file=sys.stderr)
 
     # Get list of namespaces
     try:
@@ -75,8 +82,11 @@ def scan_namespace_batched(args, api_key, model):
 
     total_namespaces = len(namespace_names)
     print(f"📋 Found {total_namespaces} namespaces to scan", file=sys.stderr)
-    print(f"⚙️  Settings: max_pods={args.max_pods or 'unlimited'}, parallel_workers={args.parallel_workers}", file=sys.stderr)
-    print(f"=" * 70, file=sys.stderr)
+    print(
+        f"⚙️  Settings: max_pods={args.max_pods or 'unlimited'}, parallel_workers={args.parallel_workers}",
+        file=sys.stderr,
+    )
+    print("=" * 70, file=sys.stderr)
 
     # Track aggregate results
     all_pod_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
@@ -88,7 +98,7 @@ def scan_namespace_batched(args, api_key, model):
     # Process each namespace
     for idx, ns in enumerate(namespace_names, 1):
         print(f"\n📍 [{idx}/{total_namespaces}] Processing namespace: {ns}", file=sys.stderr)
-        print(f"-" * 70, file=sys.stderr)
+        print("-" * 70, file=sys.stderr)
 
         # Get pods for this namespace (fetch once, reuse for both scans)
         try:
@@ -112,12 +122,12 @@ def scan_namespace_batched(args, api_key, model):
                 all_namespaces=False,
                 full_output=args.full_output,
                 max_pods=args.max_pods,
-                pods_cache=pods  # Reuse fetched pod list
+                pods_cache=pods,  # Reuse fetched pod list
             )
             if pod_warning:
                 all_warnings.append(f"{ns}: {pod_warning}")
 
-            for severity in all_pod_findings.keys():
+            for severity in all_pod_findings:
                 all_pod_findings[severity].extend(pod_findings.get(severity, []))
 
             extras = []
@@ -130,7 +140,7 @@ def scan_namespace_batched(args, api_key, model):
             if "rbac" in args._enabled_checks:
                 extras.append(scan_rbac(namespace=ns)[1])
             for extra_findings in extras:
-                for severity in all_pod_findings.keys():
+                for severity in all_pod_findings:
                     all_pod_findings[severity].extend(extra_findings.get(severity, []))
 
         # Log scan
@@ -141,7 +151,7 @@ def scan_namespace_batched(args, api_key, model):
                 custom_patterns_file=args.log_patterns,
                 log_tail=args.log_tail,
                 parallel_workers=args.parallel_workers,
-                max_pods=args.max_pods
+                max_pods=args.max_pods,
             )
             if log_warning:
                 all_warnings.append(f"{ns}: {log_warning}")
@@ -155,10 +165,10 @@ def scan_namespace_batched(args, api_key, model):
         total_pods_scanned += len(pods)
 
     # Generate final aggregated report
-    print(f"\n" + "=" * 70, file=sys.stderr)
-    print(f"CLUSTER-WIDE SCAN COMPLETE", file=sys.stderr)
-    print(f"=" * 70, file=sys.stderr)
-    print(f"📊 Statistics:", file=sys.stderr)
+    print("\n" + "=" * 70, file=sys.stderr)
+    print("CLUSTER-WIDE SCAN COMPLETE", file=sys.stderr)
+    print("=" * 70, file=sys.stderr)
+    print("📊 Statistics:", file=sys.stderr)
     print(f"   - Namespaces scanned: {total_namespaces}", file=sys.stderr)
     print(f"   - Total pods scanned: {total_pods_scanned}", file=sys.stderr)
 
@@ -167,7 +177,7 @@ def scan_namespace_batched(args, api_key, model):
     print(f"   - Total issues found: {total_issues}", file=sys.stderr)
 
     # Display results
-    print(f"\n" + "=" * 70)
+    print("\n" + "=" * 70)
     print("CLUSTER-WIDE SECURITY SCAN RESULTS")
     print("=" * 70 + "\n")
 
@@ -184,7 +194,7 @@ def scan_namespace_batched(args, api_key, model):
 
                 if not args.full_output and len(all_pod_findings[severity]) > 50:
                     print(f"... and {len(all_pod_findings[severity]) - 50} more {severity} findings")
-                    print(f"(Use --full-output to see all findings)")
+                    print("(Use --full-output to see all findings)")
 
     if args.scan_logs and all_log_findings:
         print("\n--- LOG SCAN FINDINGS (All Namespaces) ---\n")
@@ -194,7 +204,7 @@ def scan_namespace_batched(args, api_key, model):
 
         if not args.full_output and len(all_log_findings) > 50:
             print(f"... and {len(all_log_findings) - 50} more log findings")
-            print(f"(Use --full-output to see all findings)")
+            print("(Use --full-output to see all findings)")
 
     if all_warnings:
         print(f"\n⚠️  Warnings ({len(all_warnings)}):")
@@ -229,7 +239,7 @@ def scan_namespace_batched(args, api_key, model):
             with open(args.output, "w") as f:
                 f.write(report)
             print(f"\n✅ Report saved to: {args.output}", file=sys.stderr)
-        except IOError as e:
+        except OSError as e:
             print(f"\n❌ Error saving file: {e}", file=sys.stderr)
 
     print("\n" + "=" * 70)
@@ -269,7 +279,12 @@ Examples:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("-n", "--namespace", help="The namespace to audit.", default="default")
-    parser.add_argument("-A", "--all-namespaces", action="store_true", help="Audit resources in all namespaces (requires cluster-admin).")
+    parser.add_argument(
+        "-A",
+        "--all-namespaces",
+        action="store_true",
+        help="Audit resources in all namespaces (requires cluster-admin).",
+    )
     parser.add_argument(
         "--no-cluster-scope",
         action="store_true",
@@ -278,8 +293,8 @@ Examples:
     parser.add_argument(
         "--operator",
         help="Scan by operator name (deployment name). Discovers all namespaces the operator touches "
-             "via RBAC, CRDs, and operands. Runs scans across all discovered namespaces. "
-             "Includes access mapping, RBAC drift detection, and supply chain assessment.",
+        "via RBAC, CRDs, and operands. Runs scans across all discovered namespaces. "
+        "Includes access mapping, RBAC drift detection, and supply chain assessment.",
     )
     parser.add_argument(
         "--list-operators",
@@ -295,18 +310,29 @@ Examples:
         help="Comma-separated list of checks to skip: pods,logs,network,psa,scc,events,recon,rbac.",
     )
     parser.add_argument(
-        "--active-recon", action="store_true",
+        "--active-recon",
+        action="store_true",
         help="Deploy an ephemeral pod into the cluster to run active checks (port scanning, TLS validation, metadata probing). Requires explicit opt-in.",
     )
-    parser.add_argument("--recon-image", default="alpine/curl:latest", help="Container image for active recon pod (default: alpine/curl:latest).")
-    parser.add_argument("--recon-timeout", type=int, default=120, help="Timeout in seconds for active recon pod (default: 120).")
-    parser.add_argument("--dry-run", action="store_true", help="Show what active recon would do without deploying a pod.")
     parser.add_argument(
-        "--verify", action="store_true",
+        "--recon-image",
+        default="alpine/curl:latest",
+        help="Container image for active recon pod (default: alpine/curl:latest).",
+    )
+    parser.add_argument(
+        "--recon-timeout", type=int, default=120, help="Timeout in seconds for active recon pod (default: 120)."
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Show what active recon would do without deploying a pod."
+    )
+    parser.add_argument(
+        "--verify",
+        action="store_true",
         help="Verify findings using safe runtime probes (oc auth can-i, pod spec checks). Tags each finding as CONFIRMED, POTENTIAL, or FALSE_POSITIVE.",
     )
     parser.add_argument(
-        "--attack-paths", action="store_true",
+        "--attack-paths",
+        action="store_true",
         help="Correlate findings into attack paths showing exploitation sequences with risk scores.",
     )
     parser.add_argument("--log-patterns", help="Path to a file containing custom regex patterns for log scanning.")
@@ -340,14 +366,18 @@ Examples:
         default="markdown",
         dest="output_format",
         help="Output format. 'all' with -o produces .md, .json, and .sarif files. "
-             "json/sarif go to stdout if -o is not set. Default: markdown.",
+        "json/sarif go to stdout if -o is not set. Default: markdown.",
     )
     parser.add_argument(
-        "--batch-size", type=int, default=0,
+        "--batch-size",
+        type=int,
+        default=0,
         help="Split AI analysis into chunks of N resources for large clusters. Default: 0 (disabled).",
     )
     parser.add_argument(
-        "--concurrency", type=int, default=3,
+        "--concurrency",
+        type=int,
+        default=3,
         help="Number of concurrent AI batch requests. Default: 3.",
     )
     parser.add_argument(
@@ -363,11 +393,12 @@ Examples:
         help="Maximum pods to scan (0=unlimited). Useful for sampling large clusters. Random sampling used if exceeded.",
     )
     parser.add_argument(
-        "--namespace-batch", action="store_true",
+        "--namespace-batch",
+        action="store_true",
         help="Process namespaces one at a time for -A scans. Auto-enabled for large clusters.",
     )
     parser.add_argument("-o", "--output", help="Save the report to a specific file path.")
-    parser.add_argument("--model", help=f"Gemini model to use (only for standalone CLI, not needed in Claude Code).")
+    parser.add_argument("--model", help="Gemini model to use (only for standalone CLI, not needed in Claude Code).")
     parser.add_argument(
         "--config", help=f"Path to configuration file (default: {DEFAULT_CONFIG_PATH})", default=DEFAULT_CONFIG_PATH
     )
@@ -426,14 +457,20 @@ Examples:
         requested = set(c.strip() for c in args.checks.split(","))
         invalid = requested - ALL_CHECKS
         if invalid:
-            print(f"❌ Error: Unknown check(s): {', '.join(invalid)}. Valid: {', '.join(sorted(ALL_CHECKS))}", file=sys.stderr)
+            print(
+                f"❌ Error: Unknown check(s): {', '.join(invalid)}. Valid: {', '.join(sorted(ALL_CHECKS))}",
+                file=sys.stderr,
+            )
             sys.exit(1)
         args._enabled_checks = requested
     elif args.skip:
         skipped = set(c.strip() for c in args.skip.split(","))
         invalid = skipped - ALL_CHECKS
         if invalid:
-            print(f"❌ Error: Unknown check(s) to skip: {', '.join(invalid)}. Valid: {', '.join(sorted(ALL_CHECKS))}", file=sys.stderr)
+            print(
+                f"❌ Error: Unknown check(s) to skip: {', '.join(invalid)}. Valid: {', '.join(sorted(ALL_CHECKS))}",
+                file=sys.stderr,
+            )
             sys.exit(1)
         args._enabled_checks = DEFAULT_CHECKS - skipped
     else:
@@ -446,7 +483,6 @@ Examples:
     # Set scan flags from enabled checks for downstream compatibility
     args.scan_pods = "pods" in args._enabled_checks
     args.scan_logs = "logs" in args._enabled_checks
-
 
     config = load_config(args.config)
     model = args.model or config.get("model") or DEFAULT_MODEL
@@ -466,7 +502,9 @@ Examples:
 
         # Auto-enable namespace-batch for large offline scans
         if total_pods >= 200 and not args.namespace_batch and args.offline_only:
-            print(f"💡 Auto-enabling --namespace-batch mode for optimal performance ({total_pods} pods)", file=sys.stderr)
+            print(
+                f"💡 Auto-enabling --namespace-batch mode for optimal performance ({total_pods} pods)", file=sys.stderr
+            )
             args.namespace_batch = True
 
         # Auto-tune parallel workers based on cluster size
@@ -478,7 +516,7 @@ Examples:
                 args.parallel_workers = 15
                 print(f"💡 Auto-tuning parallel workers to {args.parallel_workers} (medium cluster)", file=sys.stderr)
 
-        print(f"", file=sys.stderr)
+        print("", file=sys.stderr)
 
     # Get API key for AI analysis; gracefully fall back to offline if not found
     if args.offline_only or args.list_operators:
@@ -486,7 +524,10 @@ Examples:
     else:
         api_key = get_api_key(config)
         if not api_key:
-            print("ℹ️  No GEMINI_API_KEY found. Running offline. In Claude Code, use MCP tools for AI analysis.", file=sys.stderr)
+            print(
+                "ℹ️  No GEMINI_API_KEY found. Running offline. In Claude Code, use MCP tools for AI analysis.",
+                file=sys.stderr,
+            )
             args.offline_only = True
 
     scan_metadata = collect_scan_metadata(args, scan_start)
@@ -508,14 +549,16 @@ Examples:
                 if "operator" in name.lower():
                     sa = dep.get("spec", {}).get("template", {}).get("spec", {}).get("serviceAccountName", "default")
                     operators.append((ns, name, sa))
-            scope = f"in namespace '{args.namespace}'" if args.namespace and args.namespace != "default" else "cluster-wide"
+            scope = (
+                f"in namespace '{args.namespace}'" if args.namespace and args.namespace != "default" else "cluster-wide"
+            )
             if operators:
                 print(f"Available operator deployments {scope} ({len(operators)}):\n")
                 print(f"  {'NAMESPACE':<45} {'DEPLOYMENT':<45} {'SERVICE ACCOUNT'}")
-                print(f"  {'-'*44} {'-'*44} {'-'*30}")
+                print(f"  {'-' * 44} {'-' * 44} {'-' * 30}")
                 for ns, name, sa in sorted(operators):
                     print(f"  {ns:<45} {name:<45} {sa}")
-                print(f"\nUse: kubectl recon --operator <DEPLOYMENT> [--offline-only]")
+                print("\nUse: kubectl recon --operator <DEPLOYMENT> [--offline-only]")
             else:
                 print(f"No operator deployments found {scope}.", file=sys.stderr)
         except Exception as e:
@@ -533,12 +576,8 @@ Examples:
         rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
         operator_info["rbac"] = rbac
 
-        operator_info["crds_owned"] = discover_operator_crds(
-            args.operator, operator_info["namespace"], csv_data
-        )
-        operator_info["webhooks"] = discover_operator_webhooks(
-            args.operator, operator_info["namespace"], csv_data
-        )
+        operator_info["crds_owned"] = discover_operator_crds(args.operator, operator_info["namespace"], csv_data)
+        operator_info["webhooks"] = discover_operator_webhooks(args.operator, operator_info["namespace"], csv_data)
         operator_info["operand_namespaces"] = discover_operand_namespaces(
             operator_info["crds_owned"], operator_info["namespace"]
         )
@@ -558,8 +597,7 @@ Examples:
             operator_info["supply_chain"] = {"image": operator_info.get("image", "unknown")}
 
         operator_info["blast_radius"] = assess_blast_radius(
-            rbac, operator_info["crds_owned"],
-            operator_info["webhooks"], operator_info["operand_namespaces"]
+            rbac, operator_info["crds_owned"], operator_info["webhooks"], operator_info["operand_namespaces"]
         )
 
         all_ns = set()
@@ -574,7 +612,10 @@ Examples:
         scan_metadata["scope"] = f"operator: {args.operator}"
         scan_metadata["operator_namespaces"] = operator_info["all_namespaces"]
 
-        print(f"📋 Scanning {len(operator_info['all_namespaces'])} namespaces: {', '.join(operator_info['all_namespaces'])}", file=sys.stderr)
+        print(
+            f"📋 Scanning {len(operator_info['all_namespaces'])} namespaces: {', '.join(operator_info['all_namespaces'])}",
+            file=sys.stderr,
+        )
 
         all_pod_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
         all_log_summary_parts = []
@@ -607,8 +648,7 @@ Examples:
 
             if "logs" in args._enabled_checks:
                 log_summary_ns, _, log_warning = scan_logs(
-                    namespace=ns, log_tail=args.log_tail,
-                    parallel_workers=args.parallel_workers, max_pods=args.max_pods
+                    namespace=ns, log_tail=args.log_tail, parallel_workers=args.parallel_workers, max_pods=args.max_pods
                 )
                 if log_warning:
                     audit_warnings.append(f"{ns}: {log_warning}")
@@ -617,11 +657,19 @@ Examples:
 
         if "active" in args._enabled_checks:
             if args.dry_run:
-                run_active_recon(operator_info["namespace"], args.recon_image, args.recon_timeout, dry_run=True, cross_ns_targets=operator_info["all_namespaces"])
+                run_active_recon(
+                    operator_info["namespace"],
+                    args.recon_image,
+                    args.recon_timeout,
+                    dry_run=True,
+                    cross_ns_targets=operator_info["all_namespaces"],
+                )
                 sys.exit(0)
             _, active_findings, _ = run_active_recon(
-                operator_info["namespace"], args.recon_image, args.recon_timeout,
-                cross_ns_targets=operator_info["all_namespaces"]
+                operator_info["namespace"],
+                args.recon_image,
+                args.recon_timeout,
+                cross_ns_targets=operator_info["all_namespaces"],
             )
             for sev in all_pod_findings:
                 all_pod_findings[sev].extend(active_findings.get(sev, []))
@@ -636,7 +684,10 @@ Examples:
 
         total = sum(len(v) for v in all_pod_findings.values())
         print(f"\n{'=' * 70}", file=sys.stderr)
-        print(f"OPERATOR SCAN COMPLETE: {total} findings across {len(operator_info['all_namespaces'])} namespaces", file=sys.stderr)
+        print(
+            f"OPERATOR SCAN COMPLETE: {total} findings across {len(operator_info['all_namespaces'])} namespaces",
+            file=sys.stderr,
+        )
         print(f"{'=' * 70}", file=sys.stderr)
 
         if args.sarif:
@@ -650,19 +701,34 @@ Examples:
         target_brief_text = ""
         if args.target_brief:
             combined_recon = {
-                "exposed_services": [], "ingresses_routes": [], "service_accounts": [],
-                "secrets": [], "pods": [], "technologies": set(), "attack_surface": [],
+                "exposed_services": [],
+                "ingresses_routes": [],
+                "service_accounts": [],
+                "secrets": [],
+                "pods": [],
+                "technologies": set(),
+                "attack_surface": [],
                 "network_policies": [],
             }
             for ns in operator_info["all_namespaces"]:
                 ns_recon = gather_recon_data(namespace=ns)
-                for key in ["exposed_services", "ingresses_routes", "service_accounts", "secrets", "pods", "attack_surface", "network_policies"]:
+                for key in [
+                    "exposed_services",
+                    "ingresses_routes",
+                    "service_accounts",
+                    "secrets",
+                    "pods",
+                    "attack_surface",
+                    "network_policies",
+                ]:
                     combined_recon[key].extend(ns_recon.get(key, []))
                 combined_recon["technologies"].update(ns_recon.get("technologies", set()))
-            target_brief_text = format_recon_report(combined_recon, namespace_info, include_guidance=True, full_output=args.full_output)
+            target_brief_text = format_recon_report(
+                combined_recon, namespace_info, include_guidance=True, full_output=args.full_output
+            )
 
         verified = None
-        if hasattr(args, 'verify') and args.verify:
+        if hasattr(args, "verify") and args.verify:
             json_data = convert_to_json(all_pod_findings, log_summary or "", namespace_info)
             if json_data.get("findings"):
                 verified = verify_findings(json_data["findings"])
@@ -670,7 +736,7 @@ Examples:
                 print(f"   ✅ {confirmed} CONFIRMED, ⚠️  {len(verified) - confirmed} POTENTIAL", file=sys.stderr)
 
         paths = None
-        if hasattr(args, 'attack_paths') and args.attack_paths:
+        if hasattr(args, "attack_paths") and args.attack_paths:
             json_data = json_data if verified else convert_to_json(all_pod_findings, log_summary or "", namespace_info)
             if json_data.get("findings"):
                 paths = build_attack_paths(json_data["findings"])
@@ -679,7 +745,7 @@ Examples:
 
         # AI-enhanced report if API key is available
         if api_key and not args.offline_only:
-            print(f"\n🤖 Sending operator scan results to AI for enhanced analysis...", file=sys.stderr)
+            print("\n🤖 Sending operator scan results to AI for enhanced analysis...", file=sys.stderr)
             all_resources = []
             for ns in operator_info["all_namespaces"]:
                 ns_items, _ = get_namespaced_resources(namespace=ns)
@@ -699,8 +765,14 @@ Examples:
                         pod_security_summary_text += f"{finding}\n"
 
             full_report = query_gemini(
-                api_key, model, cleaned_data, event_summary, log_summary or "",
-                checked_patterns_list, pod_security_summary_text, {},
+                api_key,
+                model,
+                cleaned_data,
+                event_summary,
+                log_summary or "",
+                checked_patterns_list,
+                pod_security_summary_text,
+                {},
             )
 
             if args.output:
@@ -712,7 +784,7 @@ Examples:
                         f.write("\n\n")
                         f.write(full_report)
                     print(f"✅ Report saved to: {args.output}")
-                except IOError as e:
+                except OSError as e:
                     print(f"❌ Error saving report: {e}", file=sys.stderr)
             else:
                 print(format_operator_report(operator_info, full_output=args.full_output))
@@ -735,7 +807,7 @@ Examples:
                     with open(args.output, "w") as f:
                         f.write(report)
                     print(f"✅ Report saved to: {args.output}")
-                except IOError as e:
+                except OSError as e:
                     print(f"❌ Error saving report: {e}", file=sys.stderr)
             else:
                 print(format_operator_report(operator_info, full_output=args.full_output))
@@ -771,7 +843,7 @@ Examples:
         api_key = None
 
         # Run optimized namespace-batched scan
-        batch_findings, batch_log_findings = scan_namespace_batched(args, api_key, model)
+        batch_findings, batch_log_findings = scan_namespace_batched(args, api_key, model, scan_metadata)
 
         if args.fail_on:
             log_text = "\n".join(batch_log_findings) if batch_log_findings else ""
@@ -813,8 +885,10 @@ Examples:
 
     if "pods" in args._enabled_checks:
         pod_security_summary, pod_security_findings, pod_warning = scan_pod_security(
-            namespace=ns_arg, all_namespaces=ns_all,
-            full_output=args.full_output, max_pods=args.max_pods,
+            namespace=ns_arg,
+            all_namespaces=ns_all,
+            full_output=args.full_output,
+            max_pods=args.max_pods,
         )
         if pod_warning:
             audit_warnings.append(pod_warning)
@@ -919,7 +993,9 @@ Examples:
         if args.target_brief:
             ns_arg = args.namespace if not args.all_namespaces else None
             recon_data = gather_recon_data(namespace=ns_arg, all_namespaces=args.all_namespaces)
-            target_brief_text = format_recon_report(recon_data, ns_info, include_guidance=True, full_output=args.full_output)
+            target_brief_text = format_recon_report(
+                recon_data, ns_info, include_guidance=True, full_output=args.full_output
+            )
 
             if not args._suppress_console:
                 print(target_brief_text)
@@ -941,7 +1017,7 @@ Examples:
                 with open(args.output, "w") as f:
                     f.write(report)
                 print(f"✅ Scan results saved to: {args.output}")
-            except IOError as e:
+            except OSError as e:
                 print(f"❌ Error saving file: {e}", file=sys.stderr)
 
         if not args._suppress_console:
@@ -979,7 +1055,7 @@ Examples:
     cleaned_data = sanitize_data(all_resources)
 
     if not cleaned_data and "No active 'Warning'" in event_summary and not log_summary:
-        print(f"No resources found. Aborting.", file=sys.stderr)
+        print("No resources found. Aborting.", file=sys.stderr)
         sys.exit(0)
 
     # 4. Query AI (Batching Logic)
@@ -1027,7 +1103,7 @@ Examples:
                 for b_idx, b_items in batches
             }
 
-            print(f"🚀 Launched batches. Waiting for results...", file=sys.stderr)
+            print("🚀 Launched batches. Waiting for results...", file=sys.stderr)
 
             for future in concurrent.futures.as_completed(future_to_batch):
                 b_idx = future_to_batch[future]
@@ -1046,7 +1122,14 @@ Examples:
     else:
         # SINGLE MODE
         full_report = query_gemini(
-            api_key, model, cleaned_data, event_summary, log_summary, checked_patterns, pod_security_summary, all_skipped
+            api_key,
+            model,
+            cleaned_data,
+            event_summary,
+            log_summary,
+            checked_patterns,
+            pod_security_summary,
+            all_skipped,
         )
 
     # Print summary of audit completeness
@@ -1055,8 +1138,11 @@ Examples:
     print("=" * 70, file=sys.stderr)
 
     if all_skipped:
-        print(f"⚠️  WARNING: Audit is INCOMPLETE - {len(all_skipped)} resource type(s) could not be accessed", file=sys.stderr)
-        print(f"   This may be due to insufficient RBAC permissions.", file=sys.stderr)
+        print(
+            f"⚠️  WARNING: Audit is INCOMPLETE - {len(all_skipped)} resource type(s) could not be accessed",
+            file=sys.stderr,
+        )
+        print("   This may be due to insufficient RBAC permissions.", file=sys.stderr)
 
         if args.full_output:
             # Show all skipped resources
@@ -1094,11 +1180,13 @@ Examples:
                 # Add completeness notice to the report itself
                 if all_skipped:
                     if args.full_output:
-                        skipped_resources_text = ', '.join(all_skipped.keys())
+                        skipped_resources_text = ", ".join(all_skipped.keys())
                     else:
-                        skipped_resources_text = ', '.join(list(all_skipped.keys())[:20])
+                        skipped_resources_text = ", ".join(list(all_skipped.keys())[:20])
                         if len(all_skipped) > 20:
-                            skipped_resources_text += f"\n... and {len(all_skipped) - 20} more (use --full-output to see all)"
+                            skipped_resources_text += (
+                                f"\n... and {len(all_skipped) - 20} more (use --full-output to see all)"
+                            )
 
                     completeness_notice = f"""# ⚠️  INCOMPLETE AUDIT NOTICE
 
@@ -1114,7 +1202,7 @@ Inaccessible resources: {skipped_resources_text}
 
                 f.write(full_report)
             print(f"✅ Report saved to: {args.output}")
-        except IOError as e:
+        except OSError as e:
             print(f"❌ Error saving file: {e}", file=sys.stderr)
             print(full_report)
     else:

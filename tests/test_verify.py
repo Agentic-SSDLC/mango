@@ -1,8 +1,10 @@
 """Tests for verification logic (without cluster access)."""
 
 from kubectl_recon.analysis.verify import (
-    verify_findings, ACTIVE_RECON_CONFIRMED_RULES,
-    RBAC_VERIFIABLE_RULES, POD_SPEC_VERIFIABLE_RULES,
+    ACTIVE_RECON_CONFIRMED_RULES,
+    POD_SPEC_VERIFIABLE_RULES,
+    RBAC_VERIFIABLE_RULES,
+    verify_findings,
 )
 
 

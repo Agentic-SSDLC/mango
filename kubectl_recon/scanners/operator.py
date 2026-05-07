@@ -3,7 +3,8 @@
 import json
 import subprocess
 import sys
-from kubectl_recon.constants import OC, PERMISSIVE_SCCS
+
+from kubectl_recon.constants import OC
 
 
 def get_csv_data(operator_name, namespace=None):
@@ -69,7 +70,7 @@ def discover_operator(operator_name):
 
     if not match:
         print(f"❌ Error: Could not find operator deployment '{operator_name}'", file=sys.stderr)
-        print(f"   Available operator deployments:", file=sys.stderr)
+        print("   Available operator deployments:", file=sys.stderr)
         for dep in deployments:
             name = dep.get("metadata", {}).get("name", "")
             if "operator" in name.lower():
@@ -155,56 +156,86 @@ def map_operator_rbac(service_accounts, operator_namespace):
 
     for crb in all_crbs:
         for subject in crb.get("subjects", []):
-            if (subject.get("kind") == "ServiceAccount" and
-                    subject.get("name") in service_accounts and
-                    subject.get("namespace", "") == operator_namespace):
+            if (
+                subject.get("kind") == "ServiceAccount"
+                and subject.get("name") in service_accounts
+                and subject.get("namespace", "") == operator_namespace
+            ):
                 cr_name = crb.get("roleRef", {}).get("name", "")
                 cr = all_cluster_roles.get(cr_name, {})
                 rules = cr.get("rules", [])
-                cluster_role_bindings.append({
-                    "name": crb["metadata"]["name"],
-                    "cluster_role": cr_name,
-                    "rule_count": len(rules),
-                })
+                cluster_role_bindings.append(
+                    {
+                        "name": crb["metadata"]["name"],
+                        "cluster_role": cr_name,
+                        "rule_count": len(rules),
+                    }
+                )
                 namespace_access["[cluster-wide]"] = namespace_access.get("[cluster-wide]", [])
                 for rule in rules:
                     resources = rule.get("resources", [])
                     verbs = rule.get("verbs", [])
                     for res in resources:
                         if res == "*" or "*" in verbs:
-                            dangerous_permissions.append({
-                                "resource": res, "verbs": verbs, "scope": "cluster-wide",
-                                "severity": "CRITICAL", "reason": "Wildcard access",
-                            })
-                        elif res.lower() in dangerous_resources and any(v in verbs for v in ["create", "update", "patch", "delete"]):
-                            dangerous_permissions.append({
-                                "resource": res, "verbs": verbs, "scope": "cluster-wide",
-                                "severity": "HIGH", "reason": "RBAC manipulation",
-                            })
+                            dangerous_permissions.append(
+                                {
+                                    "resource": res,
+                                    "verbs": verbs,
+                                    "scope": "cluster-wide",
+                                    "severity": "CRITICAL",
+                                    "reason": "Wildcard access",
+                                }
+                            )
+                        elif res.lower() in dangerous_resources and any(
+                            v in verbs for v in ["create", "update", "patch", "delete"]
+                        ):
+                            dangerous_permissions.append(
+                                {
+                                    "resource": res,
+                                    "verbs": verbs,
+                                    "scope": "cluster-wide",
+                                    "severity": "HIGH",
+                                    "reason": "RBAC manipulation",
+                                }
+                            )
                         elif res.lower() == "secrets" and any(v in verbs for v in ["get", "list", "watch"]):
-                            dangerous_permissions.append({
-                                "resource": res, "verbs": verbs, "scope": "cluster-wide",
-                                "severity": "HIGH", "reason": "Cluster-wide secret read access",
-                            })
+                            dangerous_permissions.append(
+                                {
+                                    "resource": res,
+                                    "verbs": verbs,
+                                    "scope": "cluster-wide",
+                                    "severity": "HIGH",
+                                    "reason": "Cluster-wide secret read access",
+                                }
+                            )
                         elif res.lower() in dangerous_subresources:
-                            dangerous_permissions.append({
-                                "resource": res, "verbs": verbs, "scope": "cluster-wide",
-                                "severity": "HIGH", "reason": "Pod exec/attach access",
-                            })
+                            dangerous_permissions.append(
+                                {
+                                    "resource": res,
+                                    "verbs": verbs,
+                                    "scope": "cluster-wide",
+                                    "severity": "HIGH",
+                                    "reason": "Pod exec/attach access",
+                                }
+                            )
                 break
 
     for rb in all_rbs:
         for subject in rb.get("subjects", []):
-            if (subject.get("kind") == "ServiceAccount" and
-                    subject.get("name") in service_accounts and
-                    subject.get("namespace", "") == operator_namespace):
+            if (
+                subject.get("kind") == "ServiceAccount"
+                and subject.get("name") in service_accounts
+                and subject.get("namespace", "") == operator_namespace
+            ):
                 rb_ns = rb.get("metadata", {}).get("namespace", "")
                 role_name = rb.get("roleRef", {}).get("name", "")
-                role_bindings.append({
-                    "name": rb["metadata"]["name"],
-                    "namespace": rb_ns,
-                    "role": role_name,
-                })
+                role_bindings.append(
+                    {
+                        "name": rb["metadata"]["name"],
+                        "namespace": rb_ns,
+                        "role": role_name,
+                    }
+                )
                 if rb_ns not in namespace_access:
                     namespace_access[rb_ns] = []
                 namespace_access[rb_ns].append(f"via RoleBinding {rb['metadata']['name']}")
@@ -365,27 +396,19 @@ def generate_operator_findings(operator_info):
         reason = perm["reason"]
 
         if "secret" in res.lower():
-            findings["CRITICAL"].append(
-                f"🚨 {op_id}: Operator SA can read secrets {scope} - {reason}"
-            )
-        elif res.lower() in ("clusterrolebindings", "clusterroles") and any(v in perm["verbs"] for v in ["create", "patch", "update"]):
-            findings["HIGH"].append(
-                f"⚠️  {op_id}: Operator SA can modify ClusterRoleBindings - RBAC manipulation risk"
-            )
+            findings["CRITICAL"].append(f"🚨 {op_id}: Operator SA can read secrets {scope} - {reason}")
+        elif res.lower() in ("clusterrolebindings", "clusterroles") and any(
+            v in perm["verbs"] for v in ["create", "patch", "update"]
+        ):
+            findings["HIGH"].append(f"⚠️  {op_id}: Operator SA can modify ClusterRoleBindings - RBAC manipulation risk")
         elif perm["severity"] == "CRITICAL":
-            findings["CRITICAL"].append(
-                f"🚨 {op_id}: Operator SA has {reason} on {res} ({verbs}) {scope}"
-            )
+            findings["CRITICAL"].append(f"🚨 {op_id}: Operator SA has {reason} on {res} ({verbs}) {scope}")
         elif perm["severity"] == "HIGH":
-            findings["HIGH"].append(
-                f"⚠️  {op_id}: Operator SA has {reason} on {res} ({verbs}) {scope}"
-            )
+            findings["HIGH"].append(f"⚠️  {op_id}: Operator SA has {reason} on {res} ({verbs}) {scope}")
 
     for crd in operator_info.get("crds_owned", []):
         if crd.get("scope") == "Cluster":
-            findings["MEDIUM"].append(
-                f"⚠️  {op_id}: Manages cluster-scoped CRD '{crd['name']}' - Cluster-wide impact"
-            )
+            findings["MEDIUM"].append(f"⚠️  {op_id}: Manages cluster-scoped CRD '{crd['name']}' - Cluster-wide impact")
 
     for drift in operator_info.get("rbac_drift", [])[:10]:
         findings["HIGH"].append(
@@ -394,9 +417,7 @@ def generate_operator_findings(operator_info):
 
     sub = operator_info.get("supply_chain", {})
     if sub.get("install_plan_approval") == "Automatic":
-        findings["MEDIUM"].append(
-            f"⚠️  {op_id}: OLM InstallPlan approval is Automatic - Untrusted upgrades auto-deploy"
-        )
+        findings["MEDIUM"].append(f"⚠️  {op_id}: OLM InstallPlan approval is Automatic - Untrusted upgrades auto-deploy")
 
     avail = operator_info.get("availability", {})
     if avail:
@@ -409,17 +430,13 @@ def generate_operator_findings(operator_info):
                 f"ℹ️  {op_id}: No PodDisruptionBudget - Operator can be evicted during node maintenance"
             )
         if not avail.get("has_resource_limits"):
-            findings["MEDIUM"].append(
-                f"⚠️  {op_id}: Operator pod has no resource limits - Resource starvation DoS risk"
-            )
+            findings["MEDIUM"].append(f"⚠️  {op_id}: Operator pod has no resource limits - Resource starvation DoS risk")
         if not avail.get("has_liveness_probe"):
             findings["LOW"].append(
                 f"ℹ️  {op_id}: Operator has no liveness probe - Cluster cannot detect and restart unhealthy operator"
             )
         if not avail.get("has_readiness_probe"):
-            findings["LOW"].append(
-                f"ℹ️  {op_id}: Operator has no readiness probe - May receive traffic before ready"
-            )
+            findings["LOW"].append(f"ℹ️  {op_id}: Operator has no readiness probe - May receive traffic before ready")
 
     return findings
 
@@ -436,7 +453,7 @@ def _format_operator_report_markdown(operator_info, full_output=False):
     lines = []
     lines.append("## Operator Access Map\n")
 
-    blast = operator_info.get('blast_radius', 'UNKNOWN')
+    blast = operator_info.get("blast_radius", "UNKNOWN")
     lines.append("| Property | Value |")
     lines.append("|----------|-------|")
     lines.append(f"| Operator | {operator_info.get('operator_name', 'unknown')} |")
@@ -496,7 +513,9 @@ def _format_operator_report_markdown(operator_info, full_output=False):
             if key not in shown:
                 shown.add(key)
                 verbs = ", ".join(perm["verbs"])
-                lines.append(f"| {perm['severity']} | {perm['resource']} | {verbs} | {perm['scope']} | {perm['reason']} |")
+                lines.append(
+                    f"| {perm['severity']} | {perm['resource']} | {verbs} | {perm['scope']} | {perm['reason']} |"
+                )
         lines.append("")
 
     drift = operator_info.get("rbac_drift", [])
@@ -613,7 +632,9 @@ def _format_operator_report_ascii(operator_info, full_output=False):
             if key not in shown:
                 shown.add(key)
                 verbs = ", ".join(perm["verbs"])
-                lines.append(f"  [{perm['severity']}] {perm['resource']} ({verbs}) - {perm['scope']} - {perm['reason']}")
+                lines.append(
+                    f"  [{perm['severity']}] {perm['resource']} ({verbs}) - {perm['scope']} - {perm['reason']}"
+                )
         lines.append("")
 
     drift = operator_info.get("rbac_drift", [])
@@ -667,5 +688,3 @@ def _format_operator_report_ascii(operator_info, full_output=False):
     lines.append("=" * 70)
 
     return "\n".join(lines)
-
-

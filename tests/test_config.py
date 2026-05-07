@@ -1,9 +1,10 @@
 """Tests for configuration loading."""
 
+import json
 import os
 import tempfile
-import json
-from kubectl_recon.config import load_config, get_api_key
+
+from kubectl_recon.config import get_api_key, load_config
 
 
 class TestLoadConfig:

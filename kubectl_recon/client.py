@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+
 from kubectl_recon.constants import OC
 
 
@@ -36,8 +37,7 @@ def get_single_json(resource, name, namespace=None):
 def auth_can_i(verb, resource, sa_namespace, sa_name, timeout=10):
     """Test if a service account can perform an action. Returns True/False."""
     try:
-        cmd = [OC, "auth", "can-i", verb, resource,
-               f"--as=system:serviceaccount:{sa_namespace}:{sa_name}"]
+        cmd = [OC, "auth", "can-i", verb, resource, f"--as=system:serviceaccount:{sa_namespace}:{sa_name}"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=timeout)
         return "yes" in output.decode().lower()
     except subprocess.CalledProcessError:

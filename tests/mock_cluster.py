@@ -15,7 +15,6 @@ Usage:
 
 import json
 import os
-import re
 import subprocess
 from unittest.mock import patch
 
@@ -161,10 +160,14 @@ def _route_get(resource, namespace, all_ns, cmd_str, cmd=None):
         if "deployment" in resource:
             return _load_fixture("filtered_deployments.json")
         if "namespace" in resource:
-            return json.dumps({"items": [
-                {"metadata": {"name": "vuln-operator", "labels": {}}},
-                {"metadata": {"name": "vuln-workloads", "labels": {}}},
-            ]}).encode()
+            return json.dumps(
+                {
+                    "items": [
+                        {"metadata": {"name": "vuln-operator", "labels": {}}},
+                        {"metadata": {"name": "vuln-workloads", "labels": {}}},
+                    ]
+                }
+            ).encode()
         if "csv" in resource:
             return json.dumps({"items": []}).encode()
         if "subscription" in resource:
@@ -196,8 +199,10 @@ def _route_get(resource, namespace, all_ns, cmd_str, cmd=None):
 @pytest.fixture
 def mock_cluster():
     """Fixture that mocks subprocess.check_output to return fixture data."""
-    with patch("subprocess.check_output", side_effect=_mock_check_output), \
-         patch("subprocess.check_output", side_effect=_mock_check_output):
+    with (
+        patch("subprocess.check_output", side_effect=_mock_check_output),
+        patch("subprocess.check_output", side_effect=_mock_check_output),
+    ):
         # Patch in all modules that import subprocess directly
         patches = [
             patch("kubectl_recon.scanners.pods.subprocess.check_output", side_effect=_mock_check_output),
