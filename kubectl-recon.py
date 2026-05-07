@@ -4998,7 +4998,7 @@ Examples:
     parser.add_argument(
         "--target-brief",
         action="store_true",
-        dest="recon",
+        dest="target_brief",
         help="Generate a target brief with attack surface mapping, ready-to-run testing commands, and step-by-step engagement guidance.",
     )
     parser.add_argument(
@@ -5256,14 +5256,14 @@ Examples:
         scan_metadata["scope"] = f"operator: {args.operator}"
         scan_metadata["operator_namespaces"] = operator_info["all_namespaces"]
 
-        if not args.offline_only and not args.recon:
+        if not args.offline_only and not args.target_brief:
             args.offline_only = True
             print(f"ℹ️  Auto-enabling --offline-only for operator scan", file=sys.stderr)
 
         print(f"📋 Scanning {len(operator_info['all_namespaces'])} namespaces: {', '.join(operator_info['all_namespaces'])}", file=sys.stderr)
 
         # Recon mode for operator — gather recon across all namespaces
-        if args.recon:
+        if args.target_brief:
             print(f"\n🎯 Generating operator reconnaissance report...", file=sys.stderr)
             combined_recon = {
                 "exposed_services": [], "ingresses_routes": [], "service_accounts": [],
@@ -5485,7 +5485,7 @@ Examples:
         _merge_findings(*run_active_recon(ns_arg or "default", args.recon_image, args.recon_timeout))
 
     # RECON MODE: Generate penetration testing reconnaissance report
-    if args.recon:
+    if args.target_brief:
         # Determine namespace context
         if args.all_namespaces:
             namespace_info = "All namespaces (cluster-wide)"
