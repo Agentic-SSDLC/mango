@@ -218,6 +218,22 @@ rules:
 
 **Stretch:** OPA/Rego integration for complex policy logic.
 
+---
+
+## Low Priority
+
+### Project Rename
+
+The name `kubectl-recon` no longer reflects the tool's full scope. "Recon" implies reconnaissance, but the tool now does security scanning, RBAC analysis, compliance mapping, runtime verification, attack path chaining, and pipeline gating. Candidates:
+
+- **`operator-audit`** — formal security assessment, aligns with compliance focus
+- **`operator-sec`** — shorter, security-focused
+- **`opscan`** — operator + scan
+
+Renaming touches every file, doc, example, MCP server name, and plugin installation path. Not urgent — the tool works fine under the current name.
+
+---
+
 ## Contributing
 
 If you're interested in working on any of these features, open an issue to discuss the approach before submitting a PR. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
