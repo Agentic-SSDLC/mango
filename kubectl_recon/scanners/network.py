@@ -18,7 +18,7 @@ def scan_network_policies(namespace=None, all_namespaces=False):
             cmd.extend(["-n", namespace])
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         policies = json.loads(output).get("items", [])
-    except Exception as e:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError) as e:
         return "", findings, f"Could not fetch NetworkPolicies: {e}"
 
     ns_scope = namespace or "default"
@@ -65,7 +65,7 @@ def scan_psa_labels(namespace=None, all_namespaces=False):
                 name = ns.get("metadata", {}).get("name", "")
                 if not name.startswith("kube-") and name not in ["default"]:
                     namespaces_to_check.append(ns)
-        except Exception as e:
+        except (subprocess.CalledProcessError, json.JSONDecodeError, OSError) as e:
             return "", findings, f"Could not fetch namespaces: {e}"
     else:
         ns_name = namespace or "default"
@@ -73,7 +73,7 @@ def scan_psa_labels(namespace=None, all_namespaces=False):
             cmd = [OC, "get", "namespace", ns_name, "-o", "json"]
             output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
             namespaces_to_check.append(json.loads(output))
-        except Exception as e:
+        except (subprocess.CalledProcessError, json.JSONDecodeError, OSError) as e:
             return "", findings, f"Could not fetch namespace {ns_name}: {e}"
 
     for ns in namespaces_to_check:
@@ -118,7 +118,7 @@ def scan_scc_usage(namespace=None, all_namespaces=False, pods_cache=None):
                 cmd.extend(["-n", namespace])
             output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
             pods = json.loads(output).get("items", [])
-        except Exception as e:
+        except (subprocess.CalledProcessError, json.JSONDecodeError, OSError) as e:
             return "", findings, f"Could not fetch pods: {e}"
 
     scc_counts = {}

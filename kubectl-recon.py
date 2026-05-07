@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 
 import argparse
+import concurrent.futures
 import json
 import re
 import subprocess
 import sys
-import time
 from datetime import datetime
 
-
-# Import everything from the package
-from kubectl_recon.constants import *
+from kubectl_recon.constants import (
+    VERSION, OC, DEFAULT_MODEL, DEFAULT_CHECKS, DEFAULT_CONFIG_PATH,
+    DEFAULT_LOG_PATTERNS,
+)
 from kubectl_recon.config import load_config, get_api_key, load_custom_patterns
 from kubectl_recon.output.classify import classify_finding, parse_finding_location
 from kubectl_recon.output.metadata import collect_scan_metadata, format_metadata_header
@@ -36,6 +37,15 @@ from kubectl_recon.scanners.recon import gather_recon_data, format_recon_report
 from kubectl_recon.scanners.resources import get_namespaced_resources, get_cluster_resources, sanitize_data
 from kubectl_recon.output.markdown import format_full_report as format_markdown_report
 from kubectl_recon.gemini import query_gemini, query_gemini_pods_only
+
+def _namespace_info(args):
+    """Build namespace scope description string."""
+    if hasattr(args, 'operator') and args.operator:
+        return f"Operator: {args.operator}"
+    if args.all_namespaces:
+        return "All namespaces (cluster-wide)"
+    return f"Namespace: {args.namespace}"
+
 
 def scan_namespace_batched(args, api_key, model):
     """
@@ -195,7 +205,7 @@ def scan_namespace_batched(args, api_key, model):
 
     # Generate SARIF output if requested (namespace-batch mode)
     if args.sarif:
-        namespace_info = "All namespaces (cluster-wide)"
+        namespace_info = _namespace_info(args)
         log_summary_combined = "\n".join(all_log_findings) if all_log_findings else ""
         sarif_output = convert_to_sarif(all_pod_findings, log_summary_combined, namespace_info, scan_metadata)
 
@@ -203,7 +213,7 @@ def scan_namespace_batched(args, api_key, model):
 
     if args.json_output:
         log_summary_for_json = "\n".join(all_log_findings) if all_log_findings else ""
-        write_json_output(args, all_pod_findings, log_summary_for_json, "All namespaces (cluster-wide)", scan_metadata)
+        write_json_output(args, all_pod_findings, log_summary_for_json, _namespace_info(args), scan_metadata)
 
     # Save to file if requested
     if args.output:
@@ -213,7 +223,7 @@ def scan_namespace_batched(args, api_key, model):
                 scan_metadata=scan_metadata,
                 pod_security_findings=all_pod_findings if args.scan_pods else {},
                 log_summary=log_combined,
-                namespace_info="All namespaces (cluster-wide)",
+                namespace_info=_namespace_info(args),
                 full_output=args.full_output,
             )
             with open(args.output, "w") as f:
@@ -449,8 +459,8 @@ Examples:
             # Use shell=True for pipe
             pod_count_output = subprocess.check_output(" ".join(pod_count_cmd), shell=True, stderr=subprocess.DEVNULL)
             total_pods = int(pod_count_output.decode().strip())
-        except:
-            total_pods = 0  # Fall back to no optimization if detection fails
+        except (subprocess.CalledProcessError, ValueError, OSError):
+            total_pods = 0
 
         print(f"\n🔍 Detected {total_pods} pods in cluster", file=sys.stderr)
 
@@ -622,7 +632,7 @@ Examples:
 
         log_summary = "\n".join(all_log_summary_parts)
         event_summary, _ = get_event_summary(all_namespaces=True)
-        namespace_info = f"Operator: {args.operator}"
+        namespace_info = _namespace_info(args)
 
         total = sum(len(v) for v in all_pod_findings.values())
         print(f"\n{'=' * 70}", file=sys.stderr)
@@ -839,13 +849,10 @@ Examples:
     # OFFLINE-ONLY MODE: Print results and exit
     if args.offline_only:
         # Generate SARIF output if requested
-        if args.sarif:
-            if args.all_namespaces:
-                namespace_info = "All namespaces (cluster-wide)"
-            else:
-                namespace_info = f"Namespace: {args.namespace}"
+        ns_info = _namespace_info(args)
 
-            sarif_output = convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_metadata)
+        if args.sarif:
+            sarif_output = convert_to_sarif(pod_security_findings, log_summary, ns_info, scan_metadata)
             write_sarif_output(sarif_output, args.sarif_output)
 
             if not args.output and not args.json_output and args.sarif_output:
@@ -857,11 +864,7 @@ Examples:
                 sys.exit(0)
 
         if args.json_output:
-            if args.all_namespaces:
-                namespace_info = "All namespaces (cluster-wide)"
-            else:
-                namespace_info = f"Namespace: {args.namespace}"
-            write_json_output(args, pod_security_findings, log_summary, namespace_info, scan_metadata)
+            write_json_output(args, pod_security_findings, log_summary, ns_info, scan_metadata)
 
             if not args.output:
                 if args.fail_on:
@@ -916,7 +919,6 @@ Examples:
         if args.target_brief:
             ns_arg = args.namespace if not args.all_namespaces else None
             recon_data = gather_recon_data(namespace=ns_arg, all_namespaces=args.all_namespaces)
-            ns_info = "All namespaces (cluster-wide)" if args.all_namespaces else f"Namespace: {args.namespace}"
             target_brief_text = format_recon_report(recon_data, ns_info, include_guidance=True, full_output=args.full_output)
 
             if not args._suppress_console:
@@ -926,7 +928,6 @@ Examples:
         # Save to file if requested
         if args.output:
             try:
-                ns_info = "All namespaces (cluster-wide)" if args.all_namespaces else f"Namespace: {args.namespace}"
                 report = format_markdown_report(
                     scan_metadata=scan_metadata,
                     pod_security_findings=pod_security_findings if args.scan_pods else {},
@@ -1076,20 +1077,13 @@ Examples:
     print("=" * 70 + "\n", file=sys.stderr)
 
     # Generate SARIF output if requested (AI mode)
-    if args.sarif:
-        if args.all_namespaces:
-            namespace_info = "All namespaces (cluster-wide)"
-        else:
-            namespace_info = f"Namespace: {args.namespace}"
+    ns_info = _namespace_info(args)
 
-        sarif_output = convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_metadata)
+    if args.sarif:
+        sarif_output = convert_to_sarif(pod_security_findings, log_summary, ns_info, scan_metadata)
         write_sarif_output(sarif_output, args.sarif_output)
 
     if args.json_output:
-        if args.all_namespaces:
-            ns_info = "All namespaces (cluster-wide)"
-        else:
-            ns_info = f"Namespace: {args.namespace}"
         write_json_output(args, pod_security_findings, log_summary, ns_info, scan_metadata)
 
     if args.output:
