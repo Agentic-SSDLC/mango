@@ -1,0 +1,416 @@
+{
+  "items": [
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "dedicated-admin-serviceaccounts-0",
+        "namespace": "vuln-operator",
+        "resourceVersion": "22402",
+        "uid": "d6d2822e-5c18-43d1-a00d-cc17b93cb91b"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "dedicated-admins-project"
+      },
+      "subjects": [
+        {
+          "apiGroup": "rbac.authorization.k8s.io",
+          "kind": "Group",
+          "name": "system:serviceaccounts:dedicated-admin"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "dedicated-admin-serviceaccounts-1",
+        "namespace": "vuln-operator",
+        "resourceVersion": "22393",
+        "uid": "9c38c812-9473-43d3-8519-c7ce476083b0"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "admin"
+      },
+      "subjects": [
+        {
+          "apiGroup": "rbac.authorization.k8s.io",
+          "kind": "Group",
+          "name": "system:serviceaccounts:dedicated-admin"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "dedicated-admins-0",
+        "namespace": "vuln-operator",
+        "resourceVersion": "22394",
+        "uid": "16749386-f2ef-43be-bdd5-1cd3a9454037"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "dedicated-admins-project"
+      },
+      "subjects": [
+        {
+          "apiGroup": "rbac.authorization.k8s.io",
+          "kind": "Group",
+          "name": "dedicated-admins"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "dedicated-admins-1",
+        "namespace": "vuln-operator",
+        "resourceVersion": "22405",
+        "uid": "79bc60bf-da58-4de3-8b8e-8a5160a73b0e"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "admin"
+      },
+      "subjects": [
+        {
+          "apiGroup": "rbac.authorization.k8s.io",
+          "kind": "Group",
+          "name": "dedicated-admins"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "dedicated-admins-alert-routing-edit-0",
+        "namespace": "vuln-operator",
+        "resourceVersion": "22367",
+        "uid": "f4c3afce-69e6-4878-92c8-dcb2a0ae1e71"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "alert-routing-edit"
+      },
+      "subjects": [
+        {
+          "apiGroup": "rbac.authorization.k8s.io",
+          "kind": "Group",
+          "name": "dedicated-admins"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "annotations": {
+          "openshift.io/description": "Allows deploymentconfigs in this namespace to rollout pods in this namespace.  It is auto-managed by a controller; remove subjects to disable."
+        },
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "system:deployers",
+        "namespace": "vuln-operator",
+        "resourceVersion": "22400",
+        "uid": "04257d4f-c8b2-4a43-a75c-2d26910f303e"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "system:deployer"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "deployer",
+          "namespace": "vuln-operator"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "annotations": {
+          "openshift.io/description": "Allows builds in this namespace to push images to this namespace.  It is auto-managed by a controller; remove subjects to disable."
+        },
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "system:image-builders",
+        "namespace": "vuln-operator",
+        "resourceVersion": "22397",
+        "uid": "0605a13f-b492-425c-bf17-3bb74139f723"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "system:image-builder"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "builder",
+          "namespace": "vuln-operator"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "annotations": {
+          "openshift.io/description": "Allows all pods in this namespace to pull images from this namespace.  It is auto-managed by a controller; remove subjects to disable."
+        },
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "system:image-pullers",
+        "namespace": "vuln-operator",
+        "resourceVersion": "22399",
+        "uid": "ba1994cf-d45d-45cb-a470-3b4d60a3ce0e"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "system:image-puller"
+      },
+      "subjects": [
+        {
+          "apiGroup": "rbac.authorization.k8s.io",
+          "kind": "Group",
+          "name": "system:serviceaccounts:vuln-operator"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "dedicated-admin-serviceaccounts-0",
+        "namespace": "vuln-workloads",
+        "resourceVersion": "22404",
+        "uid": "3dff59b6-faae-4ea2-baee-deaeb9329150"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "dedicated-admins-project"
+      },
+      "subjects": [
+        {
+          "apiGroup": "rbac.authorization.k8s.io",
+          "kind": "Group",
+          "name": "system:serviceaccounts:dedicated-admin"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "creationTimestamp": "2026-05-07T13:22:58Z",
+        "name": "dedicated-admin-serviceaccounts-1",
+        "namespace": "vuln-workloads",
+        "resourceVersion": "22440",
+        "uid": "be627d1c-cb8e-4bd8-a99d-f0f52c064ae8"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "admin"
+      },
+      "subjects": [
+        {
+          "apiGroup": "rbac.authorization.k8s.io",
+          "kind": "Group",
+          "name": "system:serviceaccounts:dedicated-admin"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "dedicated-admins-0",
+        "namespace": "vuln-workloads",
+        "resourceVersion": "22401",
+        "uid": "0dc587dd-847b-403a-ae58-dbcb978af7c7"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "dedicated-admins-project"
+      },
+      "subjects": [
+        {
+          "apiGroup": "rbac.authorization.k8s.io",
+          "kind": "Group",
+          "name": "dedicated-admins"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "dedicated-admins-1",
+        "namespace": "vuln-workloads",
+        "resourceVersion": "22406",
+        "uid": "a4af156e-0f3f-4b5f-b080-e055d20d2a29"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "admin"
+      },
+      "subjects": [
+        {
+          "apiGroup": "rbac.authorization.k8s.io",
+          "kind": "Group",
+          "name": "dedicated-admins"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "creationTimestamp": "2026-05-07T13:22:58Z",
+        "name": "dedicated-admins-alert-routing-edit-0",
+        "namespace": "vuln-workloads",
+        "resourceVersion": "22441",
+        "uid": "705aa68e-4913-4a18-8f07-f05cad2430ed"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "alert-routing-edit"
+      },
+      "subjects": [
+        {
+          "apiGroup": "rbac.authorization.k8s.io",
+          "kind": "Group",
+          "name": "dedicated-admins"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "annotations": {
+          "openshift.io/description": "Allows deploymentconfigs in this namespace to rollout pods in this namespace.  It is auto-managed by a controller; remove subjects to disable."
+        },
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "system:deployers",
+        "namespace": "vuln-workloads",
+        "resourceVersion": "22398",
+        "uid": "62f994a8-5133-483c-98ef-8d7f8ff6f8dd"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "system:deployer"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "deployer",
+          "namespace": "vuln-workloads"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "annotations": {
+          "openshift.io/description": "Allows builds in this namespace to push images to this namespace.  It is auto-managed by a controller; remove subjects to disable."
+        },
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "system:image-builders",
+        "namespace": "vuln-workloads",
+        "resourceVersion": "22396",
+        "uid": "2a778f5a-332d-43c9-ba28-73d255c9752c"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "system:image-builder"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "builder",
+          "namespace": "vuln-workloads"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "annotations": {
+          "openshift.io/description": "Allows all pods in this namespace to pull images from this namespace.  It is auto-managed by a controller; remove subjects to disable."
+        },
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "name": "system:image-pullers",
+        "namespace": "vuln-workloads",
+        "resourceVersion": "22395",
+        "uid": "5a92374c-70fa-4d14-9bc2-74df2ecba148"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "system:image-puller"
+      },
+      "subjects": [
+        {
+          "apiGroup": "rbac.authorization.k8s.io",
+          "kind": "Group",
+          "name": "system:serviceaccounts:vuln-workloads"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "annotations": {
+          "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"rbac.authorization.k8s.io/v1\",\"kind\":\"RoleBinding\",\"metadata\":{\"annotations\":{},\"name\":\"vuln-operator-workloads\",\"namespace\":\"vuln-workloads\"},\"roleRef\":{\"apiGroup\":\"rbac.authorization.k8s.io\",\"kind\":\"ClusterRole\",\"name\":\"vuln-operator-role\"},\"subjects\":[{\"kind\":\"ServiceAccount\",\"name\":\"vuln-operator-sa\",\"namespace\":\"vuln-operator\"}]}\n"
+        },
+        "creationTimestamp": "2026-05-07T13:22:54Z",
+        "name": "vuln-operator-workloads",
+        "namespace": "vuln-workloads",
+        "resourceVersion": "22419",
+        "uid": "fc3c429d-374e-4fe5-ac9e-b20491911fc7"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "vuln-operator-role"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "vuln-operator-sa",
+          "namespace": "vuln-operator"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2081 @@
+{
+  "items": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "annotations": {
+          "capability.openshift.io/name": "openshift-samples",
+          "deployment.kubernetes.io/revision": "1",
+          "include.release.openshift.io/ibm-cloud-managed": "true"
+        },
+        "creationTimestamp": "2026-05-07T12:41:52Z",
+        "generation": 1,
+        "name": "cluster-samples-operator",
+        "namespace": "openshift-cluster-samples-operator",
+        "ownerReferences": [
+          {
+            "apiVersion": "config.openshift.io/v1",
+            "controller": true,
+            "kind": "ClusterVersion",
+            "name": "version",
+            "uid": "a68c111b-f4a9-448b-8957-81520652811f"
+          }
+        ],
+        "resourceVersion": "10160",
+        "uid": "332f3be7-0de2-4efe-9b04-c582a964ebf4"
+      },
+      "spec": {
+        "progressDeadlineSeconds": 600,
+        "replicas": 1,
+        "revisionHistoryLimit": 10,
+        "selector": {
+          "matchLabels": {
+            "name": "cluster-samples-operator"
+          }
+        },
+        "strategy": {
+          "rollingUpdate": {
+            "maxSurge": "25%",
+            "maxUnavailable": "25%"
+          },
+          "type": "RollingUpdate"
+        },
+        "template": {
+          "metadata": {
+            "annotations": {
+              "openshift.io/required-scc": "restricted-v2",
+              "target.workload.openshift.io/management": "{\"effect\": \"PreferredDuringScheduling\"}"
+            },
+            "labels": {
+              "name": "cluster-samples-operator"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "command": [
+                  "cluster-samples-operator"
+                ],
+                "env": [
+                  {
+                    "name": "WATCH_NAMESPACE",
+                    "valueFrom": {
+                      "fieldRef": {
+                        "apiVersion": "v1",
+                        "fieldPath": "metadata.namespace"
+                      }
+                    }
+                  },
+                  {
+                    "name": "OPERATOR_NAME",
+                    "value": "cluster-samples-operator"
+                  },
+                  {
+                    "name": "RELEASE_VERSION",
+                    "value": "4.21.9"
+                  }
+                ],
+                "image": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:e8b96d9318b3b8c9ed0afe4e6381f635c6b0c2f20772044ac68001ed49af2c87",
+                "imagePullPolicy": "IfNotPresent",
+                "name": "cluster-samples-operator",
+                "ports": [
+                  {
+                    "containerPort": 60000,
+                    "name": "metrics",
+                    "protocol": "TCP"
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "50Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/etc/secrets",
+                    "name": "samples-operator-tls"
+                  }
+                ]
+              },
+              {
+                "args": [
+                  "--namespace=openshift-cluster-samples-operator",
+                  "--process-name=cluster-samples-operator",
+                  "--termination-grace-period=30s",
+                  "--files=/etc/secrets/tls.crt,/etc/secrets/tls.key"
+                ],
+                "command": [
+                  "cluster-samples-operator-watch",
+                  "file-watcher-watchdog"
+                ],
+                "image": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:e8b96d9318b3b8c9ed0afe4e6381f635c6b0c2f20772044ac68001ed49af2c87",
+                "imagePullPolicy": "IfNotPresent",
+                "name": "cluster-samples-operator-watch",
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "50Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "FallbackToLogsOnError"
+              }
+            ],
+            "dnsPolicy": "ClusterFirst",
+            "priorityClassName": "system-cluster-critical",
+            "restartPolicy": "Always",
+            "schedulerName": "default-scheduler",
+            "securityContext": {
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "serviceAccount": "cluster-samples-operator",
+            "serviceAccountName": "cluster-samples-operator",
+            "shareProcessNamespace": true,
+            "terminationGracePeriodSeconds": 30,
+            "tolerations": [
+              {
+                "effect": "NoSchedule",
+                "key": "node-role.kubernetes.io/master",
+                "operator": "Exists"
+              },
+              {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/unreachable",
+                "operator": "Exists",
+                "tolerationSeconds": 120
+              },
+              {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/not-ready",
+                "operator": "Exists",
+                "tolerationSeconds": 120
+              }
+            ],
+            "volumes": [
+              {
+                "name": "samples-operator-tls",
+                "secret": {
+                  "defaultMode": 420,
+                  "secretName": "samples-operator-tls"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "status": {
+        "availableReplicas": 1,
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-05-07T12:50:12Z",
+            "lastUpdateTime": "2026-05-07T12:50:12Z",
+            "message": "Deployment has minimum availability.",
+            "reason": "MinimumReplicasAvailable",
+            "status": "True",
+            "type": "Available"
+          },
+          {
+            "lastTransitionTime": "2026-05-07T12:42:26Z",
+            "lastUpdateTime": "2026-05-07T12:50:12Z",
+            "message": "ReplicaSet \"cluster-samples-operator-67f4d568c7\" has successfully progressed.",
+            "reason": "NewReplicaSetAvailable",
+            "status": "True",
+            "type": "Progressing"
+          }
+        ],
+        "observedGeneration": 1,
+        "readyReplicas": 1,
+        "replicas": 1,
+        "updatedReplicas": 1
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "annotations": {
+          "capability.openshift.io/name": "Console",
+          "config.openshift.io/inject-proxy": "console-operator",
+          "deployment.kubernetes.io/revision": "1",
+          "include.release.openshift.io/hypershift": "true",
+          "include.release.openshift.io/ibm-cloud-managed": "true"
+        },
+        "creationTimestamp": "2026-05-07T12:41:55Z",
+        "generation": 1,
+        "name": "console-operator",
+        "namespace": "openshift-console-operator",
+        "ownerReferences": [
+          {
+            "apiVersion": "config.openshift.io/v1",
+            "controller": true,
+            "kind": "ClusterVersion",
+            "name": "version",
+            "uid": "a68c111b-f4a9-448b-8957-81520652811f"
+          }
+        ],
+        "resourceVersion": "10231",
+        "uid": "e2213b1a-00b5-4079-a2ce-91c67d220492"
+      },
+      "spec": {
+        "progressDeadlineSeconds": 600,
+        "replicas": 1,
+        "revisionHistoryLimit": 10,
+        "selector": {
+          "matchLabels": {
+            "name": "console-operator"
+          }
+        },
+        "strategy": {
+          "rollingUpdate": {
+            "maxSurge": "25%",
+            "maxUnavailable": "25%"
+          },
+          "type": "RollingUpdate"
+        },
+        "template": {
+          "metadata": {
+            "annotations": {
+              "openshift.io/required-scc": "restricted-v2",
+              "target.workload.openshift.io/management": "{\"effect\": \"PreferredDuringScheduling\"}"
+            },
+            "labels": {
+              "name": "console-operator"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "args": [
+                  "--config=/var/run/configmaps/config/controller-config.yaml"
+                ],
+                "command": [
+                  "console",
+                  "operator"
+                ],
+                "env": [
+                  {
+                    "name": "CONSOLE_IMAGE",
+                    "value": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:6c6d412ccf0c3d6a14645a79df6c4658c0f8725d7954cb83c3d2f0116499345a"
+                  },
+                  {
+                    "name": "DOWNLOADS_IMAGE",
+                    "value": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:23204877f166455ce8f9de9b91a467eeda576f172d5f96124a68aa986c4775d6"
+                  },
+                  {
+                    "name": "OPERATOR_IMAGE_VERSION",
+                    "value": "4.21.9"
+                  },
+                  {
+                    "name": "OPERATOR_NAME",
+                    "value": "console-operator"
+                  },
+                  {
+                    "name": "POD_NAME",
+                    "valueFrom": {
+                      "fieldRef": {
+                        "apiVersion": "v1",
+                        "fieldPath": "metadata.name"
+                      }
+                    }
+                  }
+                ],
+                "image": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:682fa6318f393db679ed7d255426ac22aca6a61dc3ad9452161b72375e029930",
+                "imagePullPolicy": "IfNotPresent",
+                "livenessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8443,
+                    "scheme": "HTTPS"
+                  },
+                  "periodSeconds": 10,
+                  "successThreshold": 1,
+                  "timeoutSeconds": 1
+                },
+                "name": "console-operator",
+                "ports": [
+                  {
+                    "containerPort": 60000,
+                    "name": "metrics",
+                    "protocol": "TCP"
+                  }
+                ],
+                "readinessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/readyz",
+                    "port": 8443,
+                    "scheme": "HTTPS"
+                  },
+                  "periodSeconds": 10,
+                  "successThreshold": 1,
+                  "timeoutSeconds": 1
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "100Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "readOnlyRootFilesystem": true
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/var/run/configmaps/config",
+                    "name": "config"
+                  },
+                  {
+                    "mountPath": "/var/run/secrets/serving-cert",
+                    "name": "serving-cert"
+                  },
+                  {
+                    "mountPath": "/etc/pki/ca-trust/extracted/pem",
+                    "name": "trusted-ca"
+                  }
+                ]
+              }
+            ],
+            "dnsPolicy": "ClusterFirst",
+            "priorityClassName": "system-cluster-critical",
+            "restartPolicy": "Always",
+            "schedulerName": "default-scheduler",
+            "securityContext": {
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "serviceAccount": "console-operator",
+            "serviceAccountName": "console-operator",
+            "terminationGracePeriodSeconds": 30,
+            "tolerations": [
+              {
+                "effect": "NoSchedule",
+                "key": "node-role.kubernetes.io/master",
+                "operator": "Exists"
+              },
+              {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/unreachable",
+                "operator": "Exists",
+                "tolerationSeconds": 120
+              },
+              {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/not-ready",
+                "operator": "Exists",
+                "tolerationSeconds": 120
+              }
+            ],
+            "volumes": [
+              {
+                "configMap": {
+                  "defaultMode": 420,
+                  "name": "console-operator-config"
+                },
+                "name": "config"
+              },
+              {
+                "name": "serving-cert",
+                "secret": {
+                  "defaultMode": 420,
+                  "optional": true,
+                  "secretName": "serving-cert"
+                }
+              },
+              {
+                "configMap": {
+                  "defaultMode": 420,
+                  "items": [
+                    {
+                      "key": "ca-bundle.crt",
+                      "path": "tls-ca-bundle.pem"
+                    }
+                  ],
+                  "name": "trusted-ca"
+                },
+                "name": "trusted-ca"
+              }
+            ]
+          }
+        }
+      },
+      "status": {
+        "availableReplicas": 1,
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-05-07T12:50:12Z",
+            "lastUpdateTime": "2026-05-07T12:50:12Z",
+            "message": "Deployment has minimum availability.",
+            "reason": "MinimumReplicasAvailable",
+            "status": "True",
+            "type": "Available"
+          },
+          {
+            "lastTransitionTime": "2026-05-07T12:42:26Z",
+            "lastUpdateTime": "2026-05-07T12:50:12Z",
+            "message": "ReplicaSet \"console-operator-66dbbb6468\" has successfully progressed.",
+            "reason": "NewReplicaSetAvailable",
+            "status": "True",
+            "type": "Progressing"
+          }
+        ],
+        "observedGeneration": 1,
+        "readyReplicas": 1,
+        "replicas": 1,
+        "updatedReplicas": 1
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "annotations": {
+          "deployment.kubernetes.io/revision": "2"
+        },
+        "creationTimestamp": "2026-05-07T12:50:19Z",
+        "generation": 4,
+        "labels": {
+          "olm.deployment-spec-hash": "3joFm2IQCvk4dsA4SEAozxFoYHNPQ50R21p3Ib",
+          "olm.managed": "true",
+          "olm.owner": "deployment-validation-operator.v0.1.595-gbf89fe8",
+          "olm.owner.kind": "ClusterServiceVersion",
+          "olm.owner.namespace": "openshift-deployment-validation-operator",
+          "operators.coreos.com/deployment-validation-operator.openshift-deployment-validation": ""
+        },
+        "name": "deployment-validation-operator",
+        "namespace": "openshift-deployment-validation-operator",
+        "ownerReferences": [
+          {
+            "apiVersion": "operators.coreos.com/v1alpha1",
+            "blockOwnerDeletion": false,
+            "controller": false,
+            "kind": "ClusterServiceVersion",
+            "name": "deployment-validation-operator.v0.1.595-gbf89fe8",
+            "uid": "c275cdff-b213-4544-92fa-2373b4d41459"
+          }
+        ],
+        "resourceVersion": "14436",
+        "uid": "6bda9cdf-8a79-48d8-9561-683d6b30180f"
+      },
+      "spec": {
+        "progressDeadlineSeconds": 600,
+        "replicas": 1,
+        "revisionHistoryLimit": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "deployment-validation-operator"
+          }
+        },
+        "strategy": {
+          "rollingUpdate": {
+            "maxSurge": 1,
+            "maxUnavailable": 0
+          },
+          "type": "RollingUpdate"
+        },
+        "template": {
+          "metadata": {
+            "annotations": {
+              "capabilities": "Basic Install",
+              "categories": "Application Runtime, Monitoring, Security",
+              "certified": "false",
+              "containerImage": "quay.io/app-sre/deployment-validation-operator:0.1.595-gbf89fe8",
+              "createdAt": "2026-04-24T10:27:15Z",
+              "description": "The deployment validation operator",
+              "olm.operatorGroup": "deployment-validation-operator-og",
+              "olm.operatorNamespace": "openshift-deployment-validation-operator",
+              "olm.targetNamespaces": "openshift-deployment-validation-operator",
+              "operatorframework.io/properties": "{\"properties\":[{\"type\":\"olm.package\",\"value\":{\"packageName\":\"deployment-validation-operator\",\"version\":\"0.1.595-gbf89fe8\"}}]}",
+              "repository": "https://github.com/app-sre/deployment-validation-operator",
+              "support": "Best Effort"
+            },
+            "labels": {
+              "app": "deployment-validation-operator",
+              "name": "deployment-validation-operator"
+            }
+          },
+          "spec": {
+            "affinity": {
+              "podAntiAffinity": {
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                  {
+                    "podAffinityTerm": {
+                      "labelSelector": {
+                        "matchExpressions": [
+                          {
+                            "key": "app",
+                            "operator": "In",
+                            "values": [
+                              "deployment-validation-operator"
+                            ]
+                          }
+                        ]
+                      },
+                      "topologyKey": "kubernetes.io/hostname"
+                    },
+                    "weight": 100
+                  }
+                ]
+              }
+            },
+            "containers": [
+              {
+                "args": [
+                  "--config /config/deployment-validation-operator-config.yaml"
+                ],
+                "env": [
+                  {
+                    "name": "WATCH_NAMESPACE"
+                  },
+                  {
+                    "name": "OPERATOR_NAME",
+                    "value": "deployment-validation-operator"
+                  },
+                  {
+                    "name": "NAMESPACE_IGNORE_PATTERN",
+                    "value": "^(openshift.*|kube-.*|default|dedicated-admin|redhat-.*|acm|addon-dba-operator|codeready-.*|prow)$"
+                  },
+                  {
+                    "name": "RESOURCES_PER_LIST_QUERY",
+                    "value": "5"
+                  },
+                  {
+                    "name": "VALIDATION_CHECK_INTERVAL",
+                    "value": "2m"
+                  },
+                  {
+                    "name": "POD_NAME",
+                    "valueFrom": {
+                      "fieldRef": {
+                        "apiVersion": "v1",
+                        "fieldPath": "metadata.name"
+                      }
+                    }
+                  },
+                  {
+                    "name": "POD_NAMESPACE",
+                    "valueFrom": {
+                      "fieldRef": {
+                        "apiVersion": "v1",
+                        "fieldPath": "metadata.namespace"
+                      }
+                    }
+                  },
+                  {
+                    "name": "OPERATOR_CONDITION_NAME",
+                    "value": "deployment-validation-operator.v0.1.595-gbf89fe8"
+                  }
+                ],
+                "image": "quay.io/app-sre/deployment-validation-operator:0.1.595-gbf89fe8",
+                "imagePullPolicy": "Always",
+                "livenessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8081,
+                    "scheme": "HTTP"
+                  },
+                  "initialDelaySeconds": 30,
+                  "periodSeconds": 10,
+                  "successThreshold": 1,
+                  "timeoutSeconds": 3
+                },
+                "name": "deployment-validation-operator",
+                "readinessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/readyz",
+                    "port": 8081,
+                    "scheme": "HTTP"
+                  },
+                  "initialDelaySeconds": 5,
+                  "periodSeconds": 10,
+                  "successThreshold": 1,
+                  "timeoutSeconds": 3
+                },
+                "resources": {
+                  "limits": {
+                    "memory": "600Mi"
+                  },
+                  "requests": {
+                    "cpu": "50m",
+                    "memory": "400Mi"
+                  }
+                },
+                "securityContext": {
+                  "readOnlyRootFilesystem": true
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "File",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/config",
+                    "name": "dvo-config"
+                  }
+                ]
+              }
+            ],
+            "dnsPolicy": "ClusterFirst",
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "restartPolicy": "Always",
+            "schedulerName": "default-scheduler",
+            "securityContext": {},
+            "serviceAccount": "deployment-validation-operator",
+            "serviceAccountName": "deployment-validation-operator",
+            "terminationGracePeriodSeconds": 30,
+            "tolerations": [
+              {
+                "effect": "NoSchedule",
+                "key": "node-role.kubernetes.io/infra",
+                "operator": "Exists"
+              }
+            ],
+            "volumes": [
+              {
+                "configMap": {
+                  "defaultMode": 420,
+                  "name": "deployment-validation-operator-config",
+                  "optional": true
+                },
+                "name": "dvo-config"
+              }
+            ]
+          }
+        }
+      },
+      "status": {
+        "availableReplicas": 1,
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-05-07T12:55:34Z",
+            "lastUpdateTime": "2026-05-07T12:55:34Z",
+            "message": "Deployment has minimum availability.",
+            "reason": "MinimumReplicasAvailable",
+            "status": "True",
+            "type": "Available"
+          },
+          {
+            "lastTransitionTime": "2026-05-07T12:50:19Z",
+            "lastUpdateTime": "2026-05-07T12:55:34Z",
+            "message": "ReplicaSet \"deployment-validation-operator-5d7684fb5d\" has successfully progressed.",
+            "reason": "NewReplicaSetAvailable",
+            "status": "True",
+            "type": "Progressing"
+          }
+        ],
+        "observedGeneration": 4,
+        "readyReplicas": 1,
+        "replicas": 1,
+        "updatedReplicas": 1
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "annotations": {
+          "capability.openshift.io/name": "Insights",
+          "config.openshift.io/inject-proxy": "insights-operator",
+          "deployment.kubernetes.io/revision": "1",
+          "include.release.openshift.io/hypershift": "true",
+          "include.release.openshift.io/ibm-cloud-managed": "true"
+        },
+        "creationTimestamp": "2026-05-07T12:41:56Z",
+        "generation": 1,
+        "name": "insights-operator",
+        "namespace": "openshift-insights",
+        "ownerReferences": [
+          {
+            "apiVersion": "config.openshift.io/v1",
+            "controller": true,
+            "kind": "ClusterVersion",
+            "name": "version",
+            "uid": "a68c111b-f4a9-448b-8957-81520652811f"
+          }
+        ],
+        "resourceVersion": "12120",
+        "uid": "20fc8b7a-c3bc-49c8-8b2c-accc86c5cc8e"
+      },
+      "spec": {
+        "progressDeadlineSeconds": 600,
+        "replicas": 1,
+        "revisionHistoryLimit": 10,
+        "selector": {
+          "matchLabels": {
+            "app": "insights-operator"
+          }
+        },
+        "strategy": {
+          "type": "Recreate"
+        },
+        "template": {
+          "metadata": {
+            "annotations": {
+              "openshift.io/required-scc": "restricted-v2",
+              "target.workload.openshift.io/management": "{\"effect\": \"PreferredDuringScheduling\"}"
+            },
+            "labels": {
+              "app": "insights-operator"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "args": [
+                  "start",
+                  "--config=/etc/insights-operator/server.yaml"
+                ],
+                "env": [
+                  {
+                    "name": "POD_NAME",
+                    "valueFrom": {
+                      "fieldRef": {
+                        "apiVersion": "v1",
+                        "fieldPath": "metadata.name"
+                      }
+                    }
+                  },
+                  {
+                    "name": "POD_NAMESPACE",
+                    "valueFrom": {
+                      "fieldRef": {
+                        "apiVersion": "v1",
+                        "fieldPath": "metadata.namespace"
+                      }
+                    }
+                  },
+                  {
+                    "name": "RELEASE_VERSION",
+                    "value": "4.21.9"
+                  }
+                ],
+                "image": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:cc6751b59e51a14c8bd7370c2645f67946b4d29f7551b4d0c1cffa727a58332d",
+                "imagePullPolicy": "IfNotPresent",
+                "name": "insights-operator",
+                "ports": [
+                  {
+                    "containerPort": 8443,
+                    "name": "metrics",
+                    "protocol": "TCP"
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "54Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "readOnlyRootFilesystem": true
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/tmp",
+                    "name": "tmp"
+                  },
+                  {
+                    "mountPath": "/var/lib/insights-operator",
+                    "name": "snapshots"
+                  },
+                  {
+                    "mountPath": "/var/run/configmaps/trusted-ca-bundle",
+                    "name": "trusted-ca-bundle",
+                    "readOnly": true
+                  },
+                  {
+                    "mountPath": "/var/run/configmaps/service-ca-bundle",
+                    "name": "service-ca-bundle",
+                    "readOnly": true
+                  },
+                  {
+                    "mountPath": "/var/run/secrets/serving-cert",
+                    "name": "serving-cert"
+                  }
+                ]
+              }
+            ],
+            "dnsPolicy": "ClusterFirst",
+            "nodeSelector": {
+              "kubernetes.io/os": "linux"
+            },
+            "priorityClassName": "system-cluster-critical",
+            "restartPolicy": "Always",
+            "schedulerName": "default-scheduler",
+            "securityContext": {
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "serviceAccount": "operator",
+            "serviceAccountName": "operator",
+            "terminationGracePeriodSeconds": 30,
+            "tolerations": [
+              {
+                "effect": "NoSchedule",
+                "key": "node-role.kubernetes.io/master",
+                "operator": "Exists"
+              },
+              {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/unreachable",
+                "operator": "Exists",
+                "tolerationSeconds": 900
+              },
+              {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/not-ready",
+                "operator": "Exists",
+                "tolerationSeconds": 900
+              }
+            ],
+            "volumes": [
+              {
+                "emptyDir": {},
+                "name": "tmp"
+              },
+              {
+                "emptyDir": {},
+                "name": "snapshots"
+              },
+              {
+                "configMap": {
+                  "defaultMode": 420,
+                  "name": "trusted-ca-bundle",
+                  "optional": true
+                },
+                "name": "trusted-ca-bundle"
+              },
+              {
+                "configMap": {
+                  "defaultMode": 420,
+                  "name": "service-ca-bundle",
+                  "optional": true
+                },
+                "name": "service-ca-bundle"
+              },
+              {
+                "name": "serving-cert",
+                "secret": {
+                  "defaultMode": 420,
+                  "optional": true,
+                  "secretName": "openshift-insights-serving-cert"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "status": {
+        "availableReplicas": 1,
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-05-07T12:41:56Z",
+            "lastUpdateTime": "2026-05-07T12:49:45Z",
+            "message": "ReplicaSet \"insights-operator-6dbb575d6c\" has successfully progressed.",
+            "reason": "NewReplicaSetAvailable",
+            "status": "True",
+            "type": "Progressing"
+          },
+          {
+            "lastTransitionTime": "2026-05-07T12:50:58Z",
+            "lastUpdateTime": "2026-05-07T12:50:58Z",
+            "message": "Deployment has minimum availability.",
+            "reason": "MinimumReplicasAvailable",
+            "status": "True",
+            "type": "Available"
+          }
+        ],
+        "observedGeneration": 1,
+        "readyReplicas": 1,
+        "replicas": 1,
+        "updatedReplicas": 1
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "annotations": {
+          "deployment.kubernetes.io/revision": "1",
+          "include.release.openshift.io/hypershift": "true",
+          "include.release.openshift.io/ibm-cloud-managed": "true"
+        },
+        "creationTimestamp": "2026-05-07T12:41:40Z",
+        "generation": 1,
+        "labels": {
+          "app": "kube-storage-version-migrator-operator"
+        },
+        "name": "kube-storage-version-migrator-operator",
+        "namespace": "openshift-kube-storage-version-migrator-operator",
+        "ownerReferences": [
+          {
+            "apiVersion": "config.openshift.io/v1",
+            "controller": true,
+            "kind": "ClusterVersion",
+            "name": "version",
+            "uid": "a68c111b-f4a9-448b-8957-81520652811f"
+          }
+        ],
+        "resourceVersion": "11965",
+        "uid": "02790ff9-b5d3-4461-87df-7a79c6b34b35"
+      },
+      "spec": {
+        "progressDeadlineSeconds": 600,
+        "replicas": 1,
+        "revisionHistoryLimit": 10,
+        "selector": {
+          "matchLabels": {
+            "app": "kube-storage-version-migrator-operator"
+          }
+        },
+        "strategy": {
+          "type": "Recreate"
+        },
+        "template": {
+          "metadata": {
+            "annotations": {
+              "openshift.io/required-scc": "nonroot-v2",
+              "target.workload.openshift.io/management": "{\"effect\": \"PreferredDuringScheduling\"}"
+            },
+            "labels": {
+              "app": "kube-storage-version-migrator-operator"
+            },
+            "name": "kube-storage-version-migrator-operator"
+          },
+          "spec": {
+            "containers": [
+              {
+                "args": [
+                  "--config=/var/run/configmaps/config/config.yaml"
+                ],
+                "command": [
+                  "cluster-kube-storage-version-migrator-operator",
+                  "start"
+                ],
+                "env": [
+                  {
+                    "name": "IMAGE",
+                    "value": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:08c5a78c8a5af04c549e2273aaf4bb452a75bf038d68aa9d01bb2aff66c30e90"
+                  },
+                  {
+                    "name": "OPERATOR_IMAGE",
+                    "value": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:459a97d9dfc90b3b4a0e16f498dc89c4a432a309a7b62e6f4e6ab62d58369afb"
+                  },
+                  {
+                    "name": "OPERATOR_IMAGE_VERSION",
+                    "value": "4.21.9"
+                  },
+                  {
+                    "name": "OPERAND_IMAGE_VERSION",
+                    "value": "4.21.9"
+                  }
+                ],
+                "image": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:459a97d9dfc90b3b4a0e16f498dc89c4a432a309a7b62e6f4e6ab62d58369afb",
+                "imagePullPolicy": "IfNotPresent",
+                "name": "kube-storage-version-migrator-operator",
+                "ports": [
+                  {
+                    "containerPort": 8443,
+                    "name": "metrics",
+                    "protocol": "TCP"
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "50Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "runAsUser": 1001
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/var/run/configmaps/config",
+                    "name": "config"
+                  },
+                  {
+                    "mountPath": "/var/run/secrets/serving-cert",
+                    "name": "serving-cert"
+                  }
+                ]
+              }
+            ],
+            "dnsPolicy": "ClusterFirst",
+            "priorityClassName": "system-cluster-critical",
+            "restartPolicy": "Always",
+            "schedulerName": "default-scheduler",
+            "securityContext": {
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "serviceAccount": "kube-storage-version-migrator-operator",
+            "serviceAccountName": "kube-storage-version-migrator-operator",
+            "terminationGracePeriodSeconds": 30,
+            "tolerations": [
+              {
+                "effect": "NoSchedule",
+                "key": "node-role.kubernetes.io/master",
+                "operator": "Exists"
+              },
+              {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/unreachable",
+                "operator": "Exists",
+                "tolerationSeconds": 120
+              },
+              {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/not-ready",
+                "operator": "Exists",
+                "tolerationSeconds": 120
+              }
+            ],
+            "volumes": [
+              {
+                "name": "serving-cert",
+                "secret": {
+                  "defaultMode": 420,
+                  "optional": true,
+                  "secretName": "serving-cert"
+                }
+              },
+              {
+                "configMap": {
+                  "defaultMode": 420,
+                  "name": "config"
+                },
+                "name": "config"
+              }
+            ]
+          }
+        }
+      },
+      "status": {
+        "availableReplicas": 1,
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-05-07T12:42:26Z",
+            "lastUpdateTime": "2026-05-07T12:49:45Z",
+            "message": "ReplicaSet \"kube-storage-version-migrator-operator-74478b59c6\" has successfully progressed.",
+            "reason": "NewReplicaSetAvailable",
+            "status": "True",
+            "type": "Progressing"
+          },
+          {
+            "lastTransitionTime": "2026-05-07T12:50:56Z",
+            "lastUpdateTime": "2026-05-07T12:50:56Z",
+            "message": "Deployment has minimum availability.",
+            "reason": "MinimumReplicasAvailable",
+            "status": "True",
+            "type": "Available"
+          }
+        ],
+        "observedGeneration": 1,
+        "readyReplicas": 1,
+        "replicas": 1,
+        "updatedReplicas": 1
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "annotations": {
+          "deployment.kubernetes.io/revision": "1",
+          "include.release.openshift.io/ibm-cloud-managed": "true"
+        },
+        "creationTimestamp": "2026-05-07T12:41:51Z",
+        "generation": 1,
+        "labels": {
+          "app": "cluster-monitoring-operator",
+          "app.kubernetes.io/managed-by": "cluster-version-operator",
+          "app.kubernetes.io/name": "cluster-monitoring-operator",
+          "app.kubernetes.io/part-of": "openshift-monitoring"
+        },
+        "name": "cluster-monitoring-operator",
+        "namespace": "openshift-monitoring",
+        "ownerReferences": [
+          {
+            "apiVersion": "config.openshift.io/v1",
+            "controller": true,
+            "kind": "ClusterVersion",
+            "name": "version",
+            "uid": "a68c111b-f4a9-448b-8957-81520652811f"
+          }
+        ],
+        "resourceVersion": "10631",
+        "uid": "86919141-44c2-4110-98f8-db6cb0d9db98"
+      },
+      "spec": {
+        "progressDeadlineSeconds": 600,
+        "replicas": 1,
+        "revisionHistoryLimit": 10,
+        "selector": {
+          "matchLabels": {
+            "app": "cluster-monitoring-operator"
+          }
+        },
+        "strategy": {
+          "rollingUpdate": {
+            "maxSurge": "25%",
+            "maxUnavailable": "25%"
+          },
+          "type": "RollingUpdate"
+        },
+        "template": {
+          "metadata": {
+            "annotations": {
+              "openshift.io/required-scc": "restricted-v2",
+              "target.workload.openshift.io/management": "{\"effect\": \"PreferredDuringScheduling\"}"
+            },
+            "labels": {
+              "app": "cluster-monitoring-operator",
+              "app.kubernetes.io/name": "cluster-monitoring-operator",
+              "app.kubernetes.io/part-of": "openshift-monitoring"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "args": [
+                  "-namespace=openshift-monitoring",
+                  "-namespace-user-workload=openshift-user-workload-monitoring",
+                  "-configmap=cluster-monitoring-config",
+                  "-release-version=$(RELEASE_VERSION)",
+                  "-v=2",
+                  "-cert-file=/etc/tls/private/tls.crt",
+                  "-key-file=/etc/tls/private/tls.key",
+                  "-images=prometheus-operator=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:1eb6a6ee3c66ac15be6bc21bb6015c595c11c15b9dfd21bd9f5ce7f7b990ebaa",
+                  "-images=prometheus-config-reloader=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:a53c639f63de8981aebdbd9f3aa0c2f43d4ec66f7624459ed6d6ee163db5a9c1",
+                  "-images=prometheus-operator-admission-webhook=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:572ebf7c7fab1a518582f3ca46c866730423cce6e8a19f614dc15fd61bf0c65a",
+                  "-images=configmap-reloader=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:4247c2dbe4ab244ab18e3a41d33507a4581ba4c2853485c90d147febcece3a97",
+                  "-images=prometheus=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:5dd9945374379a0e87d0dfecb1d0c7a5abb9116d11f6ebdc86c289bc1fca5a8a",
+                  "-images=alertmanager=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:ee7e39992e07ae1dffedca242e40090227c901154c27c2c1a4dc48131fa2da58",
+                  "-images=node-exporter=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:17aefdc2f4752c23dc8f0947bb01fc34635822eeb18f2d8a5eddf8211b84d450",
+                  "-images=kube-state-metrics=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:53ff8efdd8f563421ebc1859ab021a3bbc1306f82d4ff5d9c21bc60ec5f57898",
+                  "-images=openshift-state-metrics=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:52db05084f2a2e7d7bf4040e4865df88ec4074efbbe59a78d861be2c5ab2aa40",
+                  "-images=kube-rbac-proxy=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:d6fbe0075cbb12bfd287c973704fadf97154c7f73e370733d976a40835e9155a",
+                  "-images=telemeter-client=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:1f118a4ec0b92cb88c8544ea31d2b9adfc7006eeddb7a8d260150ecbce4adb8c",
+                  "-images=prom-label-proxy=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:603cb4fd86828df9d4291e197dfd6a90668ca8ef40d38f527019faca29e32f1c",
+                  "-images=thanos=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:9d6d63dce784df5863e6a0ba4c11317a26c9d756d4e62d47759c97190a71cce5",
+                  "-images=monitoring-plugin=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:3380fecebaeee139c1607fbcd9346cebc92806679568e2244a8905ef0f52aad2",
+                  "-images=kube-metrics-server=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:a9b7b76c25c282ba47196c038787a5fbd9e17b9bcc059901d66479ac68819beb"
+                ],
+                "env": [
+                  {
+                    "name": "RELEASE_VERSION",
+                    "value": "4.21.9"
+                  },
+                  {
+                    "name": "POD_NAME",
+                    "valueFrom": {
+                      "fieldRef": {
+                        "apiVersion": "v1",
+                        "fieldPath": "metadata.name"
+                      }
+                    }
+                  }
+                ],
+                "image": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:4733236617781e3469ffffb15e4daaa1f14ea8e1c52b426a3787a4f1f2945424",
+                "imagePullPolicy": "IfNotPresent",
+                "name": "cluster-monitoring-operator",
+                "ports": [
+                  {
+                    "containerPort": 8443,
+                    "name": "https",
+                    "protocol": "TCP"
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "75Mi"
+                  }
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/etc/tls/private",
+                    "name": "cluster-monitoring-operator-tls",
+                    "readOnly": true
+                  },
+                  {
+                    "mountPath": "/etc/cluster-monitoring-operator/telemetry",
+                    "name": "telemetry-config",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "dnsPolicy": "ClusterFirst",
+            "nodeSelector": {
+              "kubernetes.io/os": "linux"
+            },
+            "priorityClassName": "system-cluster-critical",
+            "restartPolicy": "Always",
+            "schedulerName": "default-scheduler",
+            "securityContext": {},
+            "serviceAccount": "cluster-monitoring-operator",
+            "serviceAccountName": "cluster-monitoring-operator",
+            "terminationGracePeriodSeconds": 30,
+            "tolerations": [
+              {
+                "effect": "NoSchedule",
+                "key": "node.kubernetes.io/memory-pressure",
+                "operator": "Exists"
+              },
+              {
+                "effect": "NoSchedule",
+                "key": "node-role.kubernetes.io/master",
+                "operator": "Exists"
+              },
+              {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/unreachable",
+                "operator": "Exists",
+                "tolerationSeconds": 120
+              },
+              {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/not-ready",
+                "operator": "Exists",
+                "tolerationSeconds": 120
+              }
+            ],
+            "volumes": [
+              {
+                "configMap": {
+                  "defaultMode": 420,
+                  "name": "telemetry-config"
+                },
+                "name": "telemetry-config"
+              },
+              {
+                "name": "cluster-monitoring-operator-tls",
+                "secret": {
+                  "defaultMode": 420,
+                  "secretName": "cluster-monitoring-operator-tls"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "status": {
+        "availableReplicas": 1,
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-05-07T12:50:18Z",
+            "lastUpdateTime": "2026-05-07T12:50:18Z",
+            "message": "Deployment has minimum availability.",
+            "reason": "MinimumReplicasAvailable",
+            "status": "True",
+            "type": "Available"
+          },
+          {
+            "lastTransitionTime": "2026-05-07T12:41:51Z",
+            "lastUpdateTime": "2026-05-07T12:50:18Z",
+            "message": "ReplicaSet \"cluster-monitoring-operator-557b74df6\" has successfully progressed.",
+            "reason": "NewReplicaSetAvailable",
+            "status": "True",
+            "type": "Progressing"
+          }
+        ],
+        "observedGeneration": 1,
+        "readyReplicas": 1,
+        "replicas": 1,
+        "updatedReplicas": 1
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "annotations": {
+          "deployment.kubernetes.io/revision": "1"
+        },
+        "creationTimestamp": "2026-05-07T12:50:24Z",
+        "generation": 1,
+        "labels": {
+          "app.kubernetes.io/component": "controller",
+          "app.kubernetes.io/managed-by": "cluster-monitoring-operator",
+          "app.kubernetes.io/name": "prometheus-operator",
+          "app.kubernetes.io/part-of": "openshift-monitoring",
+          "app.kubernetes.io/version": "0.87.0"
+        },
+        "name": "prometheus-operator",
+        "namespace": "openshift-monitoring",
+        "resourceVersion": "11027",
+        "uid": "5430810f-a85c-40d6-b1b4-a787ae2b0170"
+      },
+      "spec": {
+        "progressDeadlineSeconds": 600,
+        "replicas": 1,
+        "revisionHistoryLimit": 10,
+        "selector": {
+          "matchLabels": {
+            "app.kubernetes.io/component": "controller",
+            "app.kubernetes.io/name": "prometheus-operator",
+            "app.kubernetes.io/part-of": "openshift-monitoring"
+          }
+        },
+        "strategy": {
+          "rollingUpdate": {
+            "maxSurge": "25%",
+            "maxUnavailable": "25%"
+          },
+          "type": "RollingUpdate"
+        },
+        "template": {
+          "metadata": {
+            "annotations": {
+              "kubectl.kubernetes.io/default-container": "prometheus-operator",
+              "openshift.io/required-scc": "restricted-v2",
+              "target.workload.openshift.io/management": "{\"effect\": \"PreferredDuringScheduling\"}"
+            },
+            "labels": {
+              "app.kubernetes.io/component": "controller",
+              "app.kubernetes.io/managed-by": "cluster-monitoring-operator",
+              "app.kubernetes.io/name": "prometheus-operator",
+              "app.kubernetes.io/part-of": "openshift-monitoring",
+              "app.kubernetes.io/version": "0.87.0"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": true,
+            "containers": [
+              {
+                "args": [
+                  "--kubelet-service=kube-system/kubelet",
+                  "--prometheus-config-reloader=quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:a53c639f63de8981aebdbd9f3aa0c2f43d4ec66f7624459ed6d6ee163db5a9c1",
+                  "--kubelet-endpoints=true",
+                  "--kubelet-endpointslice=true",
+                  "--watch-referenced-objects-in-all-namespaces=true",
+                  "--prometheus-instance-namespaces=openshift-monitoring",
+                  "--thanos-ruler-instance-namespaces=openshift-monitoring",
+                  "--alertmanager-instance-namespaces=openshift-monitoring",
+                  "--config-reloader-cpu-limit=0",
+                  "--config-reloader-memory-limit=0",
+                  "--config-reloader-cpu-request=1m",
+                  "--config-reloader-memory-request=10Mi",
+                  "--web.listen-address=127.0.0.1:8080",
+                  "--controller-id=openshift-monitoring/prometheus-operator"
+                ],
+                "env": [
+                  {
+                    "name": "GOGC",
+                    "value": "30"
+                  }
+                ],
+                "image": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:1eb6a6ee3c66ac15be6bc21bb6015c595c11c15b9dfd21bd9f5ce7f7b990ebaa",
+                "imagePullPolicy": "IfNotPresent",
+                "name": "prometheus-operator",
+                "resources": {
+                  "requests": {
+                    "cpu": "5m",
+                    "memory": "150Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "readOnlyRootFilesystem": true
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "FallbackToLogsOnError"
+              },
+              {
+                "args": [
+                  "--secure-listen-address=:8443",
+                  "--tls-cipher-suites=TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+                  "--upstream=http://localhost:8080/",
+                  "--tls-cert-file=/etc/tls/private/tls.crt",
+                  "--tls-private-key-file=/etc/tls/private/tls.key",
+                  "--client-ca-file=/etc/tls/client/client-ca.crt",
+                  "--config-file=/etc/kube-rbac-policy/config.yaml",
+                  "--tls-min-version=VersionTLS12"
+                ],
+                "image": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:d6fbe0075cbb12bfd287c973704fadf97154c7f73e370733d976a40835e9155a",
+                "imagePullPolicy": "IfNotPresent",
+                "name": "kube-rbac-proxy",
+                "ports": [
+                  {
+                    "containerPort": 8443,
+                    "name": "https",
+                    "protocol": "TCP"
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "1m",
+                    "memory": "15Mi"
+                  }
+                },
+                "securityContext": {},
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/etc/tls/private",
+                    "name": "prometheus-operator-tls",
+                    "readOnly": true
+                  },
+                  {
+                    "mountPath": "/etc/tls/client",
+                    "name": "metrics-client-ca",
+                    "readOnly": true
+                  },
+                  {
+                    "mountPath": "/etc/kube-rbac-policy",
+                    "name": "prometheus-operator-kube-rbac-proxy-config",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "dnsPolicy": "ClusterFirst",
+            "nodeSelector": {
+              "kubernetes.io/os": "linux"
+            },
+            "priorityClassName": "system-cluster-critical",
+            "restartPolicy": "Always",
+            "schedulerName": "default-scheduler",
+            "securityContext": {},
+            "serviceAccount": "prometheus-operator",
+            "serviceAccountName": "prometheus-operator",
+            "terminationGracePeriodSeconds": 30,
+            "tolerations": [
+              {
+                "effect": "NoSchedule",
+                "key": "node-role.kubernetes.io/master",
+                "operator": "Exists"
+              }
+            ],
+            "volumes": [
+              {
+                "name": "prometheus-operator-tls",
+                "secret": {
+                  "defaultMode": 420,
+                  "secretName": "prometheus-operator-tls"
+                }
+              },
+              {
+                "name": "prometheus-operator-kube-rbac-proxy-config",
+                "secret": {
+                  "defaultMode": 420,
+                  "secretName": "prometheus-operator-kube-rbac-proxy-config"
+                }
+              },
+              {
+                "configMap": {
+                  "defaultMode": 420,
+                  "name": "metrics-client-ca"
+                },
+                "name": "metrics-client-ca"
+              }
+            ]
+          }
+        }
+      },
+      "status": {
+        "availableReplicas": 1,
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-05-07T12:50:37Z",
+            "lastUpdateTime": "2026-05-07T12:50:37Z",
+            "message": "Deployment has minimum availability.",
+            "reason": "MinimumReplicasAvailable",
+            "status": "True",
+            "type": "Available"
+          },
+          {
+            "lastTransitionTime": "2026-05-07T12:50:24Z",
+            "lastUpdateTime": "2026-05-07T12:50:37Z",
+            "message": "ReplicaSet \"prometheus-operator-76b589d668\" has successfully progressed.",
+            "reason": "NewReplicaSetAvailable",
+            "status": "True",
+            "type": "Progressing"
+          }
+        ],
+        "observedGeneration": 1,
+        "readyReplicas": 1,
+        "replicas": 1,
+        "updatedReplicas": 1
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "annotations": {
+          "deployment.kubernetes.io/revision": "1"
+        },
+        "creationTimestamp": "2026-05-07T12:50:18Z",
+        "generation": 1,
+        "labels": {
+          "app.kubernetes.io/managed-by": "cluster-monitoring-operator",
+          "app.kubernetes.io/name": "prometheus-operator-admission-webhook",
+          "app.kubernetes.io/part-of": "openshift-monitoring",
+          "app.kubernetes.io/version": "0.87.0"
+        },
+        "name": "prometheus-operator-admission-webhook",
+        "namespace": "openshift-monitoring",
+        "resourceVersion": "10819",
+        "uid": "28b26f31-c089-4332-a549-e853627dcf8c"
+      },
+      "spec": {
+        "progressDeadlineSeconds": 600,
+        "replicas": 2,
+        "revisionHistoryLimit": 10,
+        "selector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "prometheus-operator-admission-webhook",
+            "app.kubernetes.io/part-of": "openshift-monitoring"
+          }
+        },
+        "strategy": {
+          "rollingUpdate": {
+            "maxSurge": "25%",
+            "maxUnavailable": 1
+          },
+          "type": "RollingUpdate"
+        },
+        "template": {
+          "metadata": {
+            "annotations": {
+              "kubectl.kubernetes.io/default-container": "prometheus-operator-admission-webhook",
+              "openshift.io/required-scc": "restricted-v2",
+              "target.workload.openshift.io/management": "{\"effect\": \"PreferredDuringScheduling\"}"
+            },
+            "labels": {
+              "app.kubernetes.io/managed-by": "cluster-monitoring-operator",
+              "app.kubernetes.io/name": "prometheus-operator-admission-webhook",
+              "app.kubernetes.io/part-of": "openshift-monitoring",
+              "app.kubernetes.io/version": "0.87.0"
+            }
+          },
+          "spec": {
+            "affinity": {
+              "podAntiAffinity": {
+                "requiredDuringSchedulingIgnoredDuringExecution": [
+                  {
+                    "labelSelector": {
+                      "matchLabels": {
+                        "app.kubernetes.io/name": "prometheus-operator-admission-webhook",
+                        "app.kubernetes.io/part-of": "openshift-monitoring"
+                      }
+                    },
+                    "namespaces": [
+                      "openshift-monitoring"
+                    ],
+                    "topologyKey": "kubernetes.io/hostname"
+                  }
+                ]
+              }
+            },
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "args": [
+                  "--web.enable-tls=true",
+                  "--web.cert-file=/etc/tls/private/tls.crt",
+                  "--web.key-file=/etc/tls/private/tls.key",
+                  "--web.tls-cipher-suites=TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+                  "--web.tls-min-version=VersionTLS12",
+                  "--name-validation-scheme=utf8"
+                ],
+                "image": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:572ebf7c7fab1a518582f3ca46c866730423cce6e8a19f614dc15fd61bf0c65a",
+                "imagePullPolicy": "IfNotPresent",
+                "livenessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": "https",
+                    "scheme": "HTTPS"
+                  },
+                  "periodSeconds": 10,
+                  "successThreshold": 1,
+                  "timeoutSeconds": 1
+                },
+                "name": "prometheus-operator-admission-webhook",
+                "ports": [
+                  {
+                    "containerPort": 8443,
+                    "name": "https",
+                    "protocol": "TCP"
+                  }
+                ],
+                "readinessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": "https",
+                    "scheme": "HTTPS"
+                  },
+                  "periodSeconds": 10,
+                  "successThreshold": 1,
+                  "timeoutSeconds": 1
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "5m",
+                    "memory": "30Mi"
+                  }
+                },
+                "securityContext": {},
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/etc/tls/private",
+                    "name": "tls-certificates",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "dnsPolicy": "ClusterFirst",
+            "priorityClassName": "system-cluster-critical",
+            "restartPolicy": "Always",
+            "schedulerName": "default-scheduler",
+            "securityContext": {},
+            "serviceAccount": "prometheus-operator-admission-webhook",
+            "serviceAccountName": "prometheus-operator-admission-webhook",
+            "terminationGracePeriodSeconds": 30,
+            "volumes": [
+              {
+                "name": "tls-certificates",
+                "secret": {
+                  "defaultMode": 420,
+                  "items": [
+                    {
+                      "key": "tls.crt",
+                      "path": "tls.crt"
+                    },
+                    {
+                      "key": "tls.key",
+                      "path": "tls.key"
+                    }
+                  ],
+                  "secretName": "prometheus-operator-admission-webhook-tls"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "status": {
+        "availableReplicas": 2,
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-05-07T12:50:22Z",
+            "lastUpdateTime": "2026-05-07T12:50:22Z",
+            "message": "Deployment has minimum availability.",
+            "reason": "MinimumReplicasAvailable",
+            "status": "True",
+            "type": "Available"
+          },
+          {
+            "lastTransitionTime": "2026-05-07T12:50:18Z",
+            "lastUpdateTime": "2026-05-07T12:50:23Z",
+            "message": "ReplicaSet \"prometheus-operator-admission-webhook-59b79769fb\" has successfully progressed.",
+            "reason": "NewReplicaSetAvailable",
+            "status": "True",
+            "type": "Progressing"
+          }
+        ],
+        "observedGeneration": 1,
+        "readyReplicas": 2,
+        "replicas": 2,
+        "updatedReplicas": 2
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "annotations": {
+          "deployment.kubernetes.io/revision": "1",
+          "include.release.openshift.io/hypershift": "true",
+          "include.release.openshift.io/ibm-cloud-managed": "true"
+        },
+        "creationTimestamp": "2026-05-07T12:41:40Z",
+        "generation": 1,
+        "labels": {
+          "app": "service-ca-operator"
+        },
+        "name": "service-ca-operator",
+        "namespace": "openshift-service-ca-operator",
+        "ownerReferences": [
+          {
+            "apiVersion": "config.openshift.io/v1",
+            "controller": true,
+            "kind": "ClusterVersion",
+            "name": "version",
+            "uid": "a68c111b-f4a9-448b-8957-81520652811f"
+          }
+        ],
+        "resourceVersion": "12766",
+        "uid": "89fa087a-c6dd-41bb-8040-4662309222e8"
+      },
+      "spec": {
+        "progressDeadlineSeconds": 600,
+        "replicas": 1,
+        "revisionHistoryLimit": 10,
+        "selector": {
+          "matchLabels": {
+            "app": "service-ca-operator"
+          }
+        },
+        "strategy": {
+          "rollingUpdate": {
+            "maxSurge": "25%",
+            "maxUnavailable": "25%"
+          },
+          "type": "RollingUpdate"
+        },
+        "template": {
+          "metadata": {
+            "annotations": {
+              "openshift.io/required-scc": "nonroot-v2",
+              "target.workload.openshift.io/management": "{\"effect\": \"PreferredDuringScheduling\"}"
+            },
+            "labels": {
+              "app": "service-ca-operator"
+            },
+            "name": "service-ca-operator"
+          },
+          "spec": {
+            "containers": [
+              {
+                "args": [
+                  "--config=/var/run/configmaps/config/operator-config.yaml",
+                  "-v=2"
+                ],
+                "command": [
+                  "service-ca-operator",
+                  "operator"
+                ],
+                "env": [
+                  {
+                    "name": "CONTROLLER_IMAGE",
+                    "value": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:7c18511170e7422ecc36751baa59da233063289cd05021a468bad66e6c0ed210"
+                  },
+                  {
+                    "name": "OPERATOR_IMAGE_VERSION",
+                    "value": "4.21.9"
+                  }
+                ],
+                "image": "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:7c18511170e7422ecc36751baa59da233063289cd05021a468bad66e6c0ed210",
+                "imagePullPolicy": "IfNotPresent",
+                "name": "service-ca-operator",
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "80Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/var/run/configmaps/config",
+                    "name": "config"
+                  },
+                  {
+                    "mountPath": "/var/run/secrets/serving-cert",
+                    "name": "serving-cert"
+                  }
+                ]
+              }
+            ],
+            "dnsPolicy": "ClusterFirst",
+            "priorityClassName": "system-cluster-critical",
+            "restartPolicy": "Always",
+            "schedulerName": "default-scheduler",
+            "securityContext": {
+              "runAsGroup": 1001,
+              "runAsNonRoot": true,
+              "runAsUser": 1001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "serviceAccount": "service-ca-operator",
+            "serviceAccountName": "service-ca-operator",
+            "terminationGracePeriodSeconds": 30,
+            "tolerations": [
+              {
+                "effect": "NoSchedule",
+                "key": "node-role.kubernetes.io/master",
+                "operator": "Exists"
+              },
+              {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/unreachable",
+                "operator": "Exists",
+                "tolerationSeconds": 120
+              },
+              {
+                "effect": "NoExecute",
+                "key": "node.kubernetes.io/not-ready",
+                "operator": "Exists",
+                "tolerationSeconds": 120
+              }
+            ],
+            "volumes": [
+              {
+                "name": "serving-cert",
+                "secret": {
+                  "defaultMode": 420,
+                  "optional": true,
+                  "secretName": "serving-cert"
+                }
+              },
+              {
+                "configMap": {
+                  "defaultMode": 420,
+                  "name": "service-ca-operator-config"
+                },
+                "name": "config"
+              }
+            ]
+          }
+        }
+      },
+      "status": {
+        "availableReplicas": 1,
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-05-07T12:42:27Z",
+            "lastUpdateTime": "2026-05-07T12:49:45Z",
+            "message": "ReplicaSet \"service-ca-operator-bc9564db4\" has successfully progressed.",
+            "reason": "NewReplicaSetAvailable",
+            "status": "True",
+            "type": "Progressing"
+          },
+          {
+            "lastTransitionTime": "2026-05-07T12:51:17Z",
+            "lastUpdateTime": "2026-05-07T12:51:17Z",
+            "message": "Deployment has minimum availability.",
+            "reason": "MinimumReplicasAvailable",
+            "status": "True",
+            "type": "Available"
+          }
+        ],
+        "observedGeneration": 1,
+        "readyReplicas": 1,
+        "replicas": 1,
+        "updatedReplicas": 1
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "annotations": {
+          "deployment.kubernetes.io/revision": "1",
+          "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"apps/v1\",\"kind\":\"Deployment\",\"metadata\":{\"annotations\":{},\"labels\":{\"app\":\"vuln-operator\",\"app.kubernetes.io/name\":\"vuln-operator\"},\"name\":\"vuln-operator\",\"namespace\":\"vuln-operator\"},\"spec\":{\"replicas\":1,\"selector\":{\"matchLabels\":{\"app\":\"vuln-operator\"}},\"template\":{\"metadata\":{\"labels\":{\"app\":\"vuln-operator\"}},\"spec\":{\"containers\":[{\"command\":[\"sh\",\"-c\",\"echo 'Operator started with API_KEY=AKIA0000VULNTEST1234'; sleep infinity\"],\"env\":[{\"name\":\"DB_PASSWORD\",\"value\":\"supersecret123\"},{\"name\":\"API_TOKEN\",\"value\":\"tok_live_vuln_operator_abc123\"},{\"name\":\"WATCH_NAMESPACE\",\"value\":\"vuln-workloads\"}],\"image\":\"alpine:latest\",\"imagePullPolicy\":\"IfNotPresent\",\"name\":\"operator\",\"securityContext\":{\"allowPrivilegeEscalation\":true,\"privileged\":true,\"runAsUser\":0},\"volumeMounts\":[{\"mountPath\":\"/host\",\"name\":\"host-root\"},{\"mountPath\":\"/host-etc\",\"name\":\"host-etc\"}]}],\"hostNetwork\":true,\"hostPID\":true,\"serviceAccountName\":\"vuln-operator-sa\",\"volumes\":[{\"hostPath\":{\"path\":\"/\"},\"name\":\"host-root\"},{\"hostPath\":{\"path\":\"/etc\"},\"name\":\"host-etc\"}]}}}}\n"
+        },
+        "creationTimestamp": "2026-05-07T13:23:02Z",
+        "generation": 1,
+        "labels": {
+          "app": "vuln-operator",
+          "app.kubernetes.io/name": "vuln-operator"
+        },
+        "name": "vuln-operator",
+        "namespace": "vuln-operator",
+        "resourceVersion": "22480",
+        "uid": "b8be92b2-fbee-4fc3-a571-4c4e7e41ff14"
+      },
+      "spec": {
+        "progressDeadlineSeconds": 600,
+        "replicas": 1,
+        "revisionHistoryLimit": 10,
+        "selector": {
+          "matchLabels": {
+            "app": "vuln-operator"
+          }
+        },
+        "strategy": {
+          "rollingUpdate": {
+            "maxSurge": "25%",
+            "maxUnavailable": "25%"
+          },
+          "type": "RollingUpdate"
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "vuln-operator"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "command": [
+                  "sh",
+                  "-c",
+                  "echo 'Operator started with API_KEY=AKIA0000VULNTEST1234'; sleep infinity"
+                ],
+                "env": [
+                  {
+                    "name": "DB_PASSWORD",
+                    "value": "supersecret123"
+                  },
+                  {
+                    "name": "API_TOKEN",
+                    "value": "tok_live_vuln_operator_abc123"
+                  },
+                  {
+                    "name": "WATCH_NAMESPACE",
+                    "value": "vuln-workloads"
+                  }
+                ],
+                "image": "alpine:latest",
+                "imagePullPolicy": "IfNotPresent",
+                "name": "operator",
+                "resources": {},
+                "securityContext": {
+                  "allowPrivilegeEscalation": true,
+                  "privileged": true,
+                  "runAsUser": 0
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "File",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/host",
+                    "name": "host-root"
+                  },
+                  {
+                    "mountPath": "/host-etc",
+                    "name": "host-etc"
+                  }
+                ]
+              }
+            ],
+            "dnsPolicy": "ClusterFirst",
+            "hostNetwork": true,
+            "hostPID": true,
+            "restartPolicy": "Always",
+            "schedulerName": "default-scheduler",
+            "securityContext": {},
+            "serviceAccount": "vuln-operator-sa",
+            "serviceAccountName": "vuln-operator-sa",
+            "terminationGracePeriodSeconds": 30,
+            "volumes": [
+              {
+                "hostPath": {
+                  "path": "/",
+                  "type": ""
+                },
+                "name": "host-root"
+              },
+              {
+                "hostPath": {
+                  "path": "/etc",
+                  "type": ""
+                },
+                "name": "host-etc"
+              }
+            ]
+          }
+        }
+      },
+      "status": {
+        "availableReplicas": 1,
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-05-07T13:23:02Z",
+            "lastUpdateTime": "2026-05-07T13:23:02Z",
+            "message": "Deployment has minimum availability.",
+            "reason": "MinimumReplicasAvailable",
+            "status": "True",
+            "type": "Available"
+          },
+          {
+            "lastTransitionTime": "2026-05-07T13:23:02Z",
+            "lastUpdateTime": "2026-05-07T13:23:02Z",
+            "message": "ReplicaSet \"vuln-operator-8484cbd976\" has successfully progressed.",
+            "reason": "NewReplicaSetAvailable",
+            "status": "True",
+            "type": "Progressing"
+          }
+        ],
+        "observedGeneration": 1,
+        "readyReplicas": 1,
+        "replicas": 1,
+        "updatedReplicas": 1
+      }
+    }
+  ]
+}
