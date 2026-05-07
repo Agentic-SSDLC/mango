@@ -58,7 +58,15 @@ def _get_pods_for_port_scan(namespace):
     return pods
 
 
-def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns_targets=None, operator_info=None):
+def run_active_recon(
+    namespace,
+    image=None,
+    timeout=120,
+    dry_run=False,
+    cross_ns_targets=None,
+    operator_info=None,
+    port_scan_scope="top1000",
+):
     """Deploy an ephemeral recon pod and run active checks from inside the cluster."""
     findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
     image = image or DEFAULT_RECON_IMAGE
@@ -255,14 +263,37 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
 
         # Check 8: Undeclared open port scan
         scan_pods = [p for p in target_pods if p["name"] != pod_name]
-        print(f"   [8/8] Scanning for undeclared open ports ({len(scan_pods)} pods)...", file=sys.stderr)
-        common_ports = "22,80,443,2379,2380,3000,3306,4443,5000,5432,5672,6379,6443,8080,8443,8888,9090,9200,9443,10250,10255,15000,15020,27017"
+
+        if port_scan_scope == "full":
+            nmap_port_args = ["-p-"]
+            scan_timeout = 120
+            scope_label = "all 65535 ports"
+        elif port_scan_scope == "none":
+            scan_pods = []
+            nmap_port_args = []
+            scan_timeout = 0
+            scope_label = "skipped"
+        else:
+            nmap_port_args = ["--top-ports", "1000"]
+            scan_timeout = 30
+            scope_label = "top 1000 ports"
+
+        if scan_pods:
+            print(
+                f"   [8/8] Scanning for undeclared open ports ({len(scan_pods)} pods, {scope_label})...",
+                file=sys.stderr,
+            )
+
+        # Collect all known ports from services so we can compare against pod scans
+        known_svc_ports = {svc["port"] for svc in services if svc.get("port")}
+
         for pod_info in scan_pods[:10]:
+            all_known = pod_info["declared_ports"] | known_svc_ports
             rc, out = _exec_in_pod(
                 pod_name,
                 ns,
-                ["nmap", "-sT", "-p", common_ports, "--open", "-T4", "--max-retries", "1", pod_info["ip"], "-oG", "-"],
-                timeout=15,
+                ["nmap", "-sT", *nmap_port_args, "--open", "-T4", "--max-retries", "1", pod_info["ip"], "-oG", "-"],
+                timeout=scan_timeout,
             )
             if rc == 0 and "Ports:" in out:
                 for line in out.splitlines():
@@ -274,9 +305,9 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
                         if "/open/" in entry:
                             try:
                                 port_num = int(entry.split("/")[0])
-                                if port_num not in pod_info["declared_ports"]:
+                                if port_num not in all_known:
                                     findings["HIGH"].append(
-                                        f"⚠️  {ns}/{pod_info['name']}: Undeclared open port {port_num} on pod IP {pod_info['ip']} - Not in container spec"
+                                        f"⚠️  {ns}/{pod_info['name']}: Undeclared open port {port_num} on pod IP {pod_info['ip']} - Not in container spec or services"
                                     )
                             except (ValueError, IndexError):
                                 pass

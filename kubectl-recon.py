@@ -131,6 +131,13 @@ Examples:
         "--dry-run", action="store_true", help="Show what active recon would do without deploying a pod."
     )
     parser.add_argument(
+        "--port-scan",
+        choices=["top1000", "full", "none"],
+        default="top1000",
+        dest="port_scan_scope",
+        help="Port scan scope for active recon: top1000 (default), full (all 65535, slow), none (skip).",
+    )
+    parser.add_argument(
         "--verify",
         action="store_true",
         help="Verify findings using safe runtime probes (oc auth can-i, pod spec checks). Tags each finding as CONFIRMED, POTENTIAL, or FALSE_POSITIVE.",
@@ -347,6 +354,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
                 args.recon_timeout,
                 dry_run=True,
                 cross_ns_targets=operator_info["all_namespaces"],
+                port_scan_scope=args.port_scan_scope,
             )
             sys.exit(0)
         _, active_findings, _ = run_active_recon(
@@ -354,6 +362,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             args.recon_image,
             args.recon_timeout,
             cross_ns_targets=operator_info["all_namespaces"],
+            port_scan_scope=args.port_scan_scope,
         )
         for sev in all_pod_findings:
             all_pod_findings[sev].extend(active_findings.get(sev, []))
@@ -1258,9 +1267,22 @@ def main():
 
     if "active" in args._enabled_checks:
         if args.dry_run:
-            run_active_recon(ns_arg or "default", args.recon_image, args.recon_timeout, dry_run=True)
+            run_active_recon(
+                ns_arg or "default",
+                args.recon_image,
+                args.recon_timeout,
+                dry_run=True,
+                port_scan_scope=args.port_scan_scope,
+            )
             sys.exit(0)
-        _merge_findings(*run_active_recon(ns_arg or "default", args.recon_image, args.recon_timeout))
+        _merge_findings(
+            *run_active_recon(
+                ns_arg or "default",
+                args.recon_image,
+                args.recon_timeout,
+                port_scan_scope=args.port_scan_scope,
+            )
+        )
 
     # OFFLINE-ONLY MODE: Print results and exit
     if args.offline_only:

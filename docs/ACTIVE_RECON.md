@@ -105,10 +105,29 @@ Identifies internal services accepting unencrypted HTTP on common ports (80, 808
 ### 8. Undeclared Open Port Scan
 
 ```bash
-nmap -sT -p COMMON_PORTS --open POD-IP -oG -
+nmap -sT --top-ports 1000 --open POD-IP -oG -
 ```
 
-Scans pod IPs for open ports and compares against declared `containerPorts` in the pod spec. Flags any listening port not in the spec — shadow listeners invisible to config-based scanning.
+Scans pod IPs for open ports and compares against both declared `containerPorts` in the pod spec and service `targetPorts`. Flags any listening port not accounted for in any Kubernetes resource.
+
+The scan scope is configurable via `--port-scan`:
+
+| Value | Ports Scanned | Timeout | Use Case |
+|-------|--------------|---------|----------|
+| `top1000` (default) | nmap top 1000 | 30s/pod | Fast, catches 99% of real services |
+| `full` | All 65535 | 120s/pod | Thorough engagement when you have time |
+| `none` | Skipped | 0 | When port scanning isn't needed |
+
+```bash
+# Default (top 1000 ports)
+oc recon -n production --active-recon
+
+# Full port scan
+oc recon -n production --active-recon --port-scan full
+
+# Skip port scanning
+oc recon -n production --active-recon --port-scan none
+```
 
 **Requires nmap** in the recon image (the default `alpine/curl` does not have it; use `nicolaka/netshoot` or the project's `Containerfile.recon`).
 

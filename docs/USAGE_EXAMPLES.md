@@ -48,6 +48,12 @@ oc recon -n production --active-recon --offline-only
 # Custom recon image
 oc recon -n production --active-recon --recon-image nicolaka/netshoot:latest
 
+# Full port scan (all 65535 ports — slow but thorough)
+oc recon -n production --active-recon --port-scan full
+
+# Skip port scanning
+oc recon -n production --active-recon --port-scan none
+
 # With operator — probes across all operator namespaces
 oc recon --operator cluster-monitoring-operator --active-recon --offline-only
 ```
