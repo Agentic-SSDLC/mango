@@ -247,7 +247,7 @@ def gather_recon_data(namespace=None, all_namespaces=False):
     return recon
 
 
-def format_recon_report(recon, namespace_info, include_guidance=True, full_output=False):
+def format_recon_report(recon, namespace_info, include_guidance=True, full_output=False, markdown=False):
     """
     Format reconnaissance data into a penetration testing report.
 
@@ -256,9 +256,12 @@ def format_recon_report(recon, namespace_info, include_guidance=True, full_outpu
         namespace_info: String describing target namespace(s)
         include_guidance: Include testing guidance and commands
         full_output: If True, show all items without truncation
+        markdown: If True, use proper markdown formatting for file output
 
     Returns: Formatted report string
     """
+    if markdown:
+        return _format_recon_markdown(recon, namespace_info, include_guidance, full_output)
 
     report = f"""
 {'=' * 80}
@@ -563,5 +566,123 @@ END OF RECONNAISSANCE REPORT
 """
 
     return report
+
+
+def _format_recon_markdown(recon, namespace_info, include_guidance=True, full_output=False):
+    """Format reconnaissance data as proper markdown."""
+    lines = []
+    lines.append("## Penetration Testing Reconnaissance Report\n")
+    lines.append(f"**Target:** {namespace_info}  ")
+    lines.append(f"**Date:** {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+
+    lines.append("### Attack Surface Overview\n")
+    if recon.get("attack_surface"):
+        lines.append("| Vector | Count | Risk |")
+        lines.append("|--------|-------|------|")
+        for item in recon["attack_surface"]:
+            lines.append(f"| {item['vector']} | {item['count']} | {item['risk']} |")
+        lines.append("")
+    else:
+        lines.append("No significant attack surface identified.\n")
+
+    techs = recon.get("technologies", set())
+    lines.append(f"**Technologies Detected:** {', '.join(sorted(techs)) if techs else 'None identified'}\n")
+
+    lines.append("### External Attack Surface\n")
+
+    if recon.get("exposed_services"):
+        lines.append("#### Exposed Services (LoadBalancer / NodePort)\n")
+        lines.append("| Service | Type | Endpoint | Protocol | Target Port |")
+        lines.append("|---------|------|----------|----------|-------------|")
+        for svc in recon["exposed_services"]:
+            lines.append(f"| {svc['name']} | {svc['type']} | `{svc['endpoint']}` | {svc['protocol']} | {svc['targetPort']} |")
+        lines.append("")
+        if include_guidance:
+            lines.append("**Testing Guidance:**\n")
+            for svc in recon["exposed_services"][:3]:
+                port = svc['endpoint'].split(':')[1] if ':' in svc['endpoint'] else 'PORT'
+                lines.append(f"- Nmap: `nmap -p {port} -sV -sC <target>`")
+            lines.append("- Check for unauthenticated access")
+            lines.append("- Test default credentials")
+            lines.append("- Enumerate service version for CVEs\n")
+    else:
+        lines.append("No LoadBalancer or NodePort services found.\n")
+
+    if recon.get("ingresses_routes"):
+        lines.append("#### HTTP/HTTPS Endpoints (Ingress / Routes)\n")
+        lines.append("| Name | URL | Backend | TLS |")
+        lines.append("|------|-----|---------|-----|")
+        for ing in recon["ingresses_routes"]:
+            tls_status = "Yes" if ing['tls'] else "**No** (HTTP only)"
+            lines.append(f"| {ing['name']} | {ing['url']} | {ing['backend']} | {tls_status} |")
+        lines.append("")
+        if include_guidance:
+            lines.append("**Testing Guidance:**\n")
+            for ing in recon["ingresses_routes"][:3]:
+                url = ing['url']
+                lines.append(f"- Auth check: `curl -sk {url} -v`")
+                lines.append(f"- API probe: `curl -sk {url}/api/v1/status/config`")
+                lines.append(f"- Metrics: `curl -sk {url.rsplit('/', 1)[0]}/metrics`")
+                if not ing['tls']:
+                    lines.append(f"- **No TLS** — traffic is unencrypted and sniffable")
+            lines.append("")
+    else:
+        lines.append("No Ingress or Route endpoints found.\n")
+
+    lines.append("### Internal Reconnaissance\n")
+
+    if recon.get("service_accounts"):
+        lines.append(f"#### Service Accounts ({len(recon['service_accounts'])} found)\n")
+        limit = len(recon["service_accounts"]) if full_output else 10
+        lines.append("| Service Account | Secrets |")
+        lines.append("|-----------------|---------|")
+        for sa in recon["service_accounts"][:limit]:
+            lines.append(f"| {sa['name']} | {sa['secrets']} |")
+        if not full_output and len(recon["service_accounts"]) > 10:
+            lines.append(f"\n*... and {len(recon['service_accounts']) - 10} more (use --full-output)*\n")
+        lines.append("")
+        if include_guidance:
+            lines.append("**Testing Guidance:**\n")
+            lines.append("- Check SA permissions: `oc auth can-i --list --as=system:serviceaccount:<ns>:<sa>`")
+            lines.append("- SA token path: `/var/run/secrets/kubernetes.io/serviceaccount/token`\n")
+
+    if recon.get("secrets"):
+        lines.append(f"#### Secrets ({len(recon['secrets'])} found)\n")
+        limit = len(recon["secrets"]) if full_output else 15
+        lines.append("| Secret | Type |")
+        lines.append("|--------|------|")
+        for secret in recon["secrets"][:limit]:
+            lines.append(f"| {secret['name']} | {secret['type']} |")
+        if not full_output and len(recon["secrets"]) > 15:
+            lines.append(f"\n*... and {len(recon['secrets']) - 15} more (use --full-output)*\n")
+        lines.append("")
+        if include_guidance:
+            lines.append("**Testing Guidance:**\n")
+            lines.append("- Read secrets: `oc get secret <name> -o jsonpath='{.data}'`")
+            lines.append("- Decode: `echo '<value>' | base64 -d`\n")
+
+    if recon.get("technologies") and include_guidance:
+        lines.append(f"#### Detected Technologies\n")
+        for tech in sorted(recon["technologies"]):
+            lines.append(f"- {tech}")
+        lines.append("")
+
+    if include_guidance:
+        lines.append("### Operator & Cluster Testing Workflow\n")
+        lines.append("**Phase 1 — External Attack Surface:**\n")
+        lines.append("1. Browse all exposed routes for authentication requirements")
+        lines.append("2. Test API endpoints: `/api`, `/metrics`, `/healthz`")
+        lines.append("3. Scan exposed services: `nmap -sV -p <port> <ip>`\n")
+        lines.append("**Phase 2 — Post-Foothold:**\n")
+        lines.append("1. Read SA token: `cat /var/run/secrets/kubernetes.io/serviceaccount/token`")
+        lines.append("2. List permissions: `oc auth can-i --list`")
+        lines.append("3. Test cross-namespace: `oc get pods -n <other-namespace>`")
+        lines.append("4. Test container escape: `chroot /host /bin/bash` (if hostPath `/` is mounted)\n")
+        lines.append("**Phase 3 — Lateral Movement:**\n")
+        lines.append("1. Internal service discovery: `oc get services -A`")
+        lines.append("2. Cloud metadata: `curl -s http://169.254.169.254/latest/meta-data/`")
+        lines.append("3. Kubelet API: `curl -sk https://<node-ip>:10250/pods`\n")
+
+    return "\n".join(lines)
 
 

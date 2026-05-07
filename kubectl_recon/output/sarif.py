@@ -4,7 +4,7 @@ import json
 import re
 import time
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from kubectl_recon.constants import VERSION, COMPLIANCE_MAP, SARIF_RULE_NAMES
 from kubectl_recon.output.classify import classify_finding, parse_finding_location
 
@@ -55,7 +55,7 @@ def convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_me
                 "results": [],
                 "properties": {
                     "namespace": namespace_info,
-                    "scanDate": datetime.utcnow().isoformat() + "Z",
+                    "scanDate": datetime.now(tz=timezone.utc).isoformat().replace("+00:00", "Z"),
                     **({"scanMetadata": scan_metadata} if scan_metadata else {}),
                 }
             }

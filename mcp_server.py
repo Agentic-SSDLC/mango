@@ -586,97 +586,100 @@ def analyze(
     analysis_framework = """
 ## Analysis Framework
 
-Use this structure to produce a comprehensive security assessment report:
+Produce a professional security audit report of the quality expected in a pentest
+deliverable. This report will be reviewed by security engineers, compliance teams,
+and management. Every finding must be specific, actionable, and reference the
+actual resources discovered in this scan.
+
+### Report Quality Standards
+
+**Each finding MUST include ALL of the following:**
+- **Vulnerability title** (e.g., "Excessive RBAC Permissions on Operator Service Account")
+- **Severity** rating with justification
+- **Description** explaining the vulnerability in 2-3 sentences
+- **Affected Resources** — list the specific pod names, service accounts, namespaces,
+  and container names from the scan data. Never use generic placeholders.
+- **Attack Scenario** — step-by-step exploitation using the ACTUAL resources found.
+  Name the specific pods, SAs, and namespaces. Example: "1. Attacker compromises
+  vuln-operator-8484cbd976-dx7lv via the privileged container 'operator',
+  2. Uses hostPath mount at '/' to read /etc/shadow on the node, 3. ..."
+- **Remediation** with specific YAML showing both the current insecure configuration
+  and the recommended secure configuration
+- **Compliance** — cite NIST 800-53 control IDs, FedRAMP baseline levels, and CIS
+  Kubernetes Benchmark sections
+
+**Executive Summary must:**
+- Characterize the overall security posture (not just count findings)
+- Identify the most impactful attack chains
+- Prioritize what to fix first and why
+- Note any positive security practices observed
+
+### Report Sections
 
 ### 1. Executive Summary
-- Overall risk level (Critical/High/Moderate/Low) based on finding severity distribution
-- Total findings count by severity
-- Key attack surface highlights
-- Compliance posture summary (cite specific NIST 800-53 and FedRAMP controls)
+Overall posture assessment, risk level, top attack chains, compliance gaps.
 
-### 2. Critical Attack Paths
-For each CRITICAL and HIGH finding:
-- What: clear description of the vulnerability
-- Why it matters: security impact and compliance violation
-- Attack path: step-by-step exploitation scenario
-- Blast radius: what an attacker gains
-- Compliance: cite the specific NIST 800-53 control IDs and FedRAMP baseline levels
-- Remediation: specific fix with YAML examples where applicable
+### 2. Reconnaissance Summary
+External attack surface, internal assets, network segmentation, RBAC mapping.
 
-### 3. Reconnaissance Summary
-- External attack surface (exposed services, ingress routes)
-- Internal assets (service accounts, secrets, technologies)
-- Network segmentation gaps
-- RBAC privilege mapping
+### 3. Detailed Findings (Critical & High)
+Full structured finding for each, with all fields listed above.
 
 ### 4. Medium & Low Priority Issues
-- Group by category (resource limits, missing probes, etc.)
-- Brief remediation guidance
-- Compliance references
+Grouped by category with remediation guidance.
 
 ### 5. Compliance Mapping
-For each finding category, reference:
-- NIST 800-53 control ID and title
-- FedRAMP baseline level (Low/Moderate/High)
-- CIS Kubernetes Benchmark section
-- NSA/CISA Hardening Guide section
-Use the compliance reference data provided below.
+Map findings to NIST 800-53, FedRAMP, CIS, NSA/CISA frameworks.
+Use the compliance reference data provided to cite specific control IDs.
 
 ### 6. Remediation Priority
-- Immediate (this week): CRITICAL findings
-- Short-term (this month): HIGH findings
-- Long-term: MEDIUM/LOW improvements
-- Include specific YAML configuration examples
+Immediate (CRITICAL), short-term (HIGH), long-term improvements.
+Include complete YAML configurations.
 
-### 7. Target Brief (Penetration Testing Guidance)
-Using the recon data and findings, generate a TARGET-SPECIFIC testing guide:
-- For each exposed endpoint (routes, ingresses, services): what specific tests
-  to run based on the technology detected (e.g., PromQL injection for Prometheus,
-  not generic SQL injection)
-- For each overpermissioned SA: specific kubectl commands to test that SA's access
-- For each attack path identified: step-by-step exploitation commands specific to
-  the pods, SAs, and namespaces in the findings
-- For container escape paths: commands tailored to the specific hostPath mounts
-  and capabilities found (e.g., "chroot /host" if "/" is mounted)
-- Prioritize by what's most likely to succeed based on the CONFIRMED vs POTENTIAL
-  verification status
-Do NOT include generic OWASP checklists or boilerplate. Every command and test
-should reference specific resources from the scan results.
+### 7. Target Brief
+TARGET-SPECIFIC testing guidance using actual resource names from findings:
+- For each exposed endpoint: tests based on detected technology
+- For each overpermissioned SA: specific oc commands to test access
+- For each attack path: step-by-step commands referencing actual pods/SAs/namespaces
+- For container escape paths: commands for the specific hostPath mounts found
+Do NOT include generic OWASP checklists. Every command must reference specific
+resources from the scan.
 
-### 8. Methodology
-- What was scanned, what was skipped
-- Scan metadata (cluster version, node count, timestamps)
-- Limitations and recommendations for further testing
+### 8. Methodology & Appendix
+Checks performed, limitations, recommendations for further testing.
 
 ## Iterative Investigation
 
-After your initial analysis, consider whether follow-up probes would add value.
-You have these tools available for deeper investigation:
+**You SHOULD iterate** to produce the highest quality report. Use the available
+tools to verify findings before presenting them as confirmed:
 
-- **verify(findings_json)** — confirm CRITICAL/HIGH findings using oc auth can-i
-  and pod spec checks. Call this on your most important findings to tag them
-  CONFIRMED vs POTENTIAL before finalizing the report.
+- **verify(findings_json)** — Confirm CRITICAL/HIGH findings using oc auth can-i
+  and pod spec checks. Tags findings as CONFIRMED or POTENTIAL. **Always verify
+  your top findings before finalizing the report.** CONFIRMED findings should be
+  presented with higher confidence and more detailed attack scenarios.
 
-- **active_recon(namespace)** — deploy an ephemeral pod to test what an attacker
-  can actually do from inside the network. Use when you see findings suggesting
-  network exposure, metadata access, or cross-namespace risk.
+- **active_recon(namespace)** — Deploy an ephemeral pod to test real exploitability
+  from inside the cluster. Use when you see: missing NetworkPolicies, metadata
+  service exposure, cross-namespace risk, or unrestricted egress. Results from
+  active recon should be incorporated as CONFIRMED findings with evidence.
 
-- **scan_operator(operator_name)** — if you identify a concerning operator SA,
-  scan the operator's full blast radius across all namespaces it touches.
+- **scan_operator(operator_name)** — Map an operator's full blast radius across
+  all namespaces it touches. Use when you find concerning operator SAs or RBAC.
 
-- **scan_rbac(namespace)** — deep dive into RBAC when you find overpermissioned
-  service accounts or cluster-admin bindings.
+- **scan_rbac(namespace)** — Deep dive into RBAC for specific namespaces.
 
-**Suggested iteration pattern:**
-1. Review this analysis data and produce initial findings
-2. Identify the highest-risk findings that would benefit from verification
-3. Call verify() on those findings to get CONFIRMED/POTENTIAL tags
-4. If network/egress risks are present, consider active_recon()
-5. If operator RBAC concerns exist, consider scan_operator()
-6. Incorporate verification results into the final report
+**Recommended workflow:**
+1. Analyze the scan data and draft initial findings
+2. **Call verify()** on CRITICAL and HIGH findings to get CONFIRMED/POTENTIAL tags
+3. **Call active_recon()** if network exposure or egress risks are present
+4. **Call scan_operator()** if operator RBAC concerns exist
+5. Incorporate verification and active recon results into the final report
+6. Distinguish CONFIRMED vs POTENTIAL findings in the report — this is critical
+   for the report's credibility
 
-Only iterate when the additional data would materially change the assessment.
-Simple config findings (missing resource limits, no probes) don't need verification.
+The final report should reflect the iterative investigation — cite verification
+evidence, active recon results, and any additional context gathered during
+the agentic investigation loop.
 """
 
     data = {
@@ -700,7 +703,7 @@ Simple config findings (missing resource limits, no probes) don't need verificat
             "all_namespaces": operator_info["all_namespaces"],
             "dangerous_permissions_count": len(operator_info["rbac"].get("dangerous_permissions", [])),
             "rbac_drift_count": len(operator_info.get("rbac_drift", [])),
-            "access_report": format_operator_report(operator_info),
+            "access_report": format_operator_report(operator_info, markdown=True),
         }
 
     attack_paths = build_attack_paths(pod_json["findings"])

@@ -34,6 +34,7 @@ from kubectl_recon.scanners.operator import (
 )
 from kubectl_recon.scanners.recon import gather_recon_data, format_recon_report
 from kubectl_recon.scanners.resources import get_namespaced_resources, get_cluster_resources, sanitize_data
+from kubectl_recon.output.markdown import format_full_report as format_markdown_report
 from kubectl_recon.gemini import query_gemini, query_gemini_pods_only
 
 def scan_namespace_batched(args, api_key, model):
@@ -207,33 +208,16 @@ def scan_namespace_batched(args, api_key, model):
     # Save to file if requested
     if args.output:
         try:
+            log_combined = "\n".join(all_log_findings) if all_log_findings else ""
+            report = format_markdown_report(
+                scan_metadata=scan_metadata,
+                pod_security_findings=all_pod_findings if args.scan_pods else {},
+                log_summary=log_combined,
+                namespace_info="All namespaces (cluster-wide)",
+                full_output=args.full_output,
+            )
             with open(args.output, "w") as f:
-                f.write(f"# CLUSTER-WIDE SECURITY SCAN RESULTS\n\n")
-                scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
-                f.write(format_metadata_header(scan_metadata) + "\n")
-                f.write(f"**Namespaces Scanned:** {total_namespaces}\n")
-                f.write(f"**Total Pods:** {total_pods_scanned}\n")
-                f.write(f"**Total Issues:** {total_issues}\n\n")
-                f.write("---\n\n")
-
-                if args.scan_pods and any(all_pod_findings.values()):
-                    f.write("\n## POD SECURITY FINDINGS\n\n")
-                    for severity in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
-                        if all_pod_findings[severity]:
-                            f.write(f"\n### {severity} ({len(all_pod_findings[severity])} issues)\n\n")
-                            for finding in all_pod_findings[severity]:
-                                f.write(f"{finding}\n")
-
-                if args.scan_logs and all_log_findings:
-                    f.write("\n## LOG SCAN FINDINGS\n\n")
-                    for finding in all_log_findings:
-                        f.write(f"{finding}\n")
-
-                if all_warnings:
-                    f.write(f"\n## WARNINGS\n\n")
-                    for warning in all_warnings:
-                        f.write(f"- {warning}\n")
-
+                f.write(report)
             print(f"\n✅ Report saved to: {args.output}", file=sys.stderr)
         except IOError as e:
             print(f"\n❌ Error saving file: {e}", file=sys.stderr)
@@ -677,21 +661,17 @@ Examples:
 
         if args.output:
             try:
-                scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+                report = format_markdown_report(
+                    scan_metadata=scan_metadata,
+                    pod_security_findings=all_pod_findings,
+                    log_summary=log_summary or "",
+                    operator_info=operator_info,
+                    target_brief_recon=combined_recon if target_brief_text else None,
+                    namespace_info=namespace_info,
+                    full_output=args.full_output,
+                )
                 with open(args.output, "w") as f:
-                    f.write(format_operator_report(operator_info, full_output=args.full_output))
-                    f.write("\n\n")
-                    f.write(format_metadata_header(scan_metadata) + "\n")
-                    f.write(f"# Security Scan Results\n\n")
-                    for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
-                        if all_pod_findings[sev]:
-                            f.write(f"\n### {sev} ({len(all_pod_findings[sev])} issues)\n\n")
-                            for finding in all_pod_findings[sev]:
-                                f.write(f"{finding}\n")
-                    if log_summary:
-                        f.write(f"\n---\n\n{log_summary}\n")
-                    if target_brief_text:
-                        f.write(f"\n---\n\n{target_brief_text}\n")
+                    f.write(report)
                 print(f"✅ Report saved to: {args.output}")
             except IOError as e:
                 print(f"❌ Error saving report: {e}", file=sys.stderr)
@@ -845,6 +825,7 @@ Examples:
             print("=" * 70 + "\n")
 
             results_found = False
+            recon_data = None
 
             if args.scan_pods and pod_security_summary:
                 print(pod_security_summary)
@@ -892,29 +873,19 @@ Examples:
         # Save to file if requested
         if args.output:
             try:
+                ns_info = "All namespaces (cluster-wide)" if args.all_namespaces else f"Namespace: {args.namespace}"
+                report = format_markdown_report(
+                    scan_metadata=scan_metadata,
+                    pod_security_findings=pod_security_findings if args.scan_pods else {},
+                    log_summary=log_summary if args.scan_logs else "",
+                    event_summary=event_summary if event_summary and "Unable to fetch" not in event_summary else "",
+                    target_brief_recon=recon_data if args.target_brief else None,
+                    namespace_info=ns_info,
+                    checked_patterns=checked_patterns if args.scan_logs else None,
+                    full_output=args.full_output,
+                )
                 with open(args.output, "w") as f:
-                    f.write("# SECURITY SCAN RESULTS\n\n")
-                    scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
-                    f.write(format_metadata_header(scan_metadata) + "\n")
-                    if args.scan_pods and pod_security_summary:
-                        f.write(pod_security_summary + "\n\n")
-                        if args.verbose and pod_security_findings:
-                            enhanced = enhance_offline_findings(pod_security_findings, verbose=True)
-                            f.write(enhanced + "\n\n")
-                        f.write("---\n\n")
-                    if args.scan_logs and log_summary:
-                        f.write(log_summary + "\n\n")
-                        f.write("---\n\n")
-                    if event_summary and "Unable to fetch" not in event_summary:
-                        f.write(event_summary + "\n\n")
-                        f.write("---\n\n")
-                    if target_brief_text:
-                        f.write("---\n\n")
-                        f.write(target_brief_text + "\n\n")
-                    if audit_warnings:
-                        f.write(f"\n## Warnings\n\n")
-                        for warning in audit_warnings:
-                            f.write(f"- {warning}\n")
+                    f.write(report)
                 print(f"✅ Scan results saved to: {args.output}")
             except IOError as e:
                 print(f"❌ Error saving file: {e}", file=sys.stderr)
