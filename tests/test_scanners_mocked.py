@@ -437,6 +437,18 @@ class TestActiveReconMocked:
         assert isinstance(findings, dict)
         assert "ACTIVE RECON" in summary
 
+    def test_port_scan_none(self, mock_cluster):
+        from kubectl_recon.scanners.active import run_active_recon
+
+        summary, findings, warning = run_active_recon(namespace="vuln-operator", port_scan_scope="none")
+        assert isinstance(findings, dict)
+
+    def test_port_scan_full(self, mock_cluster):
+        from kubectl_recon.scanners.active import run_active_recon
+
+        summary, findings, warning = run_active_recon(namespace="vuln-operator", port_scan_scope="full")
+        assert isinstance(findings, dict)
+
     def test_get_services_for_recon(self, mock_cluster):
         from kubectl_recon.scanners.active import _get_services_for_recon
 

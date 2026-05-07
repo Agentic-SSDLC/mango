@@ -1050,16 +1050,22 @@ def active_recon(
     image: str | None = None,
     timeout: int = 120,
     dry_run: bool = False,
+    port_scan_scope: str = "top1000",
 ) -> str:
     """Deploy an ephemeral pod inside the cluster to run active security checks.
 
     This deploys a short-lived pod into the target namespace and runs probes
     from inside the cluster network: cloud metadata service access, SA token
     permissions, egress testing, kubelet API probing, cross-namespace access,
-    TLS validation, and plaintext service detection.
+    TLS validation, plaintext service detection, and port scanning.
 
     The pod is automatically cleaned up after checks complete.
     Use dry_run=True to see what would happen without deploying.
+
+    port_scan_scope controls undeclared port scanning:
+      "top1000" (default) -- nmap top 1000 ports, fast
+      "full" -- all 65535 ports, thorough but slow
+      "none" -- skip port scanning entirely
     """
     metadata = _collect_metadata(namespace, False)
     warnings = []
@@ -1069,6 +1075,7 @@ def active_recon(
         image=image,
         timeout=timeout,
         dry_run=dry_run,
+        port_scan_scope=port_scan_scope,
     )
     if warning:
         warnings.append(warning)
