@@ -24,10 +24,10 @@ mcp = FastMCP(
     instructions=(
         "OpenShift and Kubernetes security scanner. When used as a Claude plugin, "
         "Claude provides the AI-powered security analysis — no Gemini API key needed. "
-        "The MCP tools return structured scan data (pod security, RBAC, network policies, "
-        "log secrets, recon, operator access mapping) and Claude analyzes the findings, "
-        "identifies attack paths, and provides remediation guidance. "
-        "Requires kubectl/oc to be configured with cluster access."
+        "Start with analyze() for a full assessment with attack paths and compliance context. "
+        "Then iterate: verify() to confirm high-risk findings, active_recon() to test from "
+        "inside the cluster, scan_operator() for operator blast radius analysis. "
+        "Requires oc/kubectl configured with cluster access."
     ),
 )
 
@@ -621,6 +621,36 @@ Use the compliance reference data provided below.
 - What was scanned, what was skipped
 - Scan metadata (cluster version, node count, timestamps)
 - Limitations and recommendations for further testing
+
+## Iterative Investigation
+
+After your initial analysis, consider whether follow-up probes would add value.
+You have these tools available for deeper investigation:
+
+- **verify(findings_json)** — confirm CRITICAL/HIGH findings using oc auth can-i
+  and pod spec checks. Call this on your most important findings to tag them
+  CONFIRMED vs POTENTIAL before finalizing the report.
+
+- **active_recon(namespace)** — deploy an ephemeral pod to test what an attacker
+  can actually do from inside the network. Use when you see findings suggesting
+  network exposure, metadata access, or cross-namespace risk.
+
+- **scan_operator(operator_name)** — if you identify a concerning operator SA,
+  scan the operator's full blast radius across all namespaces it touches.
+
+- **scan_rbac(namespace)** — deep dive into RBAC when you find overpermissioned
+  service accounts or cluster-admin bindings.
+
+**Suggested iteration pattern:**
+1. Review this analysis data and produce initial findings
+2. Identify the highest-risk findings that would benefit from verification
+3. Call verify() on those findings to get CONFIRMED/POTENTIAL tags
+4. If network/egress risks are present, consider active_recon()
+5. If operator RBAC concerns exist, consider scan_operator()
+6. Incorporate verification results into the final report
+
+Only iterate when the additional data would materially change the assessment.
+Simple config findings (missing resource limits, no probes) don't need verification.
 """
 
     data = {

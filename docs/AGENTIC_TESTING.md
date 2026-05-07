@@ -1,0 +1,154 @@
+# Agentic Security Testing
+
+kubectl-recon supports agentic penetration testing workflows where an AI agent (Claude via MCP, or Gemini via API) iteratively scans, verifies, and analyzes cluster security. The agent decides what to probe next based on what it finds.
+
+## How It Works
+
+The tool provides structured scan data. The AI provides the analysis. The workflow is iterative:
+
+```
+analyze() → identify high-risk findings → verify() → active_recon() if needed → report
+```
+
+### CLI Workflow
+
+```bash
+# Step 1: Scan everything, verify findings, chain attack paths
+oc recon -n production --offline-only --verify --attack-paths --format all -o report
+
+# Step 2: Active recon on interesting namespaces
+oc recon -n production --active-recon --offline-only --format json
+
+# Step 3: Deep dive into a concerning operator
+oc recon --operator cluster-monitoring-operator --offline-only --verify --attack-paths --format all -o operator-report
+```
+
+### Claude Code Workflow (MCP)
+
+Register the MCP server, then ask Claude to assess your cluster:
+
+```bash
+claude mcp add kubectl-recon -- python /path/to/mcp_server.py
+```
+
+Claude has 12 tools available. The typical flow:
+
+1. **`analyze(namespace="production")`** — full scan with compliance context, attack paths, and analysis framework. This is the starting point.
+
+2. **Review findings** — Claude identifies the highest-risk items (CRITICAL findings, attack paths with multiple steps, overpermissioned SAs).
+
+3. **`verify(findings_json=<critical findings>)`** — confirm high-risk findings at runtime. Tags each as CONFIRMED (verified via `oc auth can-i` or pod spec check) or POTENTIAL (config-based, not runtime-verified).
+
+4. **`active_recon(namespace="production")`** — if the analysis reveals network exposure, metadata risk, or cross-namespace concerns, deploy an ephemeral pod to test from inside the cluster.
+
+5. **`scan_operator(operator_name="cluster-monitoring-operator")`** — if a concerning operator SA is found, map its full blast radius across all namespaces.
+
+6. **Produce report** — Claude combines all data into a structured report with CONFIRMED/POTENTIAL tags, attack paths, compliance references, and remediation guidance.
+
+## Verification Agent
+
+The `--verify` flag (or MCP `verify` tool) takes scan findings and confirms them using safe runtime probes.
+
+### What gets verified
+
+| Finding type | Verification method | Result |
+|-------------|-------------------|--------|
+| Privileged container (K8S-SEC-001) | Re-read running pod spec | CONFIRMED if `privileged: true` at runtime |
+| Host network (K8S-SEC-002) | Re-read running pod spec | CONFIRMED if `hostNetwork: true` at runtime |
+| Host PID (K8S-SEC-003) | Re-read running pod spec | CONFIRMED if `hostPID: true` at runtime |
+| SA secret access (K8S-SEC-030) | `oc auth can-i list secrets --as=system:serviceaccount:NS:SA` | CONFIRMED if `yes` |
+| Cluster-admin binding (K8S-SEC-031) | `oc auth can-i '*' '*' --as=...` | CONFIRMED if `yes` |
+| Wildcard RBAC (K8S-SEC-032) | `oc auth can-i list '*' --as=...` | CONFIRMED if `yes` |
+| Escalation perms (K8S-SEC-033) | `oc auth can-i bind clusterroles --as=...` | CONFIRMED if `yes` |
+| Active recon findings (K8S-SEC-020–029) | Already probed at runtime | Auto-tagged CONFIRMED |
+| All other findings | Config-based, no runtime check | Stay POTENTIAL |
+
+### Example output
+
+```json
+{
+  "severity": "HIGH",
+  "rule_id": "K8S-SEC-030",
+  "check_type": "OverpermissionedServiceAccount",
+  "message": "SA has cluster-wide secret read access via role 'kube-state-metrics'",
+  "verification_status": "CONFIRMED",
+  "verification_evidence": "oc auth can-i list secrets --as=...:kube-state-metrics = yes"
+}
+```
+
+## Attack Path Chaining
+
+The `--attack-paths` flag (or automatically included in the MCP `analyze` tool) correlates flat findings into exploitation sequences.
+
+### Templates
+
+| Path | Required findings | Risk | Impact |
+|------|------------------|------|--------|
+| Container Escape | Privileged + host path | CRITICAL | Full node compromise |
+| Network Sniffing | Host network (+ host PID) | CRITICAL | Traffic interception, kubelet access |
+| Secret Exfiltration | SA secret access + unrestricted egress | CRITICAL | Credentials exfiltrated externally |
+| Cluster Admin Takeover | Cluster-admin binding | CRITICAL | Full cluster control |
+| Privilege Escalation | Root container + overpermissioned SA | HIGH | Credential theft via SA token |
+| Lateral Movement | Cross-namespace access (+ overpermissioned SA) | HIGH | Pivot to other namespaces |
+| Operator RBAC Manipulation | Operator SA RBAC modification | CRITICAL | Persistent cluster-admin via new bindings |
+| Metadata Credential Theft | Metadata service accessible | CRITICAL | Cloud IAM credentials stolen |
+
+### How it works
+
+1. Findings are indexed by pod — all findings for the same pod are grouped
+2. Templates are matched against the grouped findings — e.g., if a pod has both K8S-SEC-001 (privileged) and K8S-SEC-006 (host path), the "Container Escape" template matches
+3. Namespace-level patterns are also checked — e.g., if a namespace has both SA secret access and unrestricted egress findings on different pods, the "Secret Exfiltration" path is identified
+4. Paths are scored by severity and chain length, then ranked
+
+### Example output
+
+```
+AP-001 [CRITICAL] Container Escape via Privileged + Host Filesystem
+  Entry: openshift-monitoring/node-exporter-2nx84
+  Step 1: Compromise pod via application vulnerability (K8S-SEC-001)
+  Step 2: Use privileged access to bypass security controls (K8S-SEC-006)
+  Step 3: Access host filesystem via mounted sensitive path
+  Step 4: Escape container, read host credentials, pivot to other nodes
+  Impact: Full node compromise
+
+AP-007 [CRITICAL] Operator RBAC Manipulation
+  Entry: openshift-monitoring/cluster-monitoring-operator
+  Step 1: Compromise operator pod or its service account token
+  Step 2: Use RBAC manipulation permissions to create new ClusterRoleBindings
+  Step 3: Grant cluster-admin to attacker-controlled service account
+  Step 4: Maintain persistent cluster access
+  Impact: Persistent cluster admin access
+```
+
+## Operator Resilience
+
+When scanning operators (`--operator`), the tool also assesses availability and resilience:
+
+| Check | Finding | Severity |
+|-------|---------|----------|
+| Single replica | No HA — operator is a single point of failure | MEDIUM |
+| No PodDisruptionBudget | Can be evicted during node maintenance | LOW |
+| No resource limits | Resource starvation DoS risk | MEDIUM |
+| No liveness probe | Cluster cannot detect and restart unhealthy operator | LOW |
+| No readiness probe | May receive traffic before ready | LOW |
+
+These appear in the operator access map report and as findings in JSON/SARIF output.
+
+## MCP Tools Reference
+
+| Tool | Purpose | Side effects |
+|------|---------|-------------|
+| `analyze` | Full scan + compliance context + attack paths + analysis framework | None (read-only) |
+| `verify` | Confirm findings via `oc auth can-i` and pod spec checks | None (read-only) |
+| `scan_pods` | Pod security configuration audit (40+ checks) | None |
+| `scan_logs` | Log secret/credential scanning | None |
+| `scan_rbac` | RBAC analysis (SA permissions, cluster-admin bindings) | None |
+| `scan_network_policies` | NetworkPolicy coverage, PSA labels, SCC usage | None |
+| `check_events` | Warning event monitoring | None |
+| `recon` | Pentesting reconnaissance data | None |
+| `get_cluster_info` | Resource inventory and permission gaps | None |
+| `full_scan` | Combined scan (pods + logs + events + optional recon) | None |
+| `scan_operator` | Operator blast radius analysis | None |
+| `active_recon` | Deploy ephemeral pod for internal probing | **Creates/deletes a pod** |
+
+All tools return structured JSON with consistent envelopes including scan metadata, findings, and compliance references.

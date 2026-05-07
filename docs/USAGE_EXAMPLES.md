@@ -1,379 +1,134 @@
 # kubectl-recon Usage Examples
 
-## Quick Reference
-
-### Pod Security with AI (Recommended for Pod Audits) 🎯
-
-Fast pod security analysis with AI-enhanced reporting:
+## Namespace Scanning
 
 ```bash
-# Basic pod security audit with AI
+# Default scan — all checks, AI analysis if API key set
+oc recon -n production -o report --format all
 
-# Full cluster pod security
+# Offline — no AI, no API key needed
+oc recon -n production --offline-only -o report --format all
 
-# Save detailed report
+# Verbose — detailed explanations with compliance references
+oc recon -n production --offline-only --verbose -o report.md
 
-# With namespace-only permissions
+# Specific checks only
+oc recon -n production --checks pods,rbac --offline-only
+
+# Skip slow checks
+oc recon -n production --skip logs --offline-only
+
+# Full cluster
+oc recon -A --offline-only -o cluster-report --format all
 ```
 
-- 🤖 **AI-Powered**: Get attack scenarios and remediation guidance
-- ⚡ **Fast**: 3-5x faster than full cluster audit (skips resource gathering)
-- 🎯 **Focused**: Deep dive into pod security only
-- 📊 **Actionable**: Specific YAML configs for hardening
-- 💰 **Cost-Effective**: Lower API usage than full audit
-
-- ✅ All 40+ pod security checks
-- ✅ AI explains HOW vulnerabilities can be exploited
-- ✅ Prioritized by attack vector severity
-- ✅ Defense-in-depth recommendations
-- ✅ Complete remediation YAML examples
-
-**When to use:**
-- Weekly pod security reviews
-- Container hardening assessments
-- Pre-production security gates
-- Post-deployment validation
-- Incident response (compromised pods)
-
----
-
-### Recon Mode (For Penetration Testing) 🎯
-
-Generate reconnaissance reports with testing guidance for junior pentesters:
+## Operator Scanning
 
 ```bash
-# Basic recon for namespace
-oc recon -n production --recon
+# List operators
+oc recon --list-operators
+oc recon --list-operators -n openshift-monitoring
 
-# Cluster-wide reconnaissance
-oc recon -A --recon
+# Scan an operator — discovers namespaces, maps RBAC, scans everything
+oc recon --operator cluster-monitoring-operator --offline-only -o report --format all
 
-# Save detailed recon report
-oc recon -n production --recon -o pentest-recon.txt
+# Operator recon — attack surface across all operator namespaces
+oc recon --operator cluster-monitoring-operator --recon -o recon.md
 ```
 
-**Benefits of recon mode:**
-- 🎯 **Attack Surface**: Maps external services and entry points
-- 🔍 **Technology Detection**: Identifies databases, web servers, frameworks
-- 🛠️ **Ready Commands**: Pre-filled nmap, gobuster, nuclei commands
-- 📋 **Testing Workflow**: Step-by-step penetration testing guide
-- ⚡ **Fast & Free**: No API key needed
-
-[Detailed recon guide →](RECON_MODE.md)
-
----
-
-### Offline-Only Scans (No AI, No API Key Required)
-
-Run fast, local security checks without sending data to Gemini AI:
+## Active Recon
 
 ```bash
-# Pod security scan only (fastest)
-oc recon -n my-namespace --offline-only
+# Preview what would happen
+oc recon -n production --active-recon --dry-run
 
-# Enhanced with detailed explanations
-oc recon -n my-namespace --offline-only --verbose
+# Deploy ephemeral pod and run probes
+oc recon -n production --active-recon --offline-only
 
-# Log scan only
-oc recon -n my-namespace --offline-only
+# Custom recon image
+oc recon -n production --active-recon --recon-image nicolaka/netshoot:latest
 
-# Both pod and log scans
-oc recon -n my-namespace --offline-only
-
-# Save offline scan results to file
-oc recon -n my-namespace --offline-only --verbose -o report.md
-
-# Scan all namespaces (requires cluster permissions)
-oc recon -A --offline-only --verbose
+# With operator — probes across all operator namespaces
+oc recon --operator cluster-monitoring-operator --active-recon --offline-only
 ```
 
-**Benefits of offline-only mode:**
-- ⚡ **Fast**: No API calls, runs in seconds
-- 🔒 **Private**: Data never leaves your cluster
-- 💰 **Free**: No API key or costs required
-- 🎯 **Focused**: See raw findings without AI interpretation
-
-**New in verbose mode:**
-- 📖 **Detailed Explanations**: Why each issue matters
-- 💥 **Impact Descriptions**: What attackers can achieve
-- 🎯 **Attack Techniques**: Specific exploitation methods
-- ✅ **Quick Fixes**: Immediate remediation guidance
-- 📋 **Remediation Checklist**: Prioritized action items
-
-**What gets checked in offline-only mode:**
-- ✅ Pod security configurations (privileged, capabilities, host access, etc.)
-- ✅ Pod logs for sensitive patterns (secrets, keys, tokens)
-- ✅ Cluster warning events (CrashLoops, failures, etc.)
-
-[Verbose mode examples →](VERBOSE_MODE_EXAMPLE.md)
-
----
-
-### Full AI-Powered Analysis (Requires API Key)
-
-Send cluster data to Gemini for comprehensive security analysis with attack scenarios and remediation:
+## Verification & Attack Paths
 
 ```bash
-# 🌟 RECOMMENDED: Comprehensive audit with ALL scans
-oc recon -n my-namespace -o full-audit.md
+# Verify findings — tags as CONFIRMED or POTENTIAL
+oc recon -n production --offline-only --verify --format json -o report.json
 
-# Same as above (enables and)
-oc recon -n my-namespace -o full-audit.md
+# Attack path analysis — chains findings into exploitation sequences
+oc recon -n production --offline-only --attack-paths --format json -o report.json
 
-# Basic resource analysis ONLY (no pod/log scanning)
-oc recon -n my-namespace -o resources-audit.md
-
-# Full cluster audit (batch mode recommended)
-oc recon -A --batch-size 50 -o cluster-audit.md
-
-# Custom log patterns
-oc recon -n my-namespace --log-patterns ./my-patterns.txt
+# Both together
+oc recon -n production --offline-only --verify --attack-paths --format all -o report
 ```
 
-**Benefits of AI-powered mode:**
-- 🤖 **Intelligent**: AI explains HOW vulnerabilities can be exploited
-- 📊 **Contextual**: Groups related findings to show overall attack surface
-- 🛠️ **Actionable**: Provides specific YAML remediation examples
-- 📈 **Comprehensive**: Analyzes all cluster resources (RBAC, network policies, etc.)
-
-**What gets analyzed depends on flags:**
-
-| Command | Analyzes |
-|---------|----------|
-| `oc recon -n ns` | OpenShift/Kubernetes resources ONLY (RBAC, NetworkPolicies, Services, Secrets) |
-| `oc recon -n ns` | Resources + Pod Security (40+ checks) |
-| `oc recon -n ns` | Resources + Log Scanning (credential leaks) |
-| `oc recon -n ns` ⭐ | Resources + Pod Security + Logs (everything!) |
-
-💡 **Important**: All checks run by default. Use `--skip` to exclude specific checks or `--checks` to run only specific ones.
-
-
-**What's included in cluster resources:**
-- ✅ RBAC roles and bindings
-- ✅ Network policies
-- ✅ Secrets management
-- ✅ Service exposure (LoadBalancer, NodePort, Ingress, Routes)
-- ✅ CRDs and webhooks
-- ✅ Overall configuration hygiene
-
----
-
-### Limited Permissions Scenarios
-
-Running as non-admin user with namespace-only access:
+## Penetration Testing
 
 ```bash
-# Namespace-only audit (no cluster resources)
-oc recon -n my-namespace --no-cluster-scope
+# Recon report with testing commands and attack guidance
+oc recon -n production --recon -o recon.md
 
-# Offline scans with limited permissions
-oc recon -n my-namespace --offline-only --no-cluster-scope
+# Cluster-wide recon
+oc recon -A --recon -o recon.txt
 
-# The script will gracefully handle permission errors and report what it couldn't access
+# Full pentest workflow
+oc recon --operator target-operator --offline-only --verify --attack-paths --active-recon --format all -o pentest
 ```
 
----
+## CI/CD Integration
 
-### Comparison Table
-
-| Mode | API Key Required | Speed | Privacy | Analysis Depth | Cost |
-|------|------------------|-------|---------|----------------|------|
-| **--offline-only** | ❌ No | ⚡⚡⚡ Fastest | 🔒 100% Private | Basic findings | Free |
-| **Full AI Analysis** | ✅ Yes | 🐢 Slow | ⚠️ All data sent | Comprehensive | $$$ |
-
----
-
-## Common Workflows
-
-### 1. Quick Daily Check (Developer)
 ```bash
-# Fast offline check before deploying
-oc recon -n dev --offline-only
-```
+# Pipeline gate — exit code 2 on CRITICAL findings
+oc recon -n staging --offline-only --fail-on CRITICAL
 
-### 2. Pod Hardening Review (Security Team)
-```bash
-# AI-powered pod security analysis
-
-# Review the report and apply remediation
-```
-
-### 3. Weekly Security Review (Security Team)
-```bash
-# Comprehensive analysis with report
-oc recon -n production -o weekly-audit-$(date +%Y%m%d).md
-```
-
-### 3. Pre-Production Gate (CI/CD)
-```bash
-# Option 1: Text output
-oc recon -n staging --offline-only -o pod-security.txt
-if grep -q "CRITICAL" pod-security.txt; then
-  echo "❌ Critical security issues found!"
-  exit 1
-fi
-
-# Option 2: SARIF output (recommended for GitHub/GitLab/Azure DevOps)
+# SARIF for GitHub/GitLab/Azure DevOps
 oc recon -n staging --offline-only --format sarif -o results.sarif
-CRITICAL=$(jq '[.runs[0].results[] | select(.properties.severity=="CRITICAL")] | length' results.sarif)
-if [ "$CRITICAL" -gt 0 ]; then
-  echo "❌ Found $CRITICAL critical issues!"
-  exit 1
-fi
+
+# All formats at once
+oc recon -n staging --offline-only --format all -o scan-$(date +%Y%m%d)
+
+# JSON for scripting
+oc recon -n staging --offline-only --format json | jq '.summary'
 ```
 
-[Complete SARIF CI/CD integration guide →](SARIF_OUTPUT.md)
+## Custom Log Patterns
 
-### 4. Full Cluster Audit (Compliance)
 ```bash
-# Comprehensive cluster-wide audit
-oc recon -A \
-  \
-  \
-  --batch-size 50 \
-  --concurrency 3 \
-  -o compliance-audit-$(date +%Y%m%d).md
+# Create patterns file
+cat > patterns.txt << 'EOF'
+GITHUB_TOKEN.*[a-zA-Z0-9]{40}
+DATABASE_URL.*postgresql://.*
+STRIPE_KEY.*sk_live_[a-zA-Z0-9]+
+EOF
+
+# Scan with custom patterns
+oc recon -n production --checks logs --log-patterns patterns.txt --offline-only
 ```
 
-### 5. Incident Investigation
+## Large Cluster Optimization
+
 ```bash
-# Check for secrets in logs (offline, fast)
-oc recon -n compromised-namespace --offline-only
+# Smart defaults handle most cases automatically
+oc recon -A --offline-only -o report --format all
 
-# Full investigation with AI analysis
-oc recon -n compromised-namespace
+# Manual tuning for very large clusters
+oc recon -A --offline-only --namespace-batch --parallel-workers 20 --max-pods 100
 ```
 
----
+## Claude Code (MCP)
 
-## Performance Tips
-
-1. **Use offline-only for frequent checks**: No API costs, instant results
-2. **Use batch mode for large clusters**: `--batch-size 50` prevents API timeouts
-3. **Adjust concurrency**: `--concurrency 5` for faster parallel processing
-4. **Limit log tail**: `--log-tail 20` for faster log scanning
-5. **Save reports**: `-o report.md` to track progress over time
-
----
-
-## Troubleshooting
-
-### "Error: API Key not found"
-**Solution**: You're trying to run full AI analysis. Either:
-- Set `export GEMINI_API_KEY=your-key-here`
-- Create `~/.kubectl-recon.yaml` with `api_key: your-key`
-- Use `--offline-only` flag to skip AI analysis
-
-### "Error: --offline-only requires at least one of:,"
-**Solution**: Add at least one scan flag:
 ```bash
-oc recon -n my-namespace --offline-only
+# Register the MCP server
+claude mcp add kubectl-recon -- python /path/to/mcp_server.py
+
+# Then in Claude Code, ask:
+# "Analyze the security of openshift-monitoring"
+# "Scan the cluster-monitoring-operator"
+# "Run active recon on kube-system"
+# "Verify the critical findings"
 ```
 
-### "Insufficient permissions"
-**Solution**: Use `--no-cluster-scope` flag:
-```bash
-oc recon -n my-namespace --no-cluster-scope --offline-only
-```
-
-### Scans are slow
-**Solution**:
-- Use `--offline-only` for faster results (no AI)
-- Reduce `--log-tail` from 50 to 20 lines
-- Reduce `--concurrency` if rate-limited
-
----
-
-## Integration Examples
-
-### OpenShift/Kubernetes CronJob (Automated Scanning)
-```yaml
-apiVersion: batch/v1
-kind: CronJob
-metadata:
-  name: security-scanner
-spec:
-  schedule: "0 2 * * *"  # 2 AM daily
-  jobTemplate:
-    spec:
-      template:
-        spec:
-          serviceAccountName: security-scanner
-          containers:
-          - name: scanner
-            image: python:3.11
-            command:
-            - /bin/bash
-            - -c
-            - |
-              pip install -q pyyaml
-              curl -sO https://raw.githubusercontent.com/yourrepo/kubectl-recon.py
-              chmod +x kubectl-recon.py
-              ./kubectl-recon.py -A --offline-only -o /reports/scan-$(date +%Y%m%d).txt
-            volumeMounts:
-            - name: reports
-              mountPath: /reports
-          volumes:
-          - name: reports
-            persistentVolumeClaim:
-              claimName: security-reports
-          restartPolicy: OnFailure
-```
-
-### GitHub Actions (CI/CD)
-```yaml
-name: Security Scan
-on: [pull_request]
-jobs:
-  security:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: azure/k8s-set-context@v1
-        with:
-          kubeconfig: ${{ secrets.KUBE_CONFIG }}
-      - name: Run offline security scan
-        run: |
-          python kubectl-recon.py -n staging --offline-only -o scan.txt
-          cat scan.txt
-      - name: Fail on critical issues
-        run: |
-          if grep -q "🚨" scan.txt; then
-            echo "Critical security issues detected!"
-            exit 1
-          fi
-```
-
-### Bash Script (Scheduled Report)
-```bash
-#!/bin/bash
-# weekly-security-scan.sh
-
-NAMESPACES="prod staging dev"
-REPORT_DIR="/var/reports/security"
-DATE=$(date +%Y%m%d)
-
-for ns in $NAMESPACES; do
-  echo "Scanning namespace: $ns"
-  oc recon -n $ns \
-    \
-    \
-    --offline-only \
-    -o "$REPORT_DIR/${ns}-scan-${DATE}.md"
-done
-
-# Email summary (optional)
-mail -s "Weekly Security Scan Results" security@company.com < "$REPORT_DIR/prod-scan-${DATE}.md"
-```
-
----
-
-## Best Practices
-
-1. **Start with offline-only**: Quick wins without API setup
-2. **Run offline scans frequently**: Daily/per-deploy in CI/CD
-3. **Run full AI analysis weekly**: Deep dive with AI insights
-4. **Save all reports**: Track improvements over time
-5. **Fix CRITICAL first**: Prioritize by severity
-6. **Use `--checks pods,logs` to run specific checks
-7. **Use batch mode**: For clusters with 100+ resources
-8. **Namespace isolation**: Test new apps in separate namespace first
+Claude's workflow: `analyze()` → review findings → `verify()` high-risk ones → `active_recon()` if needed → produce report with CONFIRMED/POTENTIAL tags and attack paths.
