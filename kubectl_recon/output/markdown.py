@@ -231,11 +231,11 @@ def _format_findings_section(structured, full_output=False):
         compliance = COMPLIANCE_MAP.get(rule_id, {})
         if compliance:
             refs = []
-            if "cis_benchmark" in compliance:
+            if compliance.get("cis_benchmark"):
                 refs.append(f"CIS: {compliance['cis_benchmark'][0]}")
-            if "fedramp" in compliance:
+            if compliance.get("fedramp"):
                 refs.append(f"FedRAMP: {compliance['fedramp'][0]}")
-            if "nist_800_53" in compliance:
+            if compliance.get("nist_800_53"):
                 refs.append(f"NIST 800-53: {compliance['nist_800_53'][0]}")
             if refs:
                 lines.append(f"**Compliance:** {' | '.join(refs)}\n")
