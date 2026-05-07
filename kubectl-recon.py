@@ -4999,7 +4999,7 @@ Examples:
         "--target-brief",
         action="store_true",
         dest="target_brief",
-        help="Generate a target brief with attack surface mapping, ready-to-run testing commands, and step-by-step engagement guidance.",
+        help="Add a target brief section to the report with attack surface mapping, ready-to-run testing commands, and engagement guidance.",
     )
     parser.add_argument(
         "--verbose",
@@ -5256,40 +5256,11 @@ Examples:
         scan_metadata["scope"] = f"operator: {args.operator}"
         scan_metadata["operator_namespaces"] = operator_info["all_namespaces"]
 
-        if not args.offline_only and not args.target_brief:
+        if not args.offline_only:
             args.offline_only = True
             print(f"ℹ️  Auto-enabling --offline-only for operator scan", file=sys.stderr)
 
         print(f"📋 Scanning {len(operator_info['all_namespaces'])} namespaces: {', '.join(operator_info['all_namespaces'])}", file=sys.stderr)
-
-        # Recon mode for operator — gather recon across all namespaces
-        if args.target_brief:
-            print(f"\n🎯 Generating operator reconnaissance report...", file=sys.stderr)
-            combined_recon = {
-                "exposed_services": [], "ingresses_routes": [], "service_accounts": [],
-                "secrets": [], "pods": [], "technologies": set(), "attack_surface": [],
-                "network_policies": [],
-            }
-            for ns in operator_info["all_namespaces"]:
-                ns_recon = gather_recon_data(namespace=ns)
-                for key in ["exposed_services", "ingresses_routes", "service_accounts", "secrets", "pods", "attack_surface", "network_policies"]:
-                    combined_recon[key].extend(ns_recon.get(key, []))
-                combined_recon["technologies"].update(ns_recon.get("technologies", set()))
-
-            namespace_info = f"Operator: {args.operator} ({len(operator_info['all_namespaces'])} namespaces)"
-            recon_report = format_recon_report(combined_recon, namespace_info, include_guidance=True, full_output=args.full_output)
-            print(recon_report)
-
-            if args.output:
-                try:
-                    with open(args.output, "w") as f:
-                        f.write(format_operator_report(operator_info, full_output=args.full_output))
-                        f.write("\n\n")
-                        f.write(recon_report)
-                    print(f"\n✅ Operator recon report saved to: {args.output}", file=sys.stderr)
-                except IOError as e:
-                    print(f"\n❌ Error saving file: {e}", file=sys.stderr)
-            sys.exit(0)
 
         all_pod_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
         all_log_summary_parts = []
@@ -5360,6 +5331,21 @@ Examples:
         if args.json_output:
             write_json_output(args, all_pod_findings, log_summary, namespace_info, scan_metadata)
 
+        # Build target brief if requested
+        target_brief_text = ""
+        if args.target_brief:
+            combined_recon = {
+                "exposed_services": [], "ingresses_routes": [], "service_accounts": [],
+                "secrets": [], "pods": [], "technologies": set(), "attack_surface": [],
+                "network_policies": [],
+            }
+            for ns in operator_info["all_namespaces"]:
+                ns_recon = gather_recon_data(namespace=ns)
+                for key in ["exposed_services", "ingresses_routes", "service_accounts", "secrets", "pods", "attack_surface", "network_policies"]:
+                    combined_recon[key].extend(ns_recon.get(key, []))
+                combined_recon["technologies"].update(ns_recon.get("technologies", set()))
+            target_brief_text = format_recon_report(combined_recon, namespace_info, include_guidance=True, full_output=args.full_output)
+
         if args.output:
             try:
                 scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -5375,6 +5361,8 @@ Examples:
                                 f.write(f"{finding}\n")
                     if log_summary:
                         f.write(f"\n---\n\n{log_summary}\n")
+                    if target_brief_text:
+                        f.write(f"\n---\n\n{target_brief_text}\n")
                 print(f"✅ Report saved to: {args.output}")
             except IOError as e:
                 print(f"❌ Error saving report: {e}", file=sys.stderr)
@@ -5386,6 +5374,8 @@ Examples:
                         print(finding)
             if log_summary:
                 print(f"\n---\n\n{log_summary}")
+            if target_brief_text:
+                print(f"\n---\n\n{target_brief_text}")
 
         if args.fail_on:
             should_fail, fail_msg = check_fail_on_policy(args.fail_on, all_pod_findings, log_summary)
@@ -5484,39 +5474,6 @@ Examples:
             sys.exit(0)
         _merge_findings(*run_active_recon(ns_arg or "default", args.recon_image, args.recon_timeout))
 
-    # RECON MODE: Generate penetration testing reconnaissance report
-    if args.target_brief:
-        # Determine namespace context
-        if args.all_namespaces:
-            namespace_info = "All namespaces (cluster-wide)"
-        else:
-            namespace_info = f"Namespace: {args.namespace}"
-
-        print(f"\n🎯 Generating penetration testing reconnaissance report...", file=sys.stderr)
-
-        # Gather recon data
-        recon_data = gather_recon_data(
-            namespace=args.namespace if not args.all_namespaces else None,
-            all_namespaces=args.all_namespaces
-        )
-
-        # Format the report
-        recon_report = format_recon_report(recon_data, namespace_info, include_guidance=True, full_output=args.full_output)
-
-        # Print the report
-        print(recon_report)
-
-        # Save to file if requested
-        if args.output:
-            try:
-                with open(args.output, "w") as f:
-                    f.write(recon_report)
-                print(f"\n✅ Reconnaissance report saved to: {args.output}", file=sys.stderr)
-            except IOError as e:
-                print(f"\n❌ Error saving file: {e}", file=sys.stderr)
-
-        sys.exit(0)
-
     # OFFLINE-ONLY MODE: Print results and exit
     if args.offline_only:
         # Generate SARIF output if requested
@@ -5591,11 +5548,23 @@ Examples:
                     print(f"   {warning}")
                 print()
 
+        # Build target brief if requested
+        target_brief_text = ""
+        if args.target_brief:
+            ns_arg = args.namespace if not args.all_namespaces else None
+            recon_data = gather_recon_data(namespace=ns_arg, all_namespaces=args.all_namespaces)
+            ns_info = "All namespaces (cluster-wide)" if args.all_namespaces else f"Namespace: {args.namespace}"
+            target_brief_text = format_recon_report(recon_data, ns_info, include_guidance=True, full_output=args.full_output)
+
+            if not args._suppress_console:
+                print(target_brief_text)
+                print("\n" + "-" * 70 + "\n")
+
         # Save to file if requested
         if args.output:
             try:
                 with open(args.output, "w") as f:
-                    f.write("# OFFLINE SECURITY SCAN RESULTS\n\n")
+                    f.write("# SECURITY SCAN RESULTS\n\n")
                     scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
                     f.write(format_metadata_header(scan_metadata) + "\n")
                     if args.scan_pods and pod_security_summary:
@@ -5610,11 +5579,14 @@ Examples:
                     if event_summary and "Unable to fetch" not in event_summary:
                         f.write(event_summary + "\n\n")
                         f.write("---\n\n")
+                    if target_brief_text:
+                        f.write("---\n\n")
+                        f.write(target_brief_text + "\n\n")
                     if audit_warnings:
                         f.write(f"\n## Warnings\n\n")
                         for warning in audit_warnings:
                             f.write(f"- {warning}\n")
-                print(f"✅ Offline scan results saved to: {args.output}")
+                print(f"✅ Scan results saved to: {args.output}")
             except IOError as e:
                 print(f"❌ Error saving file: {e}", file=sys.stderr)
 

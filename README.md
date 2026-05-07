@@ -192,7 +192,7 @@ Analysis:
   --verify                 Confirm findings via oc auth can-i and pod spec checks
   --attack-paths           Correlate findings into exploitation sequences
   --offline-only           Force offline mode (no AI API calls)
-  --target-brief                  Penetration testing reconnaissance report
+  --target-brief           Add target brief section (attack surface, testing commands, engagement guidance)
   --verbose                Detailed explanations with compliance references
   --full-output            No truncation
 
