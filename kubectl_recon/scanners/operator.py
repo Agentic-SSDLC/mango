@@ -424,8 +424,134 @@ def generate_operator_findings(operator_info):
     return findings
 
 
-def format_operator_report(operator_info, full_output=False):
+def format_operator_report(operator_info, full_output=False, markdown=False):
     """Format operator access map as a human-readable report."""
+    if markdown:
+        return _format_operator_report_markdown(operator_info, full_output)
+    return _format_operator_report_ascii(operator_info, full_output)
+
+
+def _format_operator_report_markdown(operator_info, full_output=False):
+    """Format operator access map as proper markdown."""
+    lines = []
+    lines.append("## Operator Access Map\n")
+
+    blast = operator_info.get('blast_radius', 'UNKNOWN')
+    lines.append("| Property | Value |")
+    lines.append("|----------|-------|")
+    lines.append(f"| Operator | {operator_info.get('operator_name', 'unknown')} |")
+    lines.append(f"| Deployment | {operator_info.get('deployment', 'unknown')} |")
+    lines.append(f"| Namespace | {operator_info.get('namespace', 'unknown')} |")
+    lines.append(f"| ServiceAccount | {', '.join(operator_info.get('service_accounts', []))} |")
+    lines.append(f"| Image | `{operator_info.get('image', 'unknown')}` |")
+    csv_name = operator_info.get("csv_name")
+    if csv_name:
+        lines.append(f"| CSV | {csv_name} |")
+    lines.append(f"| Blast Radius | **{blast}** |")
+    lines.append("")
+
+    ns_access = operator_info.get("rbac", {}).get("namespace_access", {})
+    if ns_access:
+        lines.append("### Namespace Access Map\n")
+        lines.append("| Namespace | Access |")
+        lines.append("|-----------|--------|")
+        for ns_name, access_list in sorted(ns_access.items()):
+            detail = ", ".join(access_list) if isinstance(access_list, list) else str(access_list)
+            lines.append(f"| {ns_name} | {detail} |")
+        lines.append("")
+
+    crds = operator_info.get("crds_owned", [])
+    if crds:
+        cluster_crds = [c for c in crds if c.get("scope") == "Cluster"]
+        lines.append(f"### CRDs Owned ({len(crds)} total, {len(cluster_crds)} cluster-scoped)\n")
+        lines.append("| CRD | Kind | Scope |")
+        lines.append("|-----|------|-------|")
+        for crd in crds:
+            scope = "Cluster" if crd.get("scope") == "Cluster" else "Namespaced"
+            lines.append(f"| {crd['name']} | {crd.get('kind', '?')} | {scope} |")
+        lines.append("")
+
+    webhooks = operator_info.get("webhooks", {})
+    wh_count = len(webhooks.get("validating", [])) + len(webhooks.get("mutating", []))
+    lines.append(f"### Webhooks ({wh_count})\n")
+    if wh_count == 0:
+        lines.append("None registered.\n")
+    else:
+        lines.append("| Type | Name | Service |")
+        lines.append("|------|------|---------|")
+        for wh in webhooks.get("validating", []):
+            lines.append(f"| Validating | {wh.get('name', '?')} | {wh.get('service', '?')} |")
+        for wh in webhooks.get("mutating", []):
+            lines.append(f"| Mutating | {wh.get('name', '?')} | {wh.get('service', '?')} |")
+        lines.append("")
+
+    dangerous = operator_info.get("rbac", {}).get("dangerous_permissions", [])
+    if dangerous:
+        lines.append(f"### Dangerous Permissions ({len(dangerous)})\n")
+        lines.append("| Severity | Resource | Verbs | Scope | Reason |")
+        lines.append("|----------|----------|-------|-------|--------|")
+        shown = set()
+        for perm in dangerous:
+            key = f"{perm['resource']}-{perm['scope']}"
+            if key not in shown:
+                shown.add(key)
+                verbs = ", ".join(perm["verbs"])
+                lines.append(f"| {perm['severity']} | {perm['resource']} | {verbs} | {perm['scope']} | {perm['reason']} |")
+        lines.append("")
+
+    drift = operator_info.get("rbac_drift", [])
+    if drift:
+        limit = len(drift) if full_output else min(10, len(drift))
+        lines.append(f"### RBAC Drift ({len(drift)} undeclared permissions)\n")
+        lines.append("| Verb | API Group | Resource |")
+        lines.append("|------|-----------|----------|")
+        for d in drift[:limit]:
+            lines.append(f"| {d['verb']} | {d['api_group']} | {d['resource']} |")
+        if not full_output and len(drift) > 10:
+            lines.append(f"\n*... and {len(drift) - 10} more (use --full-output)*\n")
+        lines.append("")
+
+    supply = operator_info.get("supply_chain", {})
+    if supply:
+        lines.append("### Supply Chain\n")
+        lines.append("| Property | Value |")
+        lines.append("|----------|-------|")
+        lines.append(f"| Image | `{supply.get('image', operator_info.get('image', 'unknown'))}` |")
+        if supply.get("catalog_source"):
+            lines.append(f"| Catalog | {supply['catalog_source']} |")
+        if supply.get("channel"):
+            lines.append(f"| Channel | {supply['channel']} |")
+        approval = supply.get("install_plan_approval", "")
+        if approval:
+            warning = " **WARNING: auto-deploys untrusted code**" if approval == "Automatic" else ""
+            lines.append(f"| Install Plan | {approval}{warning} |")
+        lines.append("")
+
+    avail = operator_info.get("availability", {})
+    if avail:
+        lines.append("### Availability & Resilience\n")
+        replicas = avail.get("replicas", "?")
+        lines.append("| Check | Status |")
+        lines.append("|-------|--------|")
+        lines.append(f"| Replicas | {replicas}{' — **SINGLE POINT OF FAILURE**' if replicas <= 1 else ''} |")
+        lines.append(f"| PDB | {'Yes' if avail.get('has_pdb') else 'No — **EVICTION RISK**'} |")
+        lines.append(f"| Resource Limits | {'Yes' if avail.get('has_resource_limits') else 'No — **DoS RISK**'} |")
+        lines.append(f"| Liveness Probe | {'Yes' if avail.get('has_liveness_probe') else 'No'} |")
+        lines.append(f"| Readiness Probe | {'Yes' if avail.get('has_readiness_probe') else 'No'} |")
+        lines.append("")
+
+    operand_ns = operator_info.get("operand_namespaces", [])
+    all_ns = operator_info.get("all_namespaces", operand_ns)
+    lines.append(f"### Scan Scope ({len(all_ns)} namespaces)\n")
+    for ns_name in all_ns:
+        lines.append(f"- {ns_name}")
+    lines.append("")
+
+    return "\n".join(lines)
+
+
+def _format_operator_report_ascii(operator_info, full_output=False):
+    """Format operator access map as ASCII art for terminal output."""
     lines = []
     lines.append("=" * 70)
     lines.append("OPERATOR ACCESS MAP")
@@ -454,7 +580,6 @@ def format_operator_report(operator_info, full_output=False):
     crds = operator_info.get("crds_owned", [])
     if crds:
         cluster_crds = [c for c in crds if c.get("scope") == "Cluster"]
-        ns_crds = [c for c in crds if c.get("scope") != "Cluster"]
         lines.append("-" * 70)
         lines.append(f"CRDs Owned ({len(crds)} total, {len(cluster_crds)} cluster-scoped)")
         lines.append("-" * 70)

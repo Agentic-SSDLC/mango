@@ -1,0 +1,414 @@
+"""Structured markdown report formatter for offline and file output."""
+
+import re
+from collections import defaultdict
+
+from kubectl_recon.constants import (
+    FINDING_DETAILS, COMPLIANCE_MAP, SARIF_RULE_NAMES, SEVERITY_ORDER,
+)
+from kubectl_recon.output.classify import classify_finding, parse_finding_location
+from kubectl_recon.output.metadata import format_metadata_header
+from kubectl_recon.analysis.compliance import get_compliance_context
+
+
+def format_full_report(
+    scan_metadata,
+    pod_security_findings,
+    log_summary="",
+    event_summary="",
+    operator_info=None,
+    target_brief_recon=None,
+    namespace_info="",
+    checked_patterns=None,
+    verified_findings=None,
+    attack_paths=None,
+    full_output=False,
+    checks_performed=None,
+    active_recon_run=False,
+):
+    """Assemble a complete structured markdown report from scan results."""
+    sections = []
+
+    sections.append("# Security Audit Report\n")
+
+    if scan_metadata:
+        from datetime import datetime
+        scan_metadata.setdefault("scan_end", datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ"))
+        scan_metadata.setdefault("cluster_version", "unknown")
+        scan_metadata.setdefault("node_count", "unknown")
+        scan_metadata.setdefault("scope", namespace_info or "unknown")
+        scan_metadata.setdefault("args", "")
+        sections.append(format_metadata_header(scan_metadata))
+
+    if operator_info:
+        from kubectl_recon.scanners.operator import format_operator_report
+        sections.append(format_operator_report(operator_info, full_output=full_output, markdown=True))
+
+    structured = _structure_findings(pod_security_findings, log_summary)
+    sections.append(_format_executive_summary(structured, log_summary, event_summary))
+    sections.append(_format_findings_section(structured, full_output))
+
+    if verified_findings:
+        sections.append(_format_verification_section(verified_findings))
+
+    if attack_paths:
+        sections.append(_format_attack_paths_section(attack_paths))
+
+    if log_summary and "sensitive" in log_summary.lower():
+        sections.append(_format_log_section(log_summary))
+
+    if event_summary and "---" in event_summary:
+        sections.append(_format_event_section(event_summary))
+
+    if target_brief_recon:
+        from kubectl_recon.scanners.recon import format_recon_report
+        sections.append(format_recon_report(
+            target_brief_recon, namespace_info,
+            include_guidance=True, full_output=full_output, markdown=True,
+        ))
+
+    methodology = _build_methodology(
+        pod_security_findings=pod_security_findings,
+        log_summary=log_summary,
+        event_summary=event_summary,
+        operator_info=operator_info,
+        target_brief_recon=target_brief_recon,
+        verified_findings=verified_findings,
+        attack_paths=attack_paths,
+        active_recon_run=active_recon_run,
+    )
+    sections.append(_format_appendix(checked_patterns, methodology))
+
+    return "\n".join(sections)
+
+
+def _structure_findings(pod_security_findings, log_summary=""):
+    """Parse raw findings into structured objects grouped by rule ID."""
+    sev_rank = {"INFO": 0, "LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+    grouped = defaultdict(lambda: {"severity": "", "resources": [], "messages": set()})
+
+    if pod_security_findings:
+        for severity, findings_list in pod_security_findings.items():
+            for finding in findings_list:
+                parsed = parse_finding_location(finding)
+                if not parsed:
+                    continue
+                namespace, pod, container, message = parsed
+                rule_id = classify_finding(message)
+                group = grouped[rule_id]
+                if not group["severity"] or sev_rank.get(severity, 0) > sev_rank.get(group["severity"], 0):
+                    group["severity"] = severity
+                resource = f"{namespace}/{pod}"
+                if container:
+                    resource += f" (container: {container})"
+                group["resources"].append(resource)
+                group["messages"].add(message)
+
+    if log_summary:
+        for line in log_summary.split("\n"):
+            match = re.match(r"- Pod '([^']+)':\s*Matches\s*\[(.+)\]", line)
+            if match:
+                pod_ref = match.group(1)
+                patterns = match.group(2)
+                group = grouped["K8S-SEC-010"]
+                group["severity"] = "CRITICAL"
+                group["resources"].append(pod_ref)
+                group["messages"].add(f"Sensitive patterns in logs: {patterns}")
+
+    return dict(grouped)
+
+
+def _format_executive_summary(structured, log_summary="", event_summary=""):
+    """Generate a narrative executive summary from structured findings."""
+    lines = []
+    lines.append("## Executive Summary\n")
+
+    severity_counts = defaultdict(int)
+    for rule_id, group in structured.items():
+        severity_counts[group["severity"]] += len(group["resources"])
+
+    total = sum(severity_counts.values())
+    critical = severity_counts.get("CRITICAL", 0)
+    high = severity_counts.get("HIGH", 0)
+    medium = severity_counts.get("MEDIUM", 0)
+    low = severity_counts.get("LOW", 0)
+
+    if critical > 0:
+        risk_level = "Critical"
+    elif high > 0:
+        risk_level = "High"
+    elif medium > 0:
+        risk_level = "Moderate"
+    else:
+        risk_level = "Low"
+
+    lines.append(f"**Overall Risk Level: {risk_level}**\n")
+    lines.append(f"The security scan identified **{total} findings** across the target environment:\n")
+    lines.append("| Severity | Count |")
+    lines.append("|----------|-------|")
+    for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+        count = severity_counts.get(sev, 0)
+        if count > 0:
+            lines.append(f"| {sev} | {count} |")
+    lines.append("")
+
+    top_findings = sorted(
+        structured.items(),
+        key=lambda x: (SEVERITY_ORDER.index(x[1]["severity"]) if x[1]["severity"] in SEVERITY_ORDER else -1, len(x[1]["resources"])),
+        reverse=True,
+    )[:5]
+
+    if top_findings:
+        lines.append("**Key findings requiring immediate attention:**\n")
+        for rule_id, group in top_findings:
+            if group["severity"] not in ("CRITICAL", "HIGH"):
+                continue
+            details = FINDING_DETAILS.get(rule_id, {})
+            title = details.get("title", SARIF_RULE_NAMES.get(rule_id, rule_id))
+            lines.append(f"- **{group['severity']}** — {title} ({len(group['resources'])} affected resource(s))")
+        lines.append("")
+
+    if log_summary and "sensitive" in log_summary.lower():
+        lines.append("**Log Scan Alert:** Sensitive patterns (credentials, API keys) were detected in pod logs. See Log Scan Results section.\n")
+
+    if event_summary and "BackOff" in event_summary:
+        lines.append("**Cluster Events:** Warning events detected including pod restart loops. See Event Analysis section.\n")
+
+    return "\n".join(lines)
+
+
+def _format_findings_section(structured, full_output=False):
+    """Render all findings grouped by rule ID with full detail."""
+    lines = []
+    lines.append("## Detailed Findings\n")
+
+    sorted_findings = sorted(
+        structured.items(),
+        key=lambda x: (
+            -(SEVERITY_ORDER.index(x[1]["severity"]) if x[1]["severity"] in SEVERITY_ORDER else -1),
+            x[0],
+        ),
+    )
+
+    for rule_id, group in sorted_findings:
+        details = FINDING_DETAILS.get(rule_id, {})
+        title = details.get("title", SARIF_RULE_NAMES.get(rule_id, rule_id))
+        severity = group["severity"]
+
+        lines.append("---\n")
+        lines.append(f"### {title}\n")
+        lines.append(f"- **Severity:** {severity}")
+        lines.append(f"- **Rule:** {rule_id}")
+
+        description = details.get("description", "")
+        if description:
+            lines.append(f"- **Description:** {description}")
+
+        lines.append(f"\n**Affected Resources ({len(group['resources'])}):**\n")
+        resource_limit = len(group["resources"]) if full_output else 10
+        for resource in group["resources"][:resource_limit]:
+            lines.append(f"- `{resource}`")
+        if not full_output and len(group["resources"]) > 10:
+            lines.append(f"- *... and {len(group['resources']) - 10} more*")
+        lines.append("")
+
+        attack = details.get("attack", "")
+        if attack:
+            lines.append("**Attack Scenario:**\n")
+            for step in attack.split("\n"):
+                lines.append(step)
+            lines.append("")
+
+        remediation = details.get("remediation", "")
+        if remediation:
+            lines.append(f"**Remediation:** {remediation}\n")
+
+        yaml_insecure = details.get("yaml_insecure", "")
+        yaml_secure = details.get("yaml_secure", "")
+        if yaml_insecure and yaml_secure:
+            lines.append("**Insecure Configuration:**\n")
+            lines.append("```yaml")
+            lines.append(yaml_insecure)
+            lines.append("```\n")
+            lines.append("**Secure Configuration:**\n")
+            lines.append("```yaml")
+            lines.append(yaml_secure)
+            lines.append("```\n")
+        elif yaml_secure:
+            lines.append("**Recommended Configuration:**\n")
+            lines.append("```yaml")
+            lines.append(yaml_secure)
+            lines.append("```\n")
+
+        compliance = COMPLIANCE_MAP.get(rule_id, {})
+        if compliance:
+            refs = []
+            if compliance.get("cis_benchmark"):
+                refs.append(f"CIS: {compliance['cis_benchmark'][0]}")
+            if compliance.get("fedramp"):
+                refs.append(f"FedRAMP: {compliance['fedramp'][0]}")
+            if compliance.get("nist_800_53"):
+                refs.append(f"NIST 800-53: {compliance['nist_800_53'][0]}")
+            if refs:
+                lines.append(f"**Compliance:** {' | '.join(refs)}\n")
+
+    return "\n".join(lines)
+
+
+def _format_verification_section(verified_findings):
+    """Render verification results."""
+    lines = []
+    lines.append("## Verification Results\n")
+
+    confirmed = [f for f in verified_findings if f.get("verification_status") == "CONFIRMED"]
+    potential = [f for f in verified_findings if f.get("verification_status") == "POTENTIAL"]
+
+    lines.append(f"**{len(confirmed)} CONFIRMED** | **{len(potential)} POTENTIAL**\n")
+
+    if confirmed:
+        lines.append("### Confirmed Findings\n")
+        for f in confirmed:
+            lines.append(f"- **{f.get('rule_id', '?')}** {f.get('message', '')[:80]} — {f.get('verification_evidence', '')}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+def _format_attack_paths_section(attack_paths):
+    """Render attack path analysis."""
+    lines = []
+    lines.append("## Attack Paths\n")
+
+    for path in attack_paths:
+        lines.append(f"### {path.get('title', 'Unknown Path')}\n")
+        lines.append(f"**Risk:** {path.get('risk', 'Unknown')}  ")
+        lines.append(f"**Impact:** {path.get('impact', 'Unknown')}\n")
+        if path.get("steps"):
+            lines.append("**Exploitation Steps:**\n")
+            for i, step in enumerate(path["steps"], 1):
+                lines.append(f"{i}. {step}")
+            lines.append("")
+        if path.get("evidence"):
+            lines.append(f"**Evidence:** {', '.join(path['evidence'][:5])}\n")
+
+    return "\n".join(lines)
+
+
+def _format_log_section(log_summary):
+    """Parse raw log summary into markdown."""
+    lines = []
+    lines.append("## Log Scan Results\n")
+
+    entries = []
+    for line in log_summary.split("\n"):
+        match = re.match(r"- Pod '([^']+)':\s*Matches\s*\[(.+)\]", line)
+        if match:
+            entries.append((match.group(1), match.group(2)))
+
+    if entries:
+        lines.append("| Pod | Matched Patterns |")
+        lines.append("|-----|------------------|")
+        for pod, patterns in entries:
+            lines.append(f"| `{pod}` | {patterns} |")
+        lines.append("")
+        lines.append("*Raw log data was not transmitted. Only pattern match metadata is included.*\n")
+    else:
+        lines.append("No sensitive patterns detected in pod logs.\n")
+
+    return "\n".join(lines)
+
+
+def _format_event_section(event_summary):
+    """Parse raw event summary into markdown."""
+    lines = []
+    lines.append("## Cluster Event Analysis\n")
+
+    for line in event_summary.split("\n"):
+        line = line.strip()
+        if not line or line.startswith("---"):
+            continue
+        if line.startswith("The following"):
+            lines.append(f"{line}\n")
+        elif line.startswith("- ["):
+            match = re.match(r"- \[(\w+)\] (\w+)/(.+): (.+)", line)
+            if match:
+                lines.append(f"- **{match.group(1)}** on `{match.group(2)}/{match.group(3)}`: {match.group(4)}")
+            else:
+                lines.append(line)
+        elif line.startswith("- "):
+            lines.append(line)
+        elif line.startswith("Recent Sample"):
+            lines.append(f"\n**{line}**\n")
+        else:
+            lines.append(line)
+
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _build_methodology(pod_security_findings=None, log_summary="", event_summary="",
+                       operator_info=None, target_brief_recon=None,
+                       verified_findings=None, attack_paths=None, active_recon_run=False):
+    """Build a list of checks that were actually performed."""
+    checks = []
+
+    has_pod_findings = pod_security_findings and any(pod_security_findings.values())
+    if has_pod_findings:
+        checks.append("Pod security scan (privileged containers, host namespace access, root user, privilege escalation, capabilities, read-only filesystem, image security, resource limits, probes, secrets in environment variables, hostPath mounts, service account configuration, AppArmor/SELinux/seccomp profiles)")
+        checks.append("RBAC analysis (cluster-admin bindings, wildcard roles, escalation verbs, service account permissions)")
+        checks.append("NetworkPolicy coverage analysis")
+        checks.append("OpenShift SCC usage analysis")
+
+    if log_summary and ("sensitive" in log_summary.lower() or "Pod '" in log_summary):
+        checks.append("Pod log scanning for sensitive patterns (API keys, passwords, private keys, tokens)")
+    elif log_summary:
+        checks.append("Pod log scanning (no sensitive patterns detected)")
+
+    if event_summary and "---" in event_summary:
+        checks.append("Cluster event analysis (Warning events)")
+
+    if operator_info:
+        checks.append("Operator discovery and blast radius assessment (RBAC mapping, CRD ownership, webhook registration, namespace access, supply chain, availability)")
+
+    if target_brief_recon:
+        checks.append("Penetration testing reconnaissance (exposed services, routes/ingresses, service accounts, secrets, technology detection)")
+
+    if verified_findings:
+        confirmed = sum(1 for f in verified_findings if f.get("verification_status") == "CONFIRMED")
+        checks.append(f"Finding verification ({confirmed} confirmed, {len(verified_findings) - confirmed} potential)")
+
+    if attack_paths:
+        checks.append(f"Attack path analysis ({len(attack_paths)} paths identified)")
+
+    if active_recon_run:
+        checks.append("Active reconnaissance (ephemeral pod deployment: metadata service probe, SA token test, egress test, kubelet API probe, cross-namespace access, TLS validation, plaintext service detection, undeclared port scan)")
+
+    if not checks:
+        checks.append("No checks were performed")
+
+    return checks
+
+
+def _format_appendix(checked_patterns=None, methodology=None):
+    """Render appendix with methodology and checks performed."""
+    lines = []
+    lines.append("## Appendix\n")
+    lines.append("### Methodology\n")
+    lines.append("This analysis was performed using kubectl-recon, an automated OpenShift/Kubernetes security scanner. The following checks were performed:\n")
+
+    if methodology:
+        for check in methodology:
+            lines.append(f"- {check}")
+    lines.append("")
+
+    if checked_patterns:
+        lines.append("### Log Scan Coverage\n")
+        lines.append("The following patterns were checked in pod logs:\n")
+        for pattern in checked_patterns:
+            lines.append(f"- {pattern}")
+        lines.append("")
+
+    lines.append("### Disclaimer\n")
+    lines.append("*This analysis is based on pod configuration data and cluster state. It may not represent the full security posture of the live environment. Runtime behavior analysis and CVE scanning require additional tools (Falco, Trivy, etc.). It is recommended to perform a comprehensive security audit on the live environment.*\n")
+
+    return "\n".join(lines)

@@ -2,8 +2,8 @@
   "metadata": {
     "scanner": "kubectl-recon",
     "scanner_version": "1.1.0",
-    "scan_start": "2026-05-07T09:34:39Z",
-    "scan_end": "2026-05-07T09:34:50Z",
+    "scan_start": "2026-05-07T11:33:54Z",
+    "scan_end": "2026-05-07T11:34:05Z",
     "args": "--operator vuln-operator --offline-only --format all -o examples/sample-reports/01-offline-operator-scan",
     "cluster_version": "1.34",
     "node_count": 2,
@@ -30,7 +30,7 @@
       "rule_id": "K8S-SEC-002",
       "check_type": "HostNetworkAccess",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Uses HOST NETWORK - Pod can access host's network stack and sniff traffic",
       "compliance": {
         "cis_benchmark": [
@@ -85,7 +85,7 @@
       "rule_id": "K8S-SEC-003",
       "check_type": "HostPIDAccess",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Uses HOST PID namespace - Can see and kill processes on the host",
       "compliance": {
         "cis_benchmark": [
@@ -134,7 +134,7 @@
       "rule_id": "K8S-SEC-001",
       "check_type": "PrivilegedContainer",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "PRIVILEGED container - Has full access to host devices and can break container isolation",
       "container": "operator",
       "compliance": {
@@ -197,7 +197,7 @@
       "rule_id": "K8S-SEC-006",
       "check_type": "SensitiveHostPath",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Mounts SENSITIVE host path '/' - Can access/modify critical host files",
       "compliance": {
         "cis_benchmark": [
@@ -253,7 +253,7 @@
       "rule_id": "K8S-SEC-006",
       "check_type": "SensitiveHostPath",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Mounts SENSITIVE host path '/etc' - Can access/modify critical host files",
       "compliance": {
         "cis_benchmark": [
@@ -309,7 +309,7 @@
       "rule_id": "K8S-SEC-012",
       "check_type": "PermissiveSCC",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Using SCC 'node-exporter' - Grants full host access and elevated privileges",
       "compliance": {
         "cis_benchmark": [],
@@ -478,7 +478,7 @@
       "rule_id": "K8S-SEC-004",
       "check_type": "RunningAsRoot",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Running as ROOT (UID 0) - Compromise could lead to container escape",
       "container": "operator",
       "compliance": {
@@ -534,7 +534,7 @@
       "rule_id": "K8S-SEC-005",
       "check_type": "PrivilegeEscalation",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Privilege escalation ALLOWED - Process can gain more privileges than parent",
       "container": "operator",
       "compliance": {
@@ -576,7 +576,7 @@
       "rule_id": "K8S-SEC-007",
       "check_type": "LatestTag",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Using ':latest' or untagged image 'alpine:latest' - Unpredictable and irreproducible deployments",
       "container": "operator",
       "compliance": {
@@ -634,7 +634,7 @@
       "rule_id": "K8S-SEC-009",
       "check_type": "SecretInEnvVar",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Potentially sensitive env var 'DB_PASSWORD' set as plain value - Use secrets instead",
       "container": "operator",
       "compliance": {
@@ -692,7 +692,7 @@
       "rule_id": "K8S-SEC-009",
       "check_type": "SecretInEnvVar",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Potentially sensitive env var 'API_TOKEN' set as plain value - Use secrets instead",
       "container": "operator",
       "compliance": {
@@ -1109,7 +1109,7 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Capabilities not dropped - Consider dropping ALL and adding only required ones",
       "container": "operator"
     },
@@ -1118,7 +1118,7 @@
       "rule_id": "K8S-SEC-007",
       "check_type": "LatestTag",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Image 'alpine:latest' not pinned by digest - Tags can be overwritten",
       "container": "operator",
       "compliance": {
@@ -1176,7 +1176,7 @@
       "rule_id": "K8S-SEC-008",
       "check_type": "NoResourceLimits",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "No resource LIMITS set - Can consume unlimited CPU/memory (DoS risk)",
       "container": "operator",
       "compliance": {
@@ -1574,7 +1574,7 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Root filesystem is WRITABLE - Increases attack surface",
       "container": "operator"
     },
@@ -1583,7 +1583,7 @@
       "rule_id": "K8S-SEC-014",
       "check_type": "InsecurePullPolicy",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "imagePullPolicy 'IfNotPresent' on mutable tag - May run stale image",
       "container": "operator",
       "compliance": {
@@ -1628,7 +1628,7 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "No resource REQUESTS set - Scheduler cannot make optimal placement decisions",
       "container": "operator"
     },
@@ -1637,7 +1637,7 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "No liveness probe - Kubernetes cannot detect and restart unhealthy containers",
       "container": "operator"
     },
@@ -1646,7 +1646,7 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "No readiness probe - May receive traffic before ready",
       "container": "operator"
     },
@@ -1655,7 +1655,7 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "Service account token auto-mounted - Disable if pod doesn't need K8s API access"
     },
     {
@@ -1663,7 +1663,7 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "No AppArmor profile specified - Consider adding for additional security"
     },
     {
@@ -1755,7 +1755,7 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
+      "pod": "vuln-operator-8484cbd976-47rwp",
       "message": "No SELinux context specified"
     },
     {
@@ -1763,8 +1763,8 @@
       "rule_id": "K8S-SEC-010",
       "check_type": "LogSecretExposure",
       "namespace": "vuln-operator",
-      "pod": "vuln-operator-8484cbd976-p2552",
-      "message": "Sensitive patterns detected in logs: 'Generic Password/Token', 'AWS Access Key'",
+      "pod": "vuln-operator-8484cbd976-47rwp",
+      "message": "Sensitive patterns detected in logs: 'AWS Access Key', 'Generic Password/Token'",
       "compliance": {
         "cis_benchmark": [
           "5.1.2 - Minimize access to secrets"
@@ -1795,7 +1795,7 @@
       "check_type": "LogSecretExposure",
       "namespace": "vuln-workloads",
       "pod": "vuln-app",
-      "message": "Sensitive patterns detected in logs: 'Generic Password/Token', 'AWS Access Key'",
+      "message": "Sensitive patterns detected in logs: 'AWS Access Key', 'Generic Password/Token'",
       "compliance": {
         "cis_benchmark": [
           "5.1.2 - Minimize access to secrets"

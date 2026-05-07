@@ -284,6 +284,21 @@ rules:
 
 ## Low Priority
 
+### AI-Informed Rule Development
+
+When AI analysis (Gemini or Claude) discovers security issues that the offline scanners don't catch, capture those as candidates for new offline rules.
+
+**Problem:** Offline scanners check a fixed set of 33 rules. AI models reviewing raw resource YAML may spot issues that don't match any existing rule — novel misconfigurations, unusual RBAC patterns, or organization-specific anti-patterns. These insights are lost when the session ends.
+
+**Approach:**
+- Give Claude (MCP) access to raw cluster resource JSON alongside structured findings, matching what Gemini already receives
+- When AI identifies a finding not covered by an existing K8S-SEC rule, flag it as a "candidate rule" in the report
+- Accumulate candidate rules across scans — if the same pattern appears repeatedly, promote it to a new offline rule
+- Cost efficiency: offline scanners handle the known checks (cheap, deterministic), AI only reviews areas where offline rules don't exist (targeted, smaller context window)
+- Consider a `--ai-review-only` mode that skips offline scans and sends raw resources directly to AI for novel issue discovery
+
+**Depends on:** Phase 4 (Custom Rules) — candidate rules could be expressed in the same `.recon-policy.yaml` format.
+
 ### Project Rename
 
 The name `kubectl-recon` no longer reflects the tool's full scope. "Recon" implies reconnaissance, but the tool now does security scanning, RBAC analysis, compliance mapping, runtime verification, attack path chaining, and pipeline gating. Candidates:

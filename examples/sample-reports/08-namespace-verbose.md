@@ -1,202 +1,658 @@
-# SECURITY SCAN RESULTS
+# Security Audit Report
 
 ## Scan Metadata
 
 | Field | Value |
 |-------|-------|
 | Scanner | kubectl-recon v1.1.0 |
-| Scan Start | 2026-05-07T09:39:59Z |
-| Scan End | 2026-05-07T09:40:05Z |
+| Scan Start | 2026-05-07T11:35:11Z |
+| Scan End | 2026-05-07T11:35:14Z |
 | Cluster Version | 1.34 |
 | Nodes | 2 |
 | Scope | namespace: vuln-operator |
-| Arguments | `-n vuln-operator --offline-only --verbose --verify --attack-paths --format all -o examples/sample-reports/08-namespace-verbose` |
+| Arguments | `-n vuln-operator --offline-only --verbose --format all -o examples/sample-reports/08-namespace-verbose` |
 
---- OFFLINE POD SECURITY SCAN ---
-Scanned 1 of 1 pods. Found 21 potential security issues:
+## Executive Summary
 
+**Overall Risk Level: Critical**
 
-### CRITICAL (5 issues)
-🚨 vuln-operator/vuln-operator-8484cbd976-p2552: Uses HOST NETWORK - Pod can access host's network stack and sniff traffic
-🚨 vuln-operator/vuln-operator-8484cbd976-p2552: Uses HOST PID namespace - Can see and kill processes on the host
-🚨 vuln-operator/vuln-operator-8484cbd976-p2552[operator]: PRIVILEGED container - Has full access to host devices and can break container isolation
-🚨 vuln-operator/vuln-operator-8484cbd976-p2552: Mounts SENSITIVE host path '/' - Can access/modify critical host files
-🚨 vuln-operator/vuln-operator-8484cbd976-p2552: Mounts SENSITIVE host path '/etc' - Can access/modify critical host files
+The security scan identified **27 findings** across the target environment:
 
-### HIGH (5 issues)
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Running as ROOT (UID 0) - Compromise could lead to container escape
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Privilege escalation ALLOWED - Process can gain more privileges than parent
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Using ':latest' or untagged image 'alpine:latest' - Unpredictable and irreproducible deployments
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Potentially sensitive env var 'DB_PASSWORD' set as plain value - Use secrets instead
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Potentially sensitive env var 'API_TOKEN' set as plain value - Use secrets instead
+| Severity | Count |
+|----------|-------|
+| CRITICAL | 8 |
+| HIGH | 7 |
+| MEDIUM | 11 |
+| LOW | 1 |
 
-### MEDIUM (3 issues)
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Capabilities not dropped - Consider dropping ALL and adding only required ones
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Image 'alpine:latest' not pinned by digest - Tags can be overwritten
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: No resource LIMITS set - Can consume unlimited CPU/memory (DoS risk)
+**Key findings requiring immediate attention:**
 
-### LOW (7 issues)
-ℹ️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Root filesystem is WRITABLE - Increases attack surface
-ℹ️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: imagePullPolicy 'IfNotPresent' on mutable tag - May run stale image
-ℹ️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: No resource REQUESTS set - Scheduler cannot make optimal placement decisions
-ℹ️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: No liveness probe - Kubernetes cannot detect and restart unhealthy containers
-ℹ️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: No readiness probe - May receive traffic before ready
-ℹ️  vuln-operator/vuln-operator-8484cbd976-p2552: Service account token auto-mounted - Disable if pod doesn't need K8s API access
-ℹ️  vuln-operator/vuln-operator-8484cbd976-p2552: No AppArmor profile specified - Consider adding for additional security
+- **CRITICAL** — Sensitive Host Path Mount (2 affected resource(s))
+- **CRITICAL** — Host Network Access (1 affected resource(s))
+- **CRITICAL** — Host PID Namespace Access (1 affected resource(s))
+- **CRITICAL** — Privileged Container (1 affected resource(s))
+- **CRITICAL** — Permissive Security Context Constraint (1 affected resource(s))
 
-### INFO (1 issues)
-ℹ️  vuln-operator/vuln-operator-8484cbd976-p2552: No SELinux context specified
+**Log Scan Alert:** Sensitive patterns (credentials, API keys) were detected in pod logs. See Log Scan Results section.
 
---- CHECKS PERFORMED ---
-✓ Privileged containers and host namespace access
-✓ Running as root (UID 0) and privilege escalation
-✓ Linux capabilities (dangerous capabilities added)
-✓ Read-only root filesystem enforcement
-✓ Image security (latest tags, digest pinning, registry trust)
-✓ Resource limits and requests (CPU/memory)
-✓ Liveness and readiness probes
-✓ Secrets in environment variables
-✓ HostPath mounts and sensitive path access
-✓ Service account configuration and token mounting
-✓ AppArmor, SELinux, and seccomp profiles
-
-(Note: This offline scan checks pod configurations. Runtime behavior analysis requires additional tools.)
-
---- NETWORK POLICY SCAN ---
-1 network policy issue(s)
-
---- OPENSHIFT SCC SCAN ---
-SCC usage: node-exporter(1)
-Found 1 permissive SCC issue(s)
-
---- RBAC SCAN ---
-Checked 4 service accounts, 2 cluster role bindings
-Found 3 RBAC issue(s)
-
-
-
---- DETAILED FINDING EXPLANATIONS ---
-
-
-### CRITICAL Severity Issues
-
-🚨 vuln-operator/vuln-operator-8484cbd976-p2552: Uses HOST NETWORK - Pod can access host's network stack and sniff traffic
-  ℹ️  Why this matters: Pod shares host's network namespace and can bind to any port
-  💥 Potential impact: Network sniffing, access to host services, bypass network policies
-  🎯 Attack technique: Scan localhost for services, access kubelet API on port 10250, sniff traffic
-  ✅ Quick fix: Remove hostNetwork: true. Use Service type LoadBalancer or Ingress instead
-  📋 Compliance:
-     - NIST 800-53: Boundary Protection (https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/)
-     - NIST 800-53: Least Functionality (https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/)
-     - NIST 800-53: Boundary Protection: Deny by Default / Allow by Exception (https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/)
-     - NIST 800-53: Information Flow Enforcement (https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/)
-
-🚨 vuln-operator/vuln-operator-8484cbd976-p2552: Uses HOST PID namespace - Can see and kill processes on the host
-  ℹ️  Why this matters: Pod can see and manipulate all host processes
-  💥 Potential impact: Process manipulation, credential theft from other containers, DoS
-  🎯 Attack technique: Kill critical processes, inspect memory of other containers, extract secrets
-  ✅ Quick fix: Remove hostPID: true unless absolutely necessary for monitoring/debugging
-  📋 Compliance:
-     - NIST 800-53: Process Isolation (https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/)
-     - NIST 800-53: Access Enforcement (https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/)
-     - NIST 800-53: Least Privilege (https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/)
-
-🚨 vuln-operator/vuln-operator-8484cbd976-p2552[operator]: PRIVILEGED container - Has full access to host devices and can break container isolation
-  ℹ️  Why this matters: Privileged containers have access to all host devices and can bypass security controls
-  💥 Potential impact: Container escape, host compromise, access to all node resources
-  🎯 Attack technique: Use --privileged access to load kernel modules, access raw disks, or escape to host
-  ✅ Quick fix: Remove privileged: true. Use capabilities instead of full privileged access
-  📋 Compliance:
-     - NIST 800-53: Least Functionality (https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/)
-     - NIST 800-53: Process Isolation (https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/)
-     - NIST 800-53: Least Privilege: Log Use of Privileged Functions (https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/)
-     - NIST 800-53: Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions (https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/)
-
-🚨 vuln-operator/vuln-operator-8484cbd976-p2552: Mounts SENSITIVE host path '/' - Can access/modify critical host files
-  ℹ️  Why this matters: Direct access to host filesystem breaks container isolation
-  💥 Potential impact: Read/modify host files, escape container, persist malware
-  🎯 Attack technique: Modify /etc/crontab, read /etc/shadow, write to /root/.ssh/authorized_keys
-  ✅ Quick fix: Use Persistent Volumes instead. If required, mount as readOnly
-  📋 Compliance:
-     - NIST 800-53: Information in Shared System Resources (https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-4/)
-     - NIST 800-53: Process Isolation (https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/)
-     - NIST 800-53: Protection of Information at Rest (https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/)
-     - NIST 800-53: Access Enforcement (https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/)
-
-🚨 vuln-operator/vuln-operator-8484cbd976-p2552: Mounts SENSITIVE host path '/etc' - Can access/modify critical host files
-
-🚨 vuln-operator/vuln-operator-8484cbd976-p2552: Using SCC 'node-exporter' - Grants full host access and elevated privileges
-
-🚨 vuln-operator/vuln-operator-sa: SA bound to cluster-admin via ClusterRoleBinding 'vuln-operator-admin' - Full cluster access
-
-
-### HIGH Severity Issues
-
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Running as ROOT (UID 0) - Compromise could lead to container escape
-  ℹ️  Why this matters: Container runs as root (UID 0), increasing impact of compromise
-  💥 Potential impact: Easier privilege escalation, more capabilities by default
-  🎯 Attack technique: Exploit CVE in application, gain root shell, attempt container escape
-  ✅ Quick fix: Set runAsUser to non-zero value (e.g., 10000). Use runAsNonRoot: true
-  📋 Compliance:
-     - NIST 800-53: Least Privilege (https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/)
-     - NIST 800-53: Least Functionality (https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/)
-     - NIST 800-53: Least Privilege: Non-Privileged Access for Nonsecurity Functions (https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-2/)
-     - NIST 800-53: Least Functionality: Periodic Review (https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/cm-7-1/)
-
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Privilege escalation ALLOWED - Process can gain more privileges than parent
-  ℹ️  Why this matters: Process can gain more privileges than parent
-  💥 Potential impact: Privilege escalation via setuid binaries
-  🎯 Attack technique: Use setuid binaries to escalate from normal user to root
-  ✅ Quick fix: Set allowPrivilegeEscalation: false explicitly
-  📋 Compliance:
-     - NIST 800-53: Least Privilege (https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/)
-     - NIST 800-53: Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions (https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/)
-
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Using ':latest' or untagged image 'alpine:latest' - Unpredictable and irreproducible deployments
-
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Potentially sensitive env var 'DB_PASSWORD' set as plain value - Use secrets instead
-
-⚠️  vuln-operator/vuln-operator-8484cbd976-p2552[operator]: Potentially sensitive env var 'API_TOKEN' set as plain value - Use secrets instead
-
-⚠️  vuln-operator/vuln-operator-sa: Wildcard RBAC role 'vuln-operator-role' grants * resources and * verbs via ClusterRoleBinding
-
-
---- IMMEDIATE REMEDIATION CHECKLIST ---
-
-🚨 URGENT: 7 CRITICAL issues found
-
-Priority 1 (This Week):
-  [ ] Remove all privileged: true containers
-  [ ] Unmount container runtime sockets (/var/run/docker.sock)
-  [ ] Remove hostNetwork, hostPID, hostIPC usage
-  [ ] Unmount sensitive host paths (/, /etc, /var, /proc, /sys)
-
-⚠️  IMPORTANT: 6 HIGH severity issues found
-
-Priority 2 (This Month):
-  [ ] Set runAsNonRoot: true on all pods
-  [ ] Set allowPrivilegeEscalation: false
-  [ ] Drop all capabilities, add only required ones
-  [ ] Pin all images by digest (not :latest)
-
-Long-term improvements:
-  [ ] Implement Pod Security Standards (restricted profile)
-  [ ] Add resource limits to all containers
-  [ ] Enable readOnlyRootFilesystem where possible
-  [ ] Deploy admission controller (OPA/Gatekeeper)
-  [ ] Add security profiles (seccomp, AppArmor)
-
+## Detailed Findings
 
 ---
 
---- OFFLINE LOG SECURITY SCAN ---
-⚠️  WARNING: The following pods have logs matching sensitive regex patterns:
-- Pod 'vuln-operator/vuln-operator-8484cbd976-p2552': Matches ['AWS Access Key', 'Generic Password/Token']
-(Note: Raw log data was NOT sent to the AI. Only these metadata findings are included.)
+### Privileged Container
+
+- **Severity:** CRITICAL
+- **Rule:** K8S-SEC-001
+- **Description:** Container runs with privileged: true, granting full access to all host devices and the ability to bypass all Linux security controls. This effectively removes container isolation.
+
+**Affected Resources (1):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+
+**Attack Scenario:**
+
+1. Attacker compromises application running in privileged container
+2. Uses device access to read/write raw disk or load kernel modules
+3. Escapes container to host with full root privileges
+4. Pivots to other containers and nodes via kubelet or container runtime
+
+**Remediation:** Remove privileged: true from the container securityContext. Use specific Linux capabilities instead of full privileged access. If host device access is truly required, mount only the specific device needed.
+
+**Insecure Configuration:**
+
+```yaml
+securityContext:
+  privileged: true
+```
+
+**Secure Configuration:**
+
+```yaml
+securityContext:
+  privileged: false
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+```
+
+**Compliance:** CIS: 5.2.1 - Minimize the admission of privileged containers | FedRAMP: AC-6(9) [Moderate, High] | NIST 800-53: AC-6(9) - Least Privilege: Log Use of Privileged Functions
 
 ---
 
-No active 'Warning' events detected in the cluster.
+### Host Network Access
+
+- **Severity:** CRITICAL
+- **Rule:** K8S-SEC-002
+- **Description:** Pod uses hostNetwork: true, sharing the node's network namespace. The pod can bind to any port on the host, access all network interfaces, and sniff traffic from other pods on the same node.
+
+**Affected Resources (1):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp`
+
+**Attack Scenario:**
+
+1. Attacker gains shell in pod with hostNetwork
+2. Scans localhost to discover node services (kubelet on 10250, etcd on 2379)
+3. Sniffs network traffic from other pods using tcpdump
+4. Accesses cloud metadata service at 169.254.169.254 for IAM credentials
+
+**Remediation:** Remove hostNetwork: true. Use Service type LoadBalancer or Ingress/Route for external access. If host port binding is needed, use hostPort on specific containers instead.
+
+**Insecure Configuration:**
+
+```yaml
+spec:
+  hostNetwork: true
+```
+
+**Secure Configuration:**
+
+```yaml
+spec:
+  hostNetwork: false
+```
+
+**Compliance:** CIS: 5.2.4 - Minimize the admission of containers with hostNetwork | FedRAMP: SC-7 [Low, Moderate, High] | NIST 800-53: SC-7 - Boundary Protection
 
 ---
 
+### Host PID Namespace Access
+
+- **Severity:** CRITICAL
+- **Rule:** K8S-SEC-003
+- **Description:** Pod uses hostPID: true, allowing it to see and interact with all processes on the host node. This includes processes from other containers and system daemons.
+
+**Affected Resources (1):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp`
+
+**Attack Scenario:**
+
+1. Attacker gains shell in pod with hostPID
+2. Lists all host processes via /proc to find sensitive workloads
+3. Reads environment variables of other containers via /proc/<pid>/environ (credential theft)
+4. Sends signals to kill critical processes (DoS) or injects into process memory
+
+**Remediation:** Remove hostPID: true. Use dedicated monitoring tools (Prometheus node-exporter with proper RBAC) instead of direct host PID access.
+
+**Insecure Configuration:**
+
+```yaml
+spec:
+  hostPID: true
+```
+
+**Secure Configuration:**
+
+```yaml
+spec:
+  hostPID: false
+```
+
+**Compliance:** CIS: 5.2.2 - Minimize the admission of containers with hostPID | FedRAMP: AC-3 [Low, Moderate, High] | NIST 800-53: SC-39 - Process Isolation
+
+---
+
+### Sensitive Host Path Mount
+
+- **Severity:** CRITICAL
+- **Rule:** K8S-SEC-006
+- **Description:** Pod mounts a sensitive host filesystem path (such as /, /etc, /var, /proc, or /sys). This breaks container isolation by giving direct read/write access to host files.
+
+**Affected Resources (2):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp`
+
+**Attack Scenario:**
+
+1. Attacker gains shell in container with hostPath mount to /
+2. Reads /etc/shadow for password hashes, /root/.ssh for SSH keys
+3. Writes crontab entry for persistent backdoor on the node
+4. Modifies kubelet config or static pod manifests for cluster-wide persistence
+
+**Remediation:** Replace hostPath volumes with PersistentVolumes backed by a CSI driver. If host access is unavoidable, mount the minimum required path as readOnly: true.
+
+**Insecure Configuration:**
+
+```yaml
+volumes:
+- name: host-root
+  hostPath:
+    path: /
+```
+
+**Secure Configuration:**
+
+```yaml
+volumes:
+- name: data
+  persistentVolumeClaim:
+    claimName: app-data
+```
+
+**Compliance:** CIS: 5.2.13 - Minimize the admission of containers with host path volumes | FedRAMP: SC-4 [Moderate, High] | NIST 800-53: SC-4 - Information in Shared System Resources
+
+---
+
+### Secret Exposure in Logs
+
+- **Severity:** CRITICAL
+- **Rule:** K8S-SEC-010
+- **Description:** Pod logs contain patterns matching sensitive data — API keys, passwords, private keys, or tokens. Log data is often stored long-term, forwarded to centralized logging, and accessible to operators without the same access controls as secrets.
+
+**Affected Resources (1):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp`
+
+**Attack Scenario:**
+
+1. Attacker gains access to log aggregation system (Elasticsearch, Splunk, CloudWatch)
+2. Searches logs for credential patterns (AKIA, password=, Bearer, BEGIN PRIVATE KEY)
+3. Extracts valid credentials from log entries
+4. Uses stolen credentials to access databases, cloud APIs, or external services
+
+**Remediation:** Sanitize application logging to redact sensitive values. Use structured logging with explicit allow-lists for logged fields. Review and rotate any credentials found in existing logs.
+
+**Compliance:** CIS: 5.1.2 - Minimize access to secrets | FedRAMP: AU-3 [Low, Moderate, High] | NIST 800-53: AU-3 - Content of Audit Records
+
+---
+
+### Permissive Security Context Constraint
+
+- **Severity:** CRITICAL
+- **Rule:** K8S-SEC-012
+- **Description:** Pod is running under a permissive OpenShift SCC (such as privileged, anyuid, or hostnetwork). These SCCs relax security constraints that would otherwise prevent dangerous configurations.
+
+**Affected Resources (1):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp`
+
+**Attack Scenario:**
+
+1. Pod runs under 'privileged' SCC granting full host access
+2. Attacker exploits application vulnerability to get shell
+3. SCC allows hostPath mounts, host networking, and privilege escalation
+4. Attacker escapes container using the elevated privileges the SCC permits
+
+**Remediation:** Use the most restrictive SCC possible. For most workloads, 'restricted' or 'nonroot' SCC is sufficient. Create a custom SCC if specific capabilities are needed.
+
+**Compliance:** FedRAMP: AC-6 [Moderate, High] | NIST 800-53: AC-6 - Least Privilege
+
+---
+
+### Cluster-Admin Binding
+
+- **Severity:** CRITICAL
+- **Rule:** K8S-SEC-031
+- **Description:** A service account is bound to the cluster-admin ClusterRole, granting unrestricted access to all resources in all namespaces. This is the highest privilege level in Kubernetes.
+
+**Affected Resources (1):**
+
+- `vuln-operator/vuln-operator-sa`
+
+**Attack Scenario:**
+
+1. Attacker compromises any pod using this service account
+2. Full cluster-admin access — can read all secrets, create pods, modify RBAC
+3. Creates backdoor admin accounts and persistent access mechanisms
+4. Complete cluster compromise from a single pod
+
+**Remediation:** Remove the cluster-admin ClusterRoleBinding. Create a custom ClusterRole with only the specific permissions required. No workload service account should ever need cluster-admin.
+
+**Compliance:** CIS: 5.1.1 - Ensure that the cluster-admin role is only used where required | FedRAMP: AC-2 [Low, Moderate, High] | NIST 800-53: AC-6 - Least Privilege
+
+---
+
+### Running as Root
+
+- **Severity:** HIGH
+- **Rule:** K8S-SEC-004
+- **Description:** Container runs as root (UID 0), significantly increasing the impact of any container compromise. Root in-container combined with other misconfigurations can enable container escape.
+
+**Affected Resources (1):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+
+**Attack Scenario:**
+
+1. Attacker exploits application vulnerability to get shell as root
+2. Root access enables exploitation of kernel vulnerabilities for container escape
+3. If combined with writable hostPath or capabilities, attacker can modify host files
+4. Setuid binaries can be used for further privilege escalation
+
+**Remediation:** Set runAsNonRoot: true and specify a non-root runAsUser (e.g., 10000). Ensure the container image is built to run as non-root.
+
+**Insecure Configuration:**
+
+```yaml
+securityContext:
+  runAsUser: 0
+```
+
+**Secure Configuration:**
+
+```yaml
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10000
+```
+
+**Compliance:** CIS: 5.2.6 - Minimize the admission of root containers | FedRAMP: AC-6 [Moderate, High] | NIST 800-53: AC-6 - Least Privilege
+
+---
+
+### Privilege Escalation Allowed
+
+- **Severity:** HIGH
+- **Rule:** K8S-SEC-005
+- **Description:** Container allows privilege escalation (allowPrivilegeEscalation is true or not set). Processes inside the container can gain more privileges than their parent process via setuid/setgid binaries.
+
+**Affected Resources (1):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+
+**Attack Scenario:**
+
+1. Attacker gains unprivileged shell in container
+2. Finds setuid binary (e.g., su, sudo, or custom binary)
+3. Executes setuid binary to escalate from application user to root
+4. Root in-container enables further exploitation
+
+**Remediation:** Set allowPrivilegeEscalation: false explicitly in the container securityContext.
+
+**Insecure Configuration:**
+
+```yaml
+securityContext:
+  allowPrivilegeEscalation: true
+```
+
+**Secure Configuration:**
+
+```yaml
+securityContext:
+  allowPrivilegeEscalation: false
+```
+
+**Compliance:** CIS: 5.2.5 - Minimize the admission of containers with allowPrivilegeEscalation | FedRAMP: AC-6 [Moderate, High] | NIST 800-53: AC-6 - Least Privilege
+
+---
+
+### Latest or Untagged Image
+
+- **Severity:** HIGH
+- **Rule:** K8S-SEC-007
+- **Description:** Container uses an image with the :latest tag or no tag at all. This makes deployments unpredictable and irreproducible — the same manifest may deploy different code at different times.
+
+**Affected Resources (2):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+
+**Attack Scenario:**
+
+1. Attacker compromises the container registry or the image's build pipeline
+2. Pushes malicious image with the same :latest tag
+3. Next pod restart pulls the backdoored image automatically
+4. Attacker gains code execution in the cluster without touching Kubernetes
+
+**Remediation:** Pin all images by immutable SHA256 digest. Use an admission controller to enforce digest pinning.
+
+**Insecure Configuration:**
+
+```yaml
+image: nginx:latest
+```
+
+**Secure Configuration:**
+
+```yaml
+image: nginx@sha256:abc123def456...
+```
+
+**Compliance:** CIS: 5.5.1 - Configure Image Provenance using ImagePolicyWebhook | FedRAMP: SI-7 [Moderate, High] | NIST 800-53: SI-7 - Software, Firmware, and Information Integrity
+
+---
+
+### Secret in Environment Variable
+
+- **Severity:** HIGH
+- **Rule:** K8S-SEC-009
+- **Description:** Sensitive data (passwords, API tokens, private keys) is set directly as a plain-text environment variable in the pod spec. Environment variables are visible in pod definitions, process listings, logs, and crash dumps.
+
+**Affected Resources (2):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+
+**Attack Scenario:**
+
+1. Attacker with pod read permissions runs: oc get pod <name> -o yaml
+2. All environment variables including secrets are visible in plaintext
+3. Or: attacker compromises the container and runs 'env' to list all secrets
+4. Stolen credentials enable lateral movement to databases, APIs, or cloud services
+
+**Remediation:** Store secrets in Kubernetes Secret objects and mount them as files, not environment variables. Rotate any secrets that were previously exposed as env vars.
+
+**Insecure Configuration:**
+
+```yaml
+env:
+- name: DB_PASSWORD
+  value: "supersecret123"
+```
+
+**Secure Configuration:**
+
+```yaml
+env:
+- name: DB_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: db-credentials
+      key: password
+```
+
+**Compliance:** CIS: 5.4.1 - Prefer using secrets as files over environment variables | FedRAMP: SC-28 [Moderate, High] | NIST 800-53: SC-28 - Protection of Information at Rest
+
+---
+
+### Wildcard RBAC Role
+
+- **Severity:** HIGH
+- **Rule:** K8S-SEC-032
+- **Description:** A ClusterRole or Role uses wildcard (*) for resources and/or verbs, granting access to all current and future API resources with all possible operations.
+
+**Affected Resources (1):**
+
+- `vuln-operator/vuln-operator-sa`
+
+**Attack Scenario:**
+
+1. Wildcard role grants access to resources that may be added in the future
+2. Attacker compromises SA bound to this role
+3. New CRDs or API resources are automatically accessible without RBAC update
+4. Security reviews cannot enumerate the actual access surface of a wildcard role
+
+**Remediation:** Replace wildcard permissions with explicit lists of resources and verbs. Audit which resources the service account actually uses (via audit logs) and restrict to those.
+
+**Insecure Configuration:**
+
+```yaml
+rules:
+- apiGroups: ["*"]
+  resources: ["*"]
+  verbs: ["*"]
+```
+
+**Secure Configuration:**
+
+```yaml
+rules:
+- apiGroups: [""]
+  resources: ["pods", "services"]
+  verbs: ["get", "list", "watch"]
+```
+
+**Compliance:** CIS: 5.1.3 - Minimize wildcard use in Roles and ClusterRoles | FedRAMP: AC-6 [Moderate, High] | NIST 800-53: AC-6 - Least Privilege
+
+---
+
+### No Resource Limits
+
+- **Severity:** MEDIUM
+- **Rule:** K8S-SEC-008
+- **Description:** Container has no CPU or memory limits set. A compromised or misbehaving container can consume all node resources, causing denial of service to other workloads.
+
+**Affected Resources (1):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+
+**Attack Scenario:**
+
+1. Attacker gains shell in container without resource limits
+2. Launches crypto-mining or fork bomb to consume all CPU/memory
+3. Other pods on the node are starved and crash or become unresponsive
+4. Node may become NotReady, triggering cascading failures
+
+**Remediation:** Set both resource requests and limits for CPU and memory on all containers.
+
+**Insecure Configuration:**
+
+```yaml
+containers:
+- name: app
+  image: myapp
+```
+
+**Secure Configuration:**
+
+```yaml
+containers:
+- name: app
+  image: myapp
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+```
+
+**Compliance:** CIS: 5.4.1 - Ensure resource requests and limits are set | FedRAMP: SC-5 [Low, Moderate, High] | NIST 800-53: SC-6 - Resource Availability
+
+---
+
+### Missing Network Policy
+
+- **Severity:** MEDIUM
+- **Rule:** K8S-SEC-011
+- **Description:** No NetworkPolicies exist in this namespace. By default, all pod-to-pod traffic is unrestricted — any pod can communicate with any other pod across all namespaces.
+
+**Affected Resources (1):**
+
+- `vuln-operator/`
+
+**Attack Scenario:**
+
+1. Attacker compromises any pod in the namespace
+2. Scans internal network freely — discovers databases, caches, APIs in other namespaces
+3. Connects to discovered services (e.g., redis://redis.other-ns.svc:6379)
+4. Moves laterally without any network-level restriction
+
+**Remediation:** Create a default-deny NetworkPolicy, then add explicit allow rules for required traffic flows.
+
+**Recommended Configuration:**
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+```
+
+**Compliance:** CIS: 5.3.2 - Ensure NetworkPolicy is configured for all namespaces | FedRAMP: SC-7 [Low, Moderate, High] | NIST 800-53: SC-7 - Boundary Protection
+
+---
+
+### RBAC Escalation Permissions
+
+- **Severity:** MEDIUM
+- **Rule:** K8S-SEC-033
+- **Description:** Service account has bind, escalate, or impersonate verbs on RBAC resources. These verbs allow a subject to grant itself or others permissions beyond what it currently has — the RBAC equivalent of privilege escalation.
+
+**Affected Resources (1):**
+
+- `vuln-operator/vuln-operator-sa`
+
+**Attack Scenario:**
+
+1. Attacker compromises SA with 'escalate' verb on ClusterRoles
+2. Modifies an existing ClusterRole to add wildcard permissions
+3. Or uses 'bind' to create a ClusterRoleBinding granting cluster-admin to any SA
+4. Achieves full cluster admin access through RBAC self-escalation
+
+**Remediation:** Remove bind, escalate, and impersonate verbs from service account roles unless absolutely required. These verbs should only be held by cluster administrators.
+
+**Compliance:** CIS: 5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions | FedRAMP: AC-6 [Moderate, High] | NIST 800-53: AC-6 - Least Privilege
+
+---
+
+### Unclassified Finding
+
+- **Severity:** MEDIUM
+- **Rule:** K8S-SEC-999
+- **Description:** This finding does not match a known rule pattern. Review the finding message for details.
+
+**Affected Resources (8):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp`
+
+**Attack Scenario:**
+
+Review the specific finding message to assess the security impact.
+
+**Remediation:** Investigate the finding and apply appropriate remediation based on the specific issue described.
+
+---
+
+### Insecure Image Pull Policy
+
+- **Severity:** LOW
+- **Rule:** K8S-SEC-014
+- **Description:** Container uses imagePullPolicy: Never or imagePullPolicy: IfNotPresent with a mutable tag. The cluster may run stale or tampered images that differ from the registry version.
+
+**Affected Resources (1):**
+
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+
+**Attack Scenario:**
+
+1. Attacker gains access to a node (e.g., via container escape on another pod)
+2. Replaces the cached image on the node with a backdoored version
+3. When the pod restarts, it uses the local tampered image (pullPolicy: Never/IfNotPresent)
+4. Attacker gains code execution without modifying the registry
+
+**Remediation:** Set imagePullPolicy: Always and pin images by digest. For air-gapped environments, use a trusted internal registry with image verification.
+
+**Insecure Configuration:**
+
+```yaml
+imagePullPolicy: Never
+```
+
+**Secure Configuration:**
+
+```yaml
+imagePullPolicy: Always
+image: myapp@sha256:abc123...
+```
+
+**Compliance:** CIS: 5.5.1 - Configure Image Provenance using ImagePolicyWebhook | FedRAMP: SI-7 [Moderate, High] | NIST 800-53: SI-7 - Software, Firmware, and Information Integrity
+
+## Log Scan Results
+
+| Pod | Matched Patterns |
+|-----|------------------|
+| `vuln-operator/vuln-operator-8484cbd976-47rwp` | 'Generic Password/Token', 'AWS Access Key' |
+
+*Raw log data was not transmitted. Only pattern match metadata is included.*
+
+## Appendix
+
+### Methodology
+
+This analysis was performed using kubectl-recon, an automated OpenShift/Kubernetes security scanner. The following checks were performed:
+
+- Pod security scan (privileged containers, host namespace access, root user, privilege escalation, capabilities, read-only filesystem, image security, resource limits, probes, secrets in environment variables, hostPath mounts, service account configuration, AppArmor/SELinux/seccomp profiles)
+- RBAC analysis (cluster-admin bindings, wildcard roles, escalation verbs, service account permissions)
+- NetworkPolicy coverage analysis
+- OpenShift SCC usage analysis
+- Pod log scanning for sensitive patterns (API keys, passwords, private keys, tokens)
+
+### Log Scan Coverage
+
+The following patterns were checked in pod logs:
+
+- AWS Access Key
+- Google API Key
+- Private Key Header
+- Generic Password/Token
+
+### Disclaimer
+
+*This analysis is based on pod configuration data and cluster state. It may not represent the full security posture of the live environment. Runtime behavior analysis and CVE scanning require additional tools (Falco, Trivy, etc.). It is recommended to perform a comprehensive security audit on the live environment.*
