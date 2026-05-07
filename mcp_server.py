@@ -950,6 +950,89 @@ def test_operator_escalation(
 
 
 @mcp.tool()
+def prove_exploit(
+    operator_name: str,
+    dry_run: bool = True,
+) -> str:
+    """Safely demonstrate operator exploitation by creating test CRs.
+
+    Creates minimal test Custom Resources with exploitable fields (privileged,
+    hostPath, image, command) and checks whether the operator reconciles them
+    into actual privileged resources. Captures evidence of what the operator
+    created. Cleans up all test resources afterward.
+
+    IMPORTANT: Set dry_run=False only when you have confirmed with the user
+    that live exploitation testing is acceptable. Dry run previews what would
+    happen without creating any resources.
+
+    Use after test_operator_escalation() identifies exploitable CRD fields.
+    The evidence from this tool should be cited as CONFIRMED findings in
+    the final report.
+    """
+    metadata = _collect_metadata(None, False)
+    warnings = []
+
+    operator_info = discover_operator(operator_name)
+    rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
+    operator_info["rbac"] = rbac
+    csv_data = get_csv_data(operator_name, None)
+    operator_info["crds_owned"] = discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
+    operator_info["operand_namespaces"] = discover_operand_namespaces(
+        operator_info["crds_owned"], operator_info["namespace"]
+    )
+    all_ns = {operator_info["namespace"]}
+    all_ns.update(operator_info["operand_namespaces"])
+    operator_info["all_namespaces"] = sorted(all_ns)
+    operator_info["blast_radius"] = assess_blast_radius(
+        rbac, operator_info["crds_owned"], {}, operator_info["operand_namespaces"]
+    )
+
+    from kubectl_recon.scanners.exploit_demo import run_exploit_demonstrations, test_sa_capabilities
+    from kubectl_recon.scanners.operator_exploit import map_exposed_entrypoints
+
+    demo_results = run_exploit_demonstrations(operator_info, dry_run=dry_run)
+
+    sa_evidence = []
+    entrypoints = map_exposed_entrypoints(operator_info["all_namespaces"])
+    seen_sas = set()
+    for ep in entrypoints[:5]:
+        sa_key = f"{ep['sa_namespace']}/{ep['sa']}"
+        if sa_key in seen_sas:
+            continue
+        seen_sas.add(sa_key)
+        sa_result = test_sa_capabilities(ep["sa"], ep["sa_namespace"])
+        if sa_result["evidence"]:
+            sa_evidence.append(sa_result)
+
+    confirmed = [r for r in demo_results if r["success"]]
+
+    data = {
+        "operator": operator_name,
+        "dry_run": dry_run,
+        "total_tests": len(demo_results),
+        "confirmed_exploits": len(confirmed),
+        "demonstrations": [
+            {
+                "field": r["field_tested"],
+                "value": str(r["field_value"]),
+                "crd": r["crd_kind"],
+                "success": r["success"],
+                "chain": r["chain"],
+                "evidence": r["evidence"],
+                "cleanup": r["cleanup_status"],
+            }
+            for r in demo_results
+        ],
+        "sa_capability_evidence": sa_evidence,
+    }
+
+    if confirmed:
+        warnings.append(f"{len(confirmed)} exploit(s) CONFIRMED -- operator creates dangerous resources from CR input")
+
+    return _make_envelope("prove_exploit", data, metadata, warnings)
+
+
+@mcp.tool()
 def active_recon(
     namespace: str | None = None,
     image: str | None = None,

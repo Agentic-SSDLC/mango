@@ -17,43 +17,27 @@ Every feature on this roadmap serves one or more of these three pillars.
 ## Current State (v1.2.0)
 
 - **42 SARIF rules** including 9 operator-specific exploitation checks (CR privilege escalation, CRD schema analysis, exposed SA -> operator chain tracing, config injection)
-- **13 MCP tools** for Claude agentic workflows including `test_operator_escalation`
+- **14 MCP tools** for Claude agentic workflows including `test_operator_escalation` and `prove_exploit`
 - **12 attack path templates** including 4 operator-specific chains
 - **11 active recon checks** from inside the cluster (metadata, egress, kubelet, cross-namespace, CR creation, config writability, operator pod exec)
 - **Structured reports** with executive summary, grouped findings, remediation YAML, compliance references (NIST 800-53, FedRAMP, CIS, NSA/CISA)
-- **AI analysis** via Claude (MCP, 13 tools) or Gemini (API, 2.5 Pro)
+- **AI analysis** via Claude (MCP, 14 tools) or Gemini (API, 2.5 Pro)
 - **Pipeline integration** via `--fail-on`, SARIF, JSON output
-- **239 tests**, 76% coverage, ruff-enforced code quality
+- **296 tests** (252 unit + 44 integration), 75% coverage, ruff-enforced code quality
+- **Safe exploit demonstration** via `prove_exploit` MCP tool with dry-run default and evidence capture
 
 ---
 
-## Phase 1: Safe Exploit Demonstration
+## Phase 1: Safe Exploit Demonstration -- IMPLEMENTED
 
-**Goal:** Move from "this is misconfigured" to "here's proof it's exploitable."
+- `prove_cr_exploit()` creates test CRs, waits for operator reconciliation, captures evidence, cleans up
+- `test_sa_capabilities()` tests what SAs can actually access (namespace listing, secret counts)
+- `prove_exploit` MCP tool for Claude agentic workflow (dry_run=True by default)
+- Safety: `recon-test-` prefix, `kubectl-recon/test` labels, `finally` cleanup
 
-### CR Exploitation Proof-of-Concept
-When the scanner finds an exploitable CRD field (K8S-SEC-040-044), offer to safely demonstrate the exploit:
-- Create a minimal test CR with the exploitable field set (e.g., `privileged: true`)
-- Observe whether the operator reconciles it (creates the privileged pod)
-- Capture evidence: the created pod's spec showing the privileged container
-- Clean up the test CR and any created resources immediately
-- Report the full chain with evidence: "Created VulnApp CR -> operator created pod with privileged: true -> confirmed exploitable"
-
-**Safety:** `--safe-exploit` flag required. Dry-run preview by default. Test CRs use unique names with `recon-test-` prefix. Cleanup runs in a `finally` block. The agent must confirm before executing.
-
-**MCP tool:** `prove_cr_exploit(operator_name, crd_name, field, value)` -- Claude can call this to demonstrate the exploit and incorporate evidence into the report.
-
-### SA Token Capability Testing
-When the scanner finds an exposed SA with broad permissions (K8S-SEC-047-048):
-- Use the SA token to actually list accessible resources (not just `auth can-i`)
-- Report what's readable: "SA `default` in `vuln-workloads` can read 47 secrets across 3 namespaces"
-- Capture secret names (not values) as evidence
-
-### Metadata Service Evidence
-When active recon confirms metadata service access (K8S-SEC-020):
-- Fetch the actual IAM role name/ARN
-- Report the attached permissions
-- "Metadata service accessible -- IAM role `arn:aws:iam::123456:role/node-role` with S3 read access"
+**Not yet implemented:**
+- Metadata service evidence (fetch actual IAM role name/ARN)
+- Enhanced SA token testing (list all accessible resources, not just auth can-i)
 
 ---
 

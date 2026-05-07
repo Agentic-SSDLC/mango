@@ -262,6 +262,101 @@ class TestVulnOperatorAttackPaths:
 
 @requires_cluster
 @requires_vuln_operator
+class TestVulnOperatorExploitation:
+    """Test operator-specific exploitation analysis."""
+
+    def test_crd_schema_analysis(self):
+        from kubectl_recon.scanners.operator_exploit import analyze_crd_schema
+
+        exploitable = analyze_crd_schema("vulnapps.vuln.example.com")
+        assert len(exploitable) > 0, "Expected exploitable fields in VulnApp CRD"
+        fields = {e["field"] for e in exploitable}
+        assert any("privileged" in f for f in fields), "Expected privileged field"
+        assert any("image" in f for f in fields), "Expected image field"
+        assert any("command" in f for f in fields), "Expected command field"
+
+    def test_exposed_entrypoints(self):
+        from kubectl_recon.scanners.operator_exploit import map_exposed_entrypoints
+
+        entrypoints = map_exposed_entrypoints([OPERATOR_NS, OPERAND_NS])
+        assert len(entrypoints) > 0, "Expected exposed entrypoints (vuln-app has Route + NodePort)"
+        vuln_app_ep = [ep for ep in entrypoints if "vuln-app" in ep["pod"]]
+        assert len(vuln_app_ep) > 0, "Expected vuln-app to be exposed"
+
+    def test_sa_permission_tracing(self):
+        from kubectl_recon.scanners.operator import discover_operator, discover_operator_crds, map_operator_rbac
+        from kubectl_recon.scanners.operator_exploit import trace_sa_permissions
+
+        info = discover_operator(OPERATOR_NAME)
+        rbac = map_operator_rbac(info["service_accounts"], info["namespace"])
+        info["rbac"] = rbac
+        info["crds_owned"] = discover_operator_crds(OPERATOR_NAME, info["namespace"], None)
+
+        results = trace_sa_permissions("default", OPERAND_NS, info)
+        assert isinstance(results, list)
+
+    def test_full_exploit_analysis(self):
+        from kubectl_recon.scanners.operator import (
+            assess_blast_radius,
+            discover_operand_namespaces,
+            discover_operator,
+            discover_operator_crds,
+            map_operator_rbac,
+        )
+        from kubectl_recon.scanners.operator_exploit import run_operator_exploit_analysis
+
+        info = discover_operator(OPERATOR_NAME)
+        rbac = map_operator_rbac(info["service_accounts"], info["namespace"])
+        info["rbac"] = rbac
+        info["crds_owned"] = discover_operator_crds(OPERATOR_NAME, info["namespace"], None)
+        info["operand_namespaces"] = discover_operand_namespaces(info["crds_owned"], info["namespace"])
+        info["all_namespaces"] = sorted({info["namespace"]} | set(info["operand_namespaces"]))
+        info["blast_radius"] = assess_blast_radius(rbac, info["crds_owned"], {}, info["operand_namespaces"])
+
+        findings = run_operator_exploit_analysis(info)
+        total = sum(len(v) for v in findings.values())
+        assert total > 0, "Expected operator exploitation findings"
+
+    def test_exploit_demo_dry_run(self):
+        from kubectl_recon.scanners.exploit_demo import run_exploit_demonstrations
+        from kubectl_recon.scanners.operator import (
+            discover_operand_namespaces,
+            discover_operator,
+            discover_operator_crds,
+            map_operator_rbac,
+        )
+
+        info = discover_operator(OPERATOR_NAME)
+        rbac = map_operator_rbac(info["service_accounts"], info["namespace"])
+        info["rbac"] = rbac
+        info["crds_owned"] = discover_operator_crds(OPERATOR_NAME, info["namespace"], None)
+        info["operand_namespaces"] = discover_operand_namespaces(info["crds_owned"], info["namespace"])
+        info["all_namespaces"] = sorted({info["namespace"]} | set(info["operand_namespaces"]))
+        info["blast_radius"] = "CRITICAL"
+
+        results = run_exploit_demonstrations(info, dry_run=True)
+        assert len(results) > 0, "Expected dry-run exploit demonstrations"
+        assert all("DRY RUN" in r["chain"] for r in results)
+
+    def test_mcp_test_operator_escalation(self):
+        from mcp_server import test_operator_escalation
+
+        result = json.loads(test_operator_escalation(operator_name=OPERATOR_NAME))
+        assert result["tool"] == "test_operator_escalation"
+        assert result["data"]["blast_radius"] == "CRITICAL"
+        assert len(result["data"]["exploitable_crd_fields"]) > 0
+
+    def test_mcp_prove_exploit_dry_run(self):
+        from mcp_server import prove_exploit
+
+        result = json.loads(prove_exploit(operator_name=OPERATOR_NAME, dry_run=True))
+        assert result["tool"] == "prove_exploit"
+        assert result["data"]["dry_run"] is True
+        assert result["data"]["total_tests"] > 0
+
+
+@requires_cluster
+@requires_vuln_operator
 class TestVulnOperatorCLI:
     """Test full CLI workflow against the vulnerable operator."""
 

@@ -118,6 +118,47 @@ Availability & Resilience
   Readiness Probe: No
 ```
 
+## Operator Exploitation Analysis
+
+Beyond configuration scanning, the tool analyzes operators for active exploitation vectors.
+
+### CRD Schema Analysis
+
+Inspects each owned CRD's OpenAPI schema for fields that could be abused to escalate privileges through the operator's reconciliation loop:
+
+| Exploitable Field | Risk | Example |
+|-------------------|------|---------|
+| `securityContext.privileged` | Pod runs privileged via CR | Create CR with `privileged: true` |
+| `image` / `containers[].image` | Arbitrary image injection | CR specifies attacker-controlled image |
+| `command` / `args` | Arbitrary command execution | CR injects commands into reconciled pod |
+| `hostPath` / `volumes` | Host filesystem access | CR mounts sensitive host paths |
+| `serviceAccountName` | SA swapping | CR specifies high-privilege SA |
+
+**SARIF Rules:** K8S-SEC-040 through K8S-SEC-044
+
+### Exposed SA-to-Operator Chain Tracing
+
+Maps the chain from a low-privilege workload SA to operator-level access:
+
+1. Discovers which non-operator SAs can create CRs for operator-owned CRDs
+2. Traces whether created CRs result in workloads with the operator's SA or elevated permissions
+3. Identifies indirect escalation: workload SA -> CR creation -> operator reconciles -> privileged pod
+
+**SARIF Rules:** K8S-SEC-045 through K8S-SEC-048
+
+### Exploitation Demonstration (`prove_exploit`)
+
+The `prove_exploit` MCP tool (or `--safe-exploit` CLI flag) safely demonstrates an exploitation chain:
+
+1. Creates a minimal test CR with the exploitable field set
+2. Observes operator reconciliation (does the operator create the expected privileged resource?)
+3. Captures evidence: the created resource's spec showing the exploited configuration
+4. Cleans up the test CR and any reconciled resources
+5. Reports the full chain with evidence
+
+Safety controls: dry-run preview by default, test CRs use `recon-test-` prefix, cleanup in `finally` block, agent confirms before
+executing.
+
 ## SARIF Rules
 
 | Rule | Finding | Severity |
@@ -127,6 +168,15 @@ Availability & Resilience
 | K8S-SEC-017 | Operator owns cluster-scoped CRDs | MEDIUM |
 | K8S-SEC-018 | RBAC drift (actual exceeds CSV declared) | HIGH |
 | K8S-SEC-019 | Automatic InstallPlan approval | MEDIUM |
+| K8S-SEC-040 | CRD field allows privileged container creation | CRITICAL |
+| K8S-SEC-041 | CRD field allows arbitrary image injection | HIGH |
+| K8S-SEC-042 | CRD field allows arbitrary command execution | HIGH |
+| K8S-SEC-043 | CRD field allows host filesystem mount | CRITICAL |
+| K8S-SEC-044 | CRD field allows SA swapping | HIGH |
+| K8S-SEC-045 | Non-operator SA can create exploitable CRs | HIGH |
+| K8S-SEC-046 | Operator config writable by non-operator SA | HIGH |
+| K8S-SEC-047 | Exposed operator SA with broad permissions | CRITICAL |
+| K8S-SEC-048 | Non-operator SA can exec into operator pod | CRITICAL |
 
 ## OpenShift vs Kubernetes
 
