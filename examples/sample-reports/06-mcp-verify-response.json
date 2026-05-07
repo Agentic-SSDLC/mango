@@ -1,0 +1,546 @@
+{
+  "tool": "verify",
+  "metadata": {
+    "scanner": "kubectl-recon",
+    "scanner_version": "1.1.0",
+    "scan_start": "2026-05-07T09:37:03Z",
+    "scope": "Namespace: default",
+    "cluster_version": "1.34",
+    "node_count": 2,
+    "scan_end": "2026-05-07T09:37:07Z"
+  },
+  "data": {
+    "verified_findings": [
+      {
+        "severity": "CRITICAL",
+        "rule_id": "K8S-SEC-002",
+        "check_type": "HostNetworkAccess",
+        "namespace": "vuln-operator",
+        "pod": "vuln-operator-8484cbd976-p2552",
+        "message": "Uses HOST NETWORK - Pod can access host's network stack and sniff traffic",
+        "compliance": {
+          "cis_benchmark": [
+            "5.2.4 - Minimize the admission of containers with hostNetwork"
+          ],
+          "nist_800_190": [
+            "SC-7 - Boundary Protection",
+            "CM-7 - Least Functionality"
+          ],
+          "nsa_cisa": [
+            "Section 3 - Pod Security: Restrict host network namespace sharing"
+          ],
+          "nist_800_53": [
+            "SC-7 - Boundary Protection",
+            "SC-7(5) - Deny by Default / Allow by Exception",
+            "AC-4 - Information Flow Enforcement"
+          ],
+          "fedramp": [
+            "SC-7 [Low, Moderate, High]",
+            "AC-4 [Moderate, High]"
+          ]
+        },
+        "compliance_details": [
+          {
+            "framework": "NIST 800-53",
+            "title": "Boundary Protection",
+            "description": "Monitor and control communications at the external managed interfaces to the system and at key internal managed interfaces within the system.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Functionality",
+            "description": "Configure the system to provide only mission-essential capabilities. Prohibit or restrict the use of functions, ports, protocols, and services as defined by organizational policy.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Boundary Protection: Deny by Default / Allow by Exception",
+            "description": "Deny network communications traffic by default and allow network communications traffic by exception.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Information Flow Enforcement",
+            "description": "Enforce approved authorizations for controlling the flow of information within the system and between connected systems based on information flow control policies.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/"
+          }
+        ],
+        "verification_status": "CONFIRMED",
+        "verification_evidence": "Pod confirmed hostNetwork=true at runtime"
+      },
+      {
+        "severity": "CRITICAL",
+        "rule_id": "K8S-SEC-003",
+        "check_type": "HostPIDAccess",
+        "namespace": "vuln-operator",
+        "pod": "vuln-operator-8484cbd976-p2552",
+        "message": "Uses HOST PID namespace - Can see and kill processes on the host",
+        "compliance": {
+          "cis_benchmark": [
+            "5.2.2 - Minimize the admission of containers with hostPID"
+          ],
+          "nist_800_190": [
+            "SC-39 - Process Isolation",
+            "AC-3 - Access Enforcement"
+          ],
+          "nsa_cisa": [
+            "Section 3 - Pod Security: Restrict host PID namespace sharing"
+          ],
+          "nist_800_53": [
+            "SC-39 - Process Isolation",
+            "AC-3 - Access Enforcement",
+            "AC-6 - Least Privilege"
+          ],
+          "fedramp": [
+            "AC-3 [Low, Moderate, High]",
+            "AC-6 [Moderate, High]"
+          ]
+        },
+        "compliance_details": [
+          {
+            "framework": "NIST 800-53",
+            "title": "Process Isolation",
+            "description": "Maintain a separate execution domain for each executing system process.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Access Enforcement",
+            "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Privilege",
+            "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+          }
+        ],
+        "verification_status": "CONFIRMED",
+        "verification_evidence": "Pod confirmed hostPID=true at runtime"
+      },
+      {
+        "severity": "CRITICAL",
+        "rule_id": "K8S-SEC-001",
+        "check_type": "PrivilegedContainer",
+        "namespace": "vuln-operator",
+        "pod": "vuln-operator-8484cbd976-p2552",
+        "message": "PRIVILEGED container - Has full access to host devices and can break container isolation",
+        "container": "operator",
+        "compliance": {
+          "cis_benchmark": [
+            "5.2.1 - Minimize the admission of privileged containers"
+          ],
+          "nist_800_190": [
+            "CM-7 - Least Functionality",
+            "SC-39 - Process Isolation"
+          ],
+          "nsa_cisa": [
+            "Section 3 - Pod Security: Containers should not run as privileged"
+          ],
+          "nist_800_53": [
+            "AC-6(9) - Least Privilege: Log Use of Privileged Functions",
+            "AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions",
+            "CM-7(1) - Least Functionality: Periodic Review"
+          ],
+          "fedramp": [
+            "AC-6(9) [Moderate, High]",
+            "AC-6(10) [Moderate, High]",
+            "CM-7(1) [Moderate, High]"
+          ]
+        },
+        "compliance_details": [
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Functionality",
+            "description": "Configure the system to provide only mission-essential capabilities. Prohibit or restrict the use of functions, ports, protocols, and services as defined by organizational policy.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Process Isolation",
+            "description": "Maintain a separate execution domain for each executing system process.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Privilege: Log Use of Privileged Functions",
+            "description": "Log the execution of privileged functions.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions",
+            "description": "Prevent non-privileged users from executing privileged functions.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Functionality: Periodic Review",
+            "description": "Review the system periodically to identify unnecessary and/or nonsecure functions, ports, protocols, and services. Disable or remove those deemed unnecessary.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/cm-7-1/"
+          }
+        ],
+        "verification_status": "CONFIRMED",
+        "verification_evidence": "Container 'operator' confirmed privileged=true at runtime"
+      },
+      {
+        "severity": "CRITICAL",
+        "rule_id": "K8S-SEC-006",
+        "check_type": "SensitiveHostPath",
+        "namespace": "vuln-operator",
+        "pod": "vuln-operator-8484cbd976-p2552",
+        "message": "Mounts SENSITIVE host path '/' - Can access/modify critical host files",
+        "compliance": {
+          "cis_benchmark": [
+            "5.2.13 - Minimize the admission of containers with host path volumes"
+          ],
+          "nist_800_190": [
+            "SC-4 - Information in Shared System Resources",
+            "SC-39 - Process Isolation"
+          ],
+          "nsa_cisa": [
+            "Section 3 - Pod Security: Restrict hostPath volume mounts"
+          ],
+          "nist_800_53": [
+            "SC-4 - Information in Shared System Resources",
+            "SC-28 - Protection of Information at Rest",
+            "AC-3 - Access Enforcement"
+          ],
+          "fedramp": [
+            "SC-4 [Moderate, High]",
+            "SC-28 [Moderate, High]",
+            "AC-3 [Low, Moderate, High]"
+          ]
+        },
+        "compliance_details": [
+          {
+            "framework": "NIST 800-53",
+            "title": "Information in Shared System Resources",
+            "description": "Prevent unauthorized and unintended information transfer via shared system resources.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-4/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Process Isolation",
+            "description": "Maintain a separate execution domain for each executing system process.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Protection of Information at Rest",
+            "description": "Protect the confidentiality and integrity of information at rest.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Access Enforcement",
+            "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+          }
+        ],
+        "verification_status": "POTENTIAL",
+        "verification_evidence": "Config-based finding, no runtime verification available"
+      },
+      {
+        "severity": "CRITICAL",
+        "rule_id": "K8S-SEC-006",
+        "check_type": "SensitiveHostPath",
+        "namespace": "vuln-operator",
+        "pod": "vuln-operator-8484cbd976-p2552",
+        "message": "Mounts SENSITIVE host path '/etc' - Can access/modify critical host files",
+        "compliance": {
+          "cis_benchmark": [
+            "5.2.13 - Minimize the admission of containers with host path volumes"
+          ],
+          "nist_800_190": [
+            "SC-4 - Information in Shared System Resources",
+            "SC-39 - Process Isolation"
+          ],
+          "nsa_cisa": [
+            "Section 3 - Pod Security: Restrict hostPath volume mounts"
+          ],
+          "nist_800_53": [
+            "SC-4 - Information in Shared System Resources",
+            "SC-28 - Protection of Information at Rest",
+            "AC-3 - Access Enforcement"
+          ],
+          "fedramp": [
+            "SC-4 [Moderate, High]",
+            "SC-28 [Moderate, High]",
+            "AC-3 [Low, Moderate, High]"
+          ]
+        },
+        "compliance_details": [
+          {
+            "framework": "NIST 800-53",
+            "title": "Information in Shared System Resources",
+            "description": "Prevent unauthorized and unintended information transfer via shared system resources.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-4/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Process Isolation",
+            "description": "Maintain a separate execution domain for each executing system process.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Protection of Information at Rest",
+            "description": "Protect the confidentiality and integrity of information at rest.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Access Enforcement",
+            "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+          }
+        ],
+        "verification_status": "POTENTIAL",
+        "verification_evidence": "Config-based finding, no runtime verification available"
+      },
+      {
+        "severity": "CRITICAL",
+        "rule_id": "K8S-SEC-012",
+        "check_type": "PermissiveSCC",
+        "namespace": "vuln-operator",
+        "pod": "vuln-operator-8484cbd976-p2552",
+        "message": "Using SCC 'node-exporter' - Grants full host access and elevated privileges",
+        "compliance": {
+          "cis_benchmark": [],
+          "nist_800_190": [
+            "AC-6 - Least Privilege",
+            "CM-7 - Least Functionality"
+          ],
+          "nsa_cisa": [
+            "Section 3 - Pod Security: Use restricted SCCs where possible"
+          ],
+          "openshift": [
+            "Use restricted or restricted-v2 SCC; avoid privileged, anyuid, hostaccess"
+          ],
+          "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-6(9) - Least Privilege: Log Use of Privileged Functions",
+            "CM-7 - Least Functionality"
+          ],
+          "fedramp": [
+            "AC-6 [Moderate, High]",
+            "CM-7 [Low, Moderate, High]"
+          ]
+        },
+        "compliance_details": [
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Privilege",
+            "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Functionality",
+            "description": "Configure the system to provide only mission-essential capabilities. Prohibit or restrict the use of functions, ports, protocols, and services as defined by organizational policy.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Privilege: Log Use of Privileged Functions",
+            "description": "Log the execution of privileged functions.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/"
+          }
+        ],
+        "verification_status": "POTENTIAL",
+        "verification_evidence": "Config-based finding, no runtime verification available"
+      },
+      {
+        "severity": "CRITICAL",
+        "rule_id": "K8S-SEC-031",
+        "check_type": "ClusterAdminBinding",
+        "namespace": "vuln-operator",
+        "pod": "vuln-operator-sa",
+        "message": "SA bound to cluster-admin via ClusterRoleBinding 'vuln-operator-admin' - Full cluster access",
+        "compliance": {
+          "cis_benchmark": [
+            "5.1.1 - Ensure that the cluster-admin role is only used where required"
+          ],
+          "nist_800_190": [
+            "AC-6 - Least Privilege",
+            "AC-2 - Account Management"
+          ],
+          "nsa_cisa": [
+            "Section 2 - RBAC: Avoid cluster-admin bindings"
+          ],
+          "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-2 - Account Management",
+            "AC-2(7) - Privileged User Accounts"
+          ],
+          "fedramp": [
+            "AC-2 [Low, Moderate, High]",
+            "AC-6 [Moderate, High]"
+          ]
+        },
+        "compliance_details": [
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Privilege",
+            "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+          }
+        ],
+        "verification_status": "POTENTIAL",
+        "verification_evidence": "Could not confirm via oc auth can-i"
+      },
+      {
+        "severity": "CRITICAL",
+        "rule_id": "K8S-SEC-030",
+        "check_type": "OverpermissionedServiceAccount",
+        "namespace": "vuln-operator",
+        "pod": "vuln-operator",
+        "message": "Operator SA has Wildcard access on * (*) cluster-wide",
+        "compliance": {
+          "cis_benchmark": [
+            "5.1.1 - Ensure that the cluster-admin role is only used where required"
+          ],
+          "nist_800_190": [
+            "AC-6 - Least Privilege"
+          ],
+          "nsa_cisa": [
+            "Section 2 - RBAC: Restrict service account permissions"
+          ],
+          "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions"
+          ],
+          "fedramp": [
+            "AC-6 [Moderate, High]",
+            "AC-6(10) [Moderate, High]"
+          ]
+        },
+        "compliance_details": [
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Privilege",
+            "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions",
+            "description": "Prevent non-privileged users from executing privileged functions.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/"
+          }
+        ],
+        "verification_status": "POTENTIAL",
+        "verification_evidence": "Could not confirm via oc auth can-i"
+      },
+      {
+        "severity": "CRITICAL",
+        "rule_id": "K8S-SEC-030",
+        "check_type": "OverpermissionedServiceAccount",
+        "namespace": "vuln-operator",
+        "pod": "vuln-operator",
+        "message": "Operator SA has Wildcard access on * (*) cluster-wide",
+        "compliance": {
+          "cis_benchmark": [
+            "5.1.1 - Ensure that the cluster-admin role is only used where required"
+          ],
+          "nist_800_190": [
+            "AC-6 - Least Privilege"
+          ],
+          "nsa_cisa": [
+            "Section 2 - RBAC: Restrict service account permissions"
+          ],
+          "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions"
+          ],
+          "fedramp": [
+            "AC-6 [Moderate, High]",
+            "AC-6(10) [Moderate, High]"
+          ]
+        },
+        "compliance_details": [
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Privilege",
+            "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions",
+            "description": "Prevent non-privileged users from executing privileged functions.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/"
+          }
+        ],
+        "verification_status": "POTENTIAL",
+        "verification_evidence": "Could not confirm via oc auth can-i"
+      },
+      {
+        "severity": "HIGH",
+        "rule_id": "K8S-SEC-004",
+        "check_type": "RunningAsRoot",
+        "namespace": "vuln-operator",
+        "pod": "vuln-operator-8484cbd976-p2552",
+        "message": "Running as ROOT (UID 0) - Compromise could lead to container escape",
+        "container": "operator",
+        "compliance": {
+          "cis_benchmark": [
+            "5.2.6 - Minimize the admission of root containers"
+          ],
+          "nist_800_190": [
+            "AC-6 - Least Privilege",
+            "CM-7 - Least Functionality"
+          ],
+          "nsa_cisa": [
+            "Section 3 - Pod Security: Containers should run as non-root user"
+          ],
+          "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-6(2) - Non-Privileged Access for Nonsecurity Functions",
+            "CM-7(1) - Least Functionality: Periodic Review"
+          ],
+          "fedramp": [
+            "AC-6 [Moderate, High]",
+            "AC-6(2) [Moderate, High]"
+          ]
+        },
+        "compliance_details": [
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Privilege",
+            "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Functionality",
+            "description": "Configure the system to provide only mission-essential capabilities. Prohibit or restrict the use of functions, ports, protocols, and services as defined by organizational policy.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Privilege: Non-Privileged Access for Nonsecurity Functions",
+            "description": "Require that users of system accounts (or roles) with access to security functions or security-relevant information use non-privileged accounts or roles when accessing nonsecurity functions.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-2/"
+          },
+          {
+            "framework": "NIST 800-53",
+            "title": "Least Functionality: Periodic Review",
+            "description": "Review the system periodically to identify unnecessary and/or nonsecure functions, ports, protocols, and services. Disable or remove those deemed unnecessary.",
+            "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/cm-7-1/"
+          }
+        ],
+        "verification_status": "POTENTIAL",
+        "verification_evidence": "Config-based finding, no runtime verification available"
+      }
+    ],
+    "verification_summary": {
+      "confirmed": 3,
+      "potential": 7,
+      "total": 10
+    }
+  },
+  "warnings": []
+}

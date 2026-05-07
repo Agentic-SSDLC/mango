@@ -1,0 +1,64 @@
+"""Tests for finding enhancement and policy checking."""
+
+from kubectl_recon.analysis.enhance import enhance_offline_findings, check_fail_on_policy
+
+
+class TestCheckFailOnPolicy:
+    def test_no_findings_passes(self):
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        should_fail, msg = check_fail_on_policy("CRITICAL", findings)
+        assert not should_fail
+
+    def test_critical_threshold_with_critical(self):
+        findings = {"CRITICAL": ["finding1"], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        should_fail, msg = check_fail_on_policy("CRITICAL", findings)
+        assert should_fail
+        assert "1 CRITICAL" in msg
+
+    def test_high_threshold_catches_critical(self):
+        findings = {"CRITICAL": ["f1", "f2"], "HIGH": ["f3"], "MEDIUM": [], "LOW": [], "INFO": []}
+        should_fail, msg = check_fail_on_policy("HIGH", findings)
+        assert should_fail
+        assert "CRITICAL" in msg
+        assert "HIGH" in msg
+
+    def test_medium_threshold_ignores_low(self):
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": ["f1"], "INFO": []}
+        should_fail, msg = check_fail_on_policy("MEDIUM", findings)
+        assert not should_fail
+
+    def test_low_threshold_catches_everything(self):
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": ["f1"], "INFO": []}
+        should_fail, msg = check_fail_on_policy("LOW", findings)
+        assert should_fail
+
+    def test_log_summary_counts(self):
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        log_summary = "- Pod 'ns/pod': Matches ['AWS Key']"
+        should_fail, msg = check_fail_on_policy("CRITICAL", findings, log_summary)
+        assert should_fail
+
+
+class TestEnhanceOfflineFindings:
+    def test_empty_findings(self):
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        result = enhance_offline_findings(findings, verbose=True)
+        assert result == ""
+
+    def test_critical_findings_get_explanations(self):
+        findings = {
+            "CRITICAL": ["🚨 ns/pod: PRIVILEGED container - full access"],
+            "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": [],
+        }
+        result = enhance_offline_findings(findings, verbose=True)
+        assert "Why this matters" in result
+        assert "Quick fix" in result
+        assert "Compliance" in result
+
+    def test_non_verbose_skips_explanations(self):
+        findings = {
+            "CRITICAL": ["🚨 ns/pod: PRIVILEGED container - full access"],
+            "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": [],
+        }
+        result = enhance_offline_findings(findings, verbose=False)
+        assert "Why this matters" not in result

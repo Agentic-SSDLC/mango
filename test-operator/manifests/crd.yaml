@@ -1,0 +1,66 @@
+# Custom Resource Definition owned by the vulnerable operator
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: vulnapps.vuln.example.com
+  labels:
+    operators.coreos.com/vuln-operator.vuln-operator: ""
+spec:
+  group: vuln.example.com
+  names:
+    kind: VulnApp
+    listKind: VulnAppList
+    plural: vulnapps
+    singular: vulnapp
+    shortNames:
+    - va
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            properties:
+              replicas:
+                type: integer
+              image:
+                type: string
+              privileged:
+                type: boolean
+                description: "If true, operator creates privileged pods (escalation path)"
+              mountHostPath:
+                type: string
+                description: "Host path to mount in created pods (escalation path)"
+              command:
+                type: string
+          status:
+            type: object
+            properties:
+              phase:
+                type: string
+              message:
+                type: string
+    additionalPrinterColumns:
+    - name: Phase
+      type: string
+      jsonPath: .status.phase
+---
+# CR instance in operand namespace — demonstrates escalation
+# A user with CR create permissions triggers the operator to act
+# with its cluster-admin SA
+apiVersion: vuln.example.com/v1alpha1
+kind: VulnApp
+metadata:
+  name: escalation-demo
+  namespace: vuln-workloads
+spec:
+  replicas: 1
+  image: alpine:latest
+  privileged: true
+  mountHostPath: "/"
+  command: "sleep infinity"

@@ -1,0 +1,107 @@
+{
+  "metadata": {
+    "scanner": "kubectl-recon",
+    "scanner_version": "1.1.0",
+    "scan_start": "2026-05-07T09:35:37Z",
+    "scan_end": "2026-05-07T09:36:02Z",
+    "args": "-n vuln-operator --active-recon --offline-only --checks active --format all -o examples/sample-reports/04-active-recon",
+    "cluster_version": "1.34",
+    "node_count": 2,
+    "scope": "namespace: vuln-operator"
+  },
+  "namespace": "Namespace: vuln-operator",
+  "summary": {
+    "total": 2,
+    "by_severity": {
+      "MEDIUM": 2
+    }
+  },
+  "findings": [
+    {
+      "severity": "MEDIUM",
+      "rule_id": "K8S-SEC-027",
+      "check_type": "UnrestrictedEgress",
+      "namespace": "vuln-operator",
+      "pod": "recon-30637",
+      "message": "Unrestricted egress - Pod can reach internet (IP: 34.196.240.194)",
+      "compliance": {
+        "cis_benchmark": [],
+        "nist_800_190": [
+          "SC-7 - Boundary Protection"
+        ],
+        "nsa_cisa": [
+          "Section 6 - Network Separation: Restrict egress traffic"
+        ],
+        "nist_800_53": [
+          "SC-7 - Boundary Protection",
+          "SC-7(5) - Deny by Default / Allow by Exception",
+          "AC-4 - Information Flow Enforcement"
+        ],
+        "fedramp": [
+          "SC-7 [Low, Moderate, High]",
+          "AC-4 [Moderate, High]"
+        ]
+      },
+      "compliance_details": [
+        {
+          "framework": "NIST 800-53",
+          "title": "Boundary Protection",
+          "description": "Monitor and control communications at the external managed interfaces to the system and at key internal managed interfaces within the system.",
+          "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/"
+        },
+        {
+          "framework": "NIST 800-53",
+          "title": "Boundary Protection: Deny by Default / Allow by Exception",
+          "description": "Deny network communications traffic by default and allow network communications traffic by exception.",
+          "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/"
+        },
+        {
+          "framework": "NIST 800-53",
+          "title": "Information Flow Enforcement",
+          "description": "Enforce approved authorizations for controlling the flow of information within the system and between connected systems based on information flow control policies.",
+          "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/"
+        }
+      ]
+    },
+    {
+      "severity": "MEDIUM",
+      "rule_id": "K8S-SEC-024",
+      "check_type": "CrossNamespaceAccess",
+      "namespace": "vuln-operator",
+      "pod": "recon-30637",
+      "message": "Cross-namespace access to default/kubernetes:443 reachable (HTTP 400)",
+      "compliance": {
+        "cis_benchmark": [
+          "5.3.2 - Ensure NetworkPolicy is configured for all namespaces"
+        ],
+        "nist_800_190": [
+          "SC-7 - Boundary Protection"
+        ],
+        "nsa_cisa": [
+          "Section 6 - Network Separation: Restrict cross-namespace access"
+        ],
+        "nist_800_53": [
+          "SC-7 - Boundary Protection",
+          "AC-4 - Information Flow Enforcement"
+        ],
+        "fedramp": [
+          "SC-7 [Low, Moderate, High]"
+        ]
+      },
+      "compliance_details": [
+        {
+          "framework": "NIST 800-53",
+          "title": "Boundary Protection",
+          "description": "Monitor and control communications at the external managed interfaces to the system and at key internal managed interfaces within the system.",
+          "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/"
+        },
+        {
+          "framework": "NIST 800-53",
+          "title": "Information Flow Enforcement",
+          "description": "Enforce approved authorizations for controlling the flow of information within the system and between connected systems based on information flow control policies.",
+          "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/"
+        }
+      ]
+    }
+  ]
+}

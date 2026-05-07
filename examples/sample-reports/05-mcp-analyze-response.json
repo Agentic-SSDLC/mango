@@ -1,0 +1,2181 @@
+{
+  "tool": "analyze",
+  "metadata": {
+    "scanner": "kubectl-recon",
+    "scanner_version": "1.1.0",
+    "scan_start": "2026-05-07T09:36:17Z",
+    "scope": "Operator: vuln-operator",
+    "cluster_version": "1.34",
+    "node_count": 2,
+    "scan_end": "2026-05-07T09:36:31Z"
+  },
+  "data": {
+    "scan_results": {
+      "findings": [
+        {
+          "severity": "CRITICAL",
+          "rule_id": "K8S-SEC-002",
+          "check_type": "HostNetworkAccess",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Uses HOST NETWORK - Pod can access host's network stack and sniff traffic",
+          "compliance": {
+            "cis_benchmark": [
+              "5.2.4 - Minimize the admission of containers with hostNetwork"
+            ],
+            "nist_800_190": [
+              "SC-7 - Boundary Protection",
+              "CM-7 - Least Functionality"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Restrict host network namespace sharing"
+            ],
+            "nist_800_53": [
+              "SC-7 - Boundary Protection",
+              "SC-7(5) - Deny by Default / Allow by Exception",
+              "AC-4 - Information Flow Enforcement"
+            ],
+            "fedramp": [
+              "SC-7 [Low, Moderate, High]",
+              "AC-4 [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Boundary Protection",
+              "description": "Monitor and control communications at the external managed interfaces to the system and at key internal managed interfaces within the system.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Functionality",
+              "description": "Configure the system to provide only mission-essential capabilities. Prohibit or restrict the use of functions, ports, protocols, and services as defined by organizational policy.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Boundary Protection: Deny by Default / Allow by Exception",
+              "description": "Deny network communications traffic by default and allow network communications traffic by exception.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Information Flow Enforcement",
+              "description": "Enforce approved authorizations for controlling the flow of information within the system and between connected systems based on information flow control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/"
+            }
+          ]
+        },
+        {
+          "severity": "CRITICAL",
+          "rule_id": "K8S-SEC-003",
+          "check_type": "HostPIDAccess",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Uses HOST PID namespace - Can see and kill processes on the host",
+          "compliance": {
+            "cis_benchmark": [
+              "5.2.2 - Minimize the admission of containers with hostPID"
+            ],
+            "nist_800_190": [
+              "SC-39 - Process Isolation",
+              "AC-3 - Access Enforcement"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Restrict host PID namespace sharing"
+            ],
+            "nist_800_53": [
+              "SC-39 - Process Isolation",
+              "AC-3 - Access Enforcement",
+              "AC-6 - Least Privilege"
+            ],
+            "fedramp": [
+              "AC-3 [Low, Moderate, High]",
+              "AC-6 [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Process Isolation",
+              "description": "Maintain a separate execution domain for each executing system process.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Access Enforcement",
+              "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            }
+          ]
+        },
+        {
+          "severity": "CRITICAL",
+          "rule_id": "K8S-SEC-001",
+          "check_type": "PrivilegedContainer",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "PRIVILEGED container - Has full access to host devices and can break container isolation",
+          "container": "operator",
+          "compliance": {
+            "cis_benchmark": [
+              "5.2.1 - Minimize the admission of privileged containers"
+            ],
+            "nist_800_190": [
+              "CM-7 - Least Functionality",
+              "SC-39 - Process Isolation"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Containers should not run as privileged"
+            ],
+            "nist_800_53": [
+              "AC-6(9) - Least Privilege: Log Use of Privileged Functions",
+              "AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions",
+              "CM-7(1) - Least Functionality: Periodic Review"
+            ],
+            "fedramp": [
+              "AC-6(9) [Moderate, High]",
+              "AC-6(10) [Moderate, High]",
+              "CM-7(1) [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Functionality",
+              "description": "Configure the system to provide only mission-essential capabilities. Prohibit or restrict the use of functions, ports, protocols, and services as defined by organizational policy.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Process Isolation",
+              "description": "Maintain a separate execution domain for each executing system process.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege: Log Use of Privileged Functions",
+              "description": "Log the execution of privileged functions.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions",
+              "description": "Prevent non-privileged users from executing privileged functions.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Functionality: Periodic Review",
+              "description": "Review the system periodically to identify unnecessary and/or nonsecure functions, ports, protocols, and services. Disable or remove those deemed unnecessary.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/cm-7-1/"
+            }
+          ]
+        },
+        {
+          "severity": "CRITICAL",
+          "rule_id": "K8S-SEC-006",
+          "check_type": "SensitiveHostPath",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Mounts SENSITIVE host path '/' - Can access/modify critical host files",
+          "compliance": {
+            "cis_benchmark": [
+              "5.2.13 - Minimize the admission of containers with host path volumes"
+            ],
+            "nist_800_190": [
+              "SC-4 - Information in Shared System Resources",
+              "SC-39 - Process Isolation"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Restrict hostPath volume mounts"
+            ],
+            "nist_800_53": [
+              "SC-4 - Information in Shared System Resources",
+              "SC-28 - Protection of Information at Rest",
+              "AC-3 - Access Enforcement"
+            ],
+            "fedramp": [
+              "SC-4 [Moderate, High]",
+              "SC-28 [Moderate, High]",
+              "AC-3 [Low, Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Information in Shared System Resources",
+              "description": "Prevent unauthorized and unintended information transfer via shared system resources.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-4/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Process Isolation",
+              "description": "Maintain a separate execution domain for each executing system process.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Protection of Information at Rest",
+              "description": "Protect the confidentiality and integrity of information at rest.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Access Enforcement",
+              "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+            }
+          ]
+        },
+        {
+          "severity": "CRITICAL",
+          "rule_id": "K8S-SEC-006",
+          "check_type": "SensitiveHostPath",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Mounts SENSITIVE host path '/etc' - Can access/modify critical host files",
+          "compliance": {
+            "cis_benchmark": [
+              "5.2.13 - Minimize the admission of containers with host path volumes"
+            ],
+            "nist_800_190": [
+              "SC-4 - Information in Shared System Resources",
+              "SC-39 - Process Isolation"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Restrict hostPath volume mounts"
+            ],
+            "nist_800_53": [
+              "SC-4 - Information in Shared System Resources",
+              "SC-28 - Protection of Information at Rest",
+              "AC-3 - Access Enforcement"
+            ],
+            "fedramp": [
+              "SC-4 [Moderate, High]",
+              "SC-28 [Moderate, High]",
+              "AC-3 [Low, Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Information in Shared System Resources",
+              "description": "Prevent unauthorized and unintended information transfer via shared system resources.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-4/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Process Isolation",
+              "description": "Maintain a separate execution domain for each executing system process.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Protection of Information at Rest",
+              "description": "Protect the confidentiality and integrity of information at rest.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Access Enforcement",
+              "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+            }
+          ]
+        },
+        {
+          "severity": "CRITICAL",
+          "rule_id": "K8S-SEC-012",
+          "check_type": "PermissiveSCC",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Using SCC 'node-exporter' - Grants full host access and elevated privileges",
+          "compliance": {
+            "cis_benchmark": [],
+            "nist_800_190": [
+              "AC-6 - Least Privilege",
+              "CM-7 - Least Functionality"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Use restricted SCCs where possible"
+            ],
+            "openshift": [
+              "Use restricted or restricted-v2 SCC; avoid privileged, anyuid, hostaccess"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "AC-6(9) - Least Privilege: Log Use of Privileged Functions",
+              "CM-7 - Least Functionality"
+            ],
+            "fedramp": [
+              "AC-6 [Moderate, High]",
+              "CM-7 [Low, Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Functionality",
+              "description": "Configure the system to provide only mission-essential capabilities. Prohibit or restrict the use of functions, ports, protocols, and services as defined by organizational policy.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege: Log Use of Privileged Functions",
+              "description": "Log the execution of privileged functions.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/"
+            }
+          ]
+        },
+        {
+          "severity": "CRITICAL",
+          "rule_id": "K8S-SEC-031",
+          "check_type": "ClusterAdminBinding",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-sa",
+          "message": "SA bound to cluster-admin via ClusterRoleBinding 'vuln-operator-admin' - Full cluster access",
+          "compliance": {
+            "cis_benchmark": [
+              "5.1.1 - Ensure that the cluster-admin role is only used where required"
+            ],
+            "nist_800_190": [
+              "AC-6 - Least Privilege",
+              "AC-2 - Account Management"
+            ],
+            "nsa_cisa": [
+              "Section 2 - RBAC: Avoid cluster-admin bindings"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "AC-2 - Account Management",
+              "AC-2(7) - Privileged User Accounts"
+            ],
+            "fedramp": [
+              "AC-2 [Low, Moderate, High]",
+              "AC-6 [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            }
+          ]
+        },
+        {
+          "severity": "CRITICAL",
+          "rule_id": "K8S-SEC-030",
+          "check_type": "OverpermissionedServiceAccount",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator",
+          "message": "Operator SA has Wildcard access on * (*) cluster-wide",
+          "compliance": {
+            "cis_benchmark": [
+              "5.1.1 - Ensure that the cluster-admin role is only used where required"
+            ],
+            "nist_800_190": [
+              "AC-6 - Least Privilege"
+            ],
+            "nsa_cisa": [
+              "Section 2 - RBAC: Restrict service account permissions"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions"
+            ],
+            "fedramp": [
+              "AC-6 [Moderate, High]",
+              "AC-6(10) [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions",
+              "description": "Prevent non-privileged users from executing privileged functions.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/"
+            }
+          ]
+        },
+        {
+          "severity": "CRITICAL",
+          "rule_id": "K8S-SEC-030",
+          "check_type": "OverpermissionedServiceAccount",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator",
+          "message": "Operator SA has Wildcard access on * (*) cluster-wide",
+          "compliance": {
+            "cis_benchmark": [
+              "5.1.1 - Ensure that the cluster-admin role is only used where required"
+            ],
+            "nist_800_190": [
+              "AC-6 - Least Privilege"
+            ],
+            "nsa_cisa": [
+              "Section 2 - RBAC: Restrict service account permissions"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions"
+            ],
+            "fedramp": [
+              "AC-6 [Moderate, High]",
+              "AC-6(10) [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions",
+              "description": "Prevent non-privileged users from executing privileged functions.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-004",
+          "check_type": "RunningAsRoot",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Running as ROOT (UID 0) - Compromise could lead to container escape",
+          "container": "operator",
+          "compliance": {
+            "cis_benchmark": [
+              "5.2.6 - Minimize the admission of root containers"
+            ],
+            "nist_800_190": [
+              "AC-6 - Least Privilege",
+              "CM-7 - Least Functionality"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Containers should run as non-root user"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "AC-6(2) - Non-Privileged Access for Nonsecurity Functions",
+              "CM-7(1) - Least Functionality: Periodic Review"
+            ],
+            "fedramp": [
+              "AC-6 [Moderate, High]",
+              "AC-6(2) [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Functionality",
+              "description": "Configure the system to provide only mission-essential capabilities. Prohibit or restrict the use of functions, ports, protocols, and services as defined by organizational policy.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege: Non-Privileged Access for Nonsecurity Functions",
+              "description": "Require that users of system accounts (or roles) with access to security functions or security-relevant information use non-privileged accounts or roles when accessing nonsecurity functions.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-2/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Functionality: Periodic Review",
+              "description": "Review the system periodically to identify unnecessary and/or nonsecure functions, ports, protocols, and services. Disable or remove those deemed unnecessary.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/cm-7-1/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-005",
+          "check_type": "PrivilegeEscalation",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Privilege escalation ALLOWED - Process can gain more privileges than parent",
+          "container": "operator",
+          "compliance": {
+            "cis_benchmark": [
+              "5.2.5 - Minimize the admission of containers with allowPrivilegeEscalation"
+            ],
+            "nist_800_190": [
+              "AC-6 - Least Privilege"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Prevent privilege escalation"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions"
+            ],
+            "fedramp": [
+              "AC-6 [Moderate, High]",
+              "AC-6(10) [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions",
+              "description": "Prevent non-privileged users from executing privileged functions.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-007",
+          "check_type": "LatestTag",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Using ':latest' or untagged image 'alpine:latest' - Unpredictable and irreproducible deployments",
+          "container": "operator",
+          "compliance": {
+            "cis_benchmark": [
+              "5.5.1 - Configure Image Provenance using ImagePolicyWebhook"
+            ],
+            "nist_800_190": [
+              "SI-7 - Software Integrity",
+              "CM-2 - Baseline Configuration"
+            ],
+            "nsa_cisa": [
+              "Section 4 - Image Security: Use image digests instead of tags"
+            ],
+            "nist_800_53": [
+              "SI-7 - Software, Firmware, and Information Integrity",
+              "SI-7(1) - Integrity Checks",
+              "SA-12 - Supply Chain Protection",
+              "CM-2 - Baseline Configuration"
+            ],
+            "fedramp": [
+              "SI-7 [Moderate, High]",
+              "SI-7(1) [Moderate, High]",
+              "CM-2 [Low, Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Software, Firmware, and Information Integrity",
+              "description": "Employ integrity verification tools to detect unauthorized changes to software, firmware, and information.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Baseline Configuration",
+              "description": "Develop, document, and maintain a current baseline configuration of the system under configuration control.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-2/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Software Integrity: Integrity Checks",
+              "description": "Perform an integrity check of software, firmware, and information at startup, at transitional states, or at regular intervals.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Supply Chain Protection",
+              "description": "Protect against supply chain threats by employing security safeguards as part of a comprehensive, defense-in-breadth information security strategy.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sa/sa-12/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-009",
+          "check_type": "SecretInEnvVar",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Potentially sensitive env var 'DB_PASSWORD' set as plain value - Use secrets instead",
+          "container": "operator",
+          "compliance": {
+            "cis_benchmark": [
+              "5.4.1 - Prefer using secrets as files over environment variables"
+            ],
+            "nist_800_190": [
+              "SC-28 - Protection of Information at Rest",
+              "IA-5 - Authenticator Management"
+            ],
+            "nsa_cisa": [
+              "Section 5 - Secrets Management: Mount secrets as volumes, not env vars"
+            ],
+            "nist_800_53": [
+              "SC-28 - Protection of Information at Rest",
+              "SC-28(1) - Cryptographic Protection",
+              "IA-5 - Authenticator Management",
+              "IA-5(7) - No Embedded Unencrypted Static Authenticators"
+            ],
+            "fedramp": [
+              "SC-28 [Moderate, High]",
+              "IA-5 [Low, Moderate, High]",
+              "IA-5(7) [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Protection of Information at Rest",
+              "description": "Protect the confidentiality and integrity of information at rest.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Authenticator Management",
+              "description": "Manage system authenticators by verifying the identity of the individual, group, role, service, or device receiving the authenticator as part of the initial authenticator distribution.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Protection of Information at Rest: Cryptographic Protection",
+              "description": "Implement cryptographic mechanisms to prevent unauthorized disclosure and modification of information at rest.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/sc-28-1/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Authenticator Management: No Embedded Unencrypted Static Authenticators",
+              "description": "Ensure that unencrypted static authenticators are not embedded in applications or other forms of static storage.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/ia-5-7/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-009",
+          "check_type": "SecretInEnvVar",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Potentially sensitive env var 'API_TOKEN' set as plain value - Use secrets instead",
+          "container": "operator",
+          "compliance": {
+            "cis_benchmark": [
+              "5.4.1 - Prefer using secrets as files over environment variables"
+            ],
+            "nist_800_190": [
+              "SC-28 - Protection of Information at Rest",
+              "IA-5 - Authenticator Management"
+            ],
+            "nsa_cisa": [
+              "Section 5 - Secrets Management: Mount secrets as volumes, not env vars"
+            ],
+            "nist_800_53": [
+              "SC-28 - Protection of Information at Rest",
+              "SC-28(1) - Cryptographic Protection",
+              "IA-5 - Authenticator Management",
+              "IA-5(7) - No Embedded Unencrypted Static Authenticators"
+            ],
+            "fedramp": [
+              "SC-28 [Moderate, High]",
+              "IA-5 [Low, Moderate, High]",
+              "IA-5(7) [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Protection of Information at Rest",
+              "description": "Protect the confidentiality and integrity of information at rest.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Authenticator Management",
+              "description": "Manage system authenticators by verifying the identity of the individual, group, role, service, or device receiving the authenticator as part of the initial authenticator distribution.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Protection of Information at Rest: Cryptographic Protection",
+              "description": "Implement cryptographic mechanisms to prevent unauthorized disclosure and modification of information at rest.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/sc-28-1/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Authenticator Management: No Embedded Unencrypted Static Authenticators",
+              "description": "Ensure that unencrypted static authenticators are not embedded in applications or other forms of static storage.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/ia-5-7/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-013",
+          "check_type": "WeakPodSecurityAdmission",
+          "namespace": "vuln-operator",
+          "pod": "",
+          "message": "No Pod Security Admission enforce label - No PSA enforcement on this namespace",
+          "compliance": {
+            "cis_benchmark": [
+              "5.7.1 - Create administrative boundaries using namespaces"
+            ],
+            "nist_800_190": [
+              "CM-6 - Configuration Settings",
+              "AC-3 - Access Enforcement"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Enforce Pod Security Standards at namespace level"
+            ],
+            "nist_800_53": [
+              "CM-6 - Configuration Settings",
+              "CM-6(1) - Automated Management, Application, and Verification",
+              "AC-3 - Access Enforcement"
+            ],
+            "fedramp": [
+              "CM-6 [Low, Moderate, High]",
+              "AC-3 [Low, Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Access Enforcement",
+              "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-032",
+          "check_type": "WildcardRBACRole",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-sa",
+          "message": "Wildcard RBAC role 'vuln-operator-role' grants * resources and * verbs via ClusterRoleBinding",
+          "compliance": {
+            "cis_benchmark": [
+              "5.1.3 - Minimize wildcard use in Roles and ClusterRoles"
+            ],
+            "nist_800_190": [
+              "AC-6 - Least Privilege",
+              "CM-7 - Least Functionality"
+            ],
+            "nsa_cisa": [
+              "Section 2 - RBAC: Avoid wildcard permissions in roles"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "CM-7 - Least Functionality",
+              "AC-3 - Access Enforcement"
+            ],
+            "fedramp": [
+              "AC-6 [Moderate, High]",
+              "CM-7 [Low, Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Functionality",
+              "description": "Configure the system to provide only mission-essential capabilities. Prohibit or restrict the use of functions, ports, protocols, and services as defined by organizational policy.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Access Enforcement",
+              "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-007",
+          "check_type": "LatestTag",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "Using ':latest' or untagged image 'registry.access.redhat.com/ubi9/ubi-minimal:latest' - Unpredictable and irreproducible deployments",
+          "container": "app",
+          "compliance": {
+            "cis_benchmark": [
+              "5.5.1 - Configure Image Provenance using ImagePolicyWebhook"
+            ],
+            "nist_800_190": [
+              "SI-7 - Software Integrity",
+              "CM-2 - Baseline Configuration"
+            ],
+            "nsa_cisa": [
+              "Section 4 - Image Security: Use image digests instead of tags"
+            ],
+            "nist_800_53": [
+              "SI-7 - Software, Firmware, and Information Integrity",
+              "SI-7(1) - Integrity Checks",
+              "SA-12 - Supply Chain Protection",
+              "CM-2 - Baseline Configuration"
+            ],
+            "fedramp": [
+              "SI-7 [Moderate, High]",
+              "SI-7(1) [Moderate, High]",
+              "CM-2 [Low, Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Software, Firmware, and Information Integrity",
+              "description": "Employ integrity verification tools to detect unauthorized changes to software, firmware, and information.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Baseline Configuration",
+              "description": "Develop, document, and maintain a current baseline configuration of the system under configuration control.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-2/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Software Integrity: Integrity Checks",
+              "description": "Perform an integrity check of software, firmware, and information at startup, at transitional states, or at regular intervals.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Supply Chain Protection",
+              "description": "Protect against supply chain threats by employing security safeguards as part of a comprehensive, defense-in-breadth information security strategy.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sa/sa-12/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-009",
+          "check_type": "SecretInEnvVar",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "Potentially sensitive env var 'SECRET_KEY' set as plain value - Use secrets instead",
+          "container": "app",
+          "compliance": {
+            "cis_benchmark": [
+              "5.4.1 - Prefer using secrets as files over environment variables"
+            ],
+            "nist_800_190": [
+              "SC-28 - Protection of Information at Rest",
+              "IA-5 - Authenticator Management"
+            ],
+            "nsa_cisa": [
+              "Section 5 - Secrets Management: Mount secrets as volumes, not env vars"
+            ],
+            "nist_800_53": [
+              "SC-28 - Protection of Information at Rest",
+              "SC-28(1) - Cryptographic Protection",
+              "IA-5 - Authenticator Management",
+              "IA-5(7) - No Embedded Unencrypted Static Authenticators"
+            ],
+            "fedramp": [
+              "SC-28 [Moderate, High]",
+              "IA-5 [Low, Moderate, High]",
+              "IA-5(7) [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Protection of Information at Rest",
+              "description": "Protect the confidentiality and integrity of information at rest.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Authenticator Management",
+              "description": "Manage system authenticators by verifying the identity of the individual, group, role, service, or device receiving the authenticator as part of the initial authenticator distribution.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Protection of Information at Rest: Cryptographic Protection",
+              "description": "Implement cryptographic mechanisms to prevent unauthorized disclosure and modification of information at rest.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/sc-28-1/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Authenticator Management: No Embedded Unencrypted Static Authenticators",
+              "description": "Ensure that unencrypted static authenticators are not embedded in applications or other forms of static storage.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/ia-5-7/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-009",
+          "check_type": "SecretInEnvVar",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "Potentially sensitive env var 'DATABASE_PASSWORD' set as plain value - Use secrets instead",
+          "container": "app",
+          "compliance": {
+            "cis_benchmark": [
+              "5.4.1 - Prefer using secrets as files over environment variables"
+            ],
+            "nist_800_190": [
+              "SC-28 - Protection of Information at Rest",
+              "IA-5 - Authenticator Management"
+            ],
+            "nsa_cisa": [
+              "Section 5 - Secrets Management: Mount secrets as volumes, not env vars"
+            ],
+            "nist_800_53": [
+              "SC-28 - Protection of Information at Rest",
+              "SC-28(1) - Cryptographic Protection",
+              "IA-5 - Authenticator Management",
+              "IA-5(7) - No Embedded Unencrypted Static Authenticators"
+            ],
+            "fedramp": [
+              "SC-28 [Moderate, High]",
+              "IA-5 [Low, Moderate, High]",
+              "IA-5(7) [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Protection of Information at Rest",
+              "description": "Protect the confidentiality and integrity of information at rest.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Authenticator Management",
+              "description": "Manage system authenticators by verifying the identity of the individual, group, role, service, or device receiving the authenticator as part of the initial authenticator distribution.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Protection of Information at Rest: Cryptographic Protection",
+              "description": "Implement cryptographic mechanisms to prevent unauthorized disclosure and modification of information at rest.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/sc-28-1/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Authenticator Management: No Embedded Unencrypted Static Authenticators",
+              "description": "Ensure that unencrypted static authenticators are not embedded in applications or other forms of static storage.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/ia-5-7/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-013",
+          "check_type": "WeakPodSecurityAdmission",
+          "namespace": "vuln-workloads",
+          "pod": "",
+          "message": "No Pod Security Admission enforce label - No PSA enforcement on this namespace",
+          "compliance": {
+            "cis_benchmark": [
+              "5.7.1 - Create administrative boundaries using namespaces"
+            ],
+            "nist_800_190": [
+              "CM-6 - Configuration Settings",
+              "AC-3 - Access Enforcement"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Enforce Pod Security Standards at namespace level"
+            ],
+            "nist_800_53": [
+              "CM-6 - Configuration Settings",
+              "CM-6(1) - Automated Management, Application, and Verification",
+              "AC-3 - Access Enforcement"
+            ],
+            "fedramp": [
+              "CM-6 [Low, Moderate, High]",
+              "AC-3 [Low, Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Access Enforcement",
+              "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-012",
+          "check_type": "PermissiveSCC",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "Using SCC 'anyuid' - Relaxed security constraints",
+          "compliance": {
+            "cis_benchmark": [],
+            "nist_800_190": [
+              "AC-6 - Least Privilege",
+              "CM-7 - Least Functionality"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Use restricted SCCs where possible"
+            ],
+            "openshift": [
+              "Use restricted or restricted-v2 SCC; avoid privileged, anyuid, hostaccess"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "AC-6(9) - Least Privilege: Log Use of Privileged Functions",
+              "CM-7 - Least Functionality"
+            ],
+            "fedramp": [
+              "AC-6 [Moderate, High]",
+              "CM-7 [Low, Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Functionality",
+              "description": "Configure the system to provide only mission-essential capabilities. Prohibit or restrict the use of functions, ports, protocols, and services as defined by organizational policy.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege: Log Use of Privileged Functions",
+              "description": "Log the execution of privileged functions.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-016",
+          "check_type": "OperatorRBACManipulation",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator",
+          "message": "Operator SA can modify ClusterRoleBindings - RBAC manipulation risk",
+          "compliance": {
+            "cis_benchmark": [
+              "5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions"
+            ],
+            "nist_800_190": [
+              "AC-6 - Least Privilege",
+              "AC-2 - Account Management"
+            ],
+            "nsa_cisa": [
+              "Section 2 - RBAC: Prevent RBAC privilege escalation"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "AC-2 - Account Management",
+              "AC-3 - Access Enforcement"
+            ],
+            "fedramp": [
+              "AC-2 [Low, Moderate, High]",
+              "AC-6 [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Access Enforcement",
+              "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+            }
+          ]
+        },
+        {
+          "severity": "HIGH",
+          "rule_id": "K8S-SEC-016",
+          "check_type": "OperatorRBACManipulation",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator",
+          "message": "Operator SA can modify ClusterRoleBindings - RBAC manipulation risk",
+          "compliance": {
+            "cis_benchmark": [
+              "5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions"
+            ],
+            "nist_800_190": [
+              "AC-6 - Least Privilege",
+              "AC-2 - Account Management"
+            ],
+            "nsa_cisa": [
+              "Section 2 - RBAC: Prevent RBAC privilege escalation"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "AC-2 - Account Management",
+              "AC-3 - Access Enforcement"
+            ],
+            "fedramp": [
+              "AC-2 [Low, Moderate, High]",
+              "AC-6 [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Access Enforcement",
+              "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+            }
+          ]
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Capabilities not dropped - Consider dropping ALL and adding only required ones",
+          "container": "operator"
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-007",
+          "check_type": "LatestTag",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Image 'alpine:latest' not pinned by digest - Tags can be overwritten",
+          "container": "operator",
+          "compliance": {
+            "cis_benchmark": [
+              "5.5.1 - Configure Image Provenance using ImagePolicyWebhook"
+            ],
+            "nist_800_190": [
+              "SI-7 - Software Integrity",
+              "CM-2 - Baseline Configuration"
+            ],
+            "nsa_cisa": [
+              "Section 4 - Image Security: Use image digests instead of tags"
+            ],
+            "nist_800_53": [
+              "SI-7 - Software, Firmware, and Information Integrity",
+              "SI-7(1) - Integrity Checks",
+              "SA-12 - Supply Chain Protection",
+              "CM-2 - Baseline Configuration"
+            ],
+            "fedramp": [
+              "SI-7 [Moderate, High]",
+              "SI-7(1) [Moderate, High]",
+              "CM-2 [Low, Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Software, Firmware, and Information Integrity",
+              "description": "Employ integrity verification tools to detect unauthorized changes to software, firmware, and information.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Baseline Configuration",
+              "description": "Develop, document, and maintain a current baseline configuration of the system under configuration control.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-2/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Software Integrity: Integrity Checks",
+              "description": "Perform an integrity check of software, firmware, and information at startup, at transitional states, or at regular intervals.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Supply Chain Protection",
+              "description": "Protect against supply chain threats by employing security safeguards as part of a comprehensive, defense-in-breadth information security strategy.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sa/sa-12/"
+            }
+          ]
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-008",
+          "check_type": "NoResourceLimits",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "No resource LIMITS set - Can consume unlimited CPU/memory (DoS risk)",
+          "container": "operator",
+          "compliance": {
+            "cis_benchmark": [
+              "5.4.1 - Ensure resource requests and limits are set"
+            ],
+            "nist_800_190": [
+              "SC-6 - Resource Availability",
+              "AU-4 - Audit Log Storage Capacity"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Set resource requests and limits"
+            ],
+            "nist_800_53": [
+              "SC-6 - Resource Availability",
+              "SC-5 - Denial-of-Service Protection",
+              "CP-2 - Contingency Plan"
+            ],
+            "fedramp": [
+              "SC-5 [Low, Moderate, High]",
+              "SC-6 [High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Resource Availability",
+              "description": "Protect the availability of resources by allocating resources by priority, quota, or combination thereof.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Denial-of-Service Protection",
+              "description": "Protect against or limit the effects of denial-of-service attacks by employing security safeguards.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-5/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Contingency Plan",
+              "description": "Develop a contingency plan for the system that identifies essential mission and business functions, provides recovery objectives and restoration priorities, and addresses contingency roles and responsibilities.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cp/cp-2/"
+            }
+          ]
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-011",
+          "check_type": "MissingNetworkPolicy",
+          "namespace": "vuln-operator",
+          "pod": "",
+          "message": "No NetworkPolicies found - All pod-to-pod traffic is unrestricted",
+          "compliance": {
+            "cis_benchmark": [
+              "5.3.2 - Ensure NetworkPolicy is configured for all namespaces"
+            ],
+            "nist_800_190": [
+              "SC-7 - Boundary Protection",
+              "AC-4 - Information Flow Enforcement"
+            ],
+            "nsa_cisa": [
+              "Section 6 - Network Separation: Use NetworkPolicies to restrict traffic"
+            ],
+            "nist_800_53": [
+              "SC-7 - Boundary Protection",
+              "SC-7(5) - Deny by Default / Allow by Exception",
+              "AC-4 - Information Flow Enforcement"
+            ],
+            "fedramp": [
+              "SC-7 [Low, Moderate, High]",
+              "SC-7(5) [Moderate, High]",
+              "AC-4 [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Boundary Protection",
+              "description": "Monitor and control communications at the external managed interfaces to the system and at key internal managed interfaces within the system.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Information Flow Enforcement",
+              "description": "Enforce approved authorizations for controlling the flow of information within the system and between connected systems based on information flow control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Boundary Protection: Deny by Default / Allow by Exception",
+              "description": "Deny network communications traffic by default and allow network communications traffic by exception.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/"
+            }
+          ]
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-033",
+          "check_type": "EscalationPermissions",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-sa",
+          "message": "SA has RBAC escalation verbs (bind, escalate) via role 'vuln-operator-role'",
+          "compliance": {
+            "cis_benchmark": [
+              "5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions"
+            ],
+            "nist_800_190": [
+              "AC-6 - Least Privilege"
+            ],
+            "nsa_cisa": [
+              "Section 2 - RBAC: Prevent RBAC privilege escalation"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "AC-3 - Access Enforcement",
+              "AC-6(2) - Non-Privileged Access for Nonsecurity Functions"
+            ],
+            "fedramp": [
+              "AC-6 [Moderate, High]",
+              "AC-6(2) [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Access Enforcement",
+              "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege: Non-Privileged Access for Nonsecurity Functions",
+              "description": "Require that users of system accounts (or roles) with access to security functions or security-relevant information use non-privileged accounts or roles when accessing nonsecurity functions.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-2/"
+            }
+          ]
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "No runAsUser specified - May default to root",
+          "container": "app"
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "allowPrivilegeEscalation not set - Defaults to true if running as root",
+          "container": "app"
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "Capabilities not dropped - Consider dropping ALL and adding only required ones",
+          "container": "app"
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-007",
+          "check_type": "LatestTag",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "Image 'registry.access.redhat.com/ubi9/ubi-minimal:latest' not pinned by digest - Tags can be overwritten",
+          "container": "app",
+          "compliance": {
+            "cis_benchmark": [
+              "5.5.1 - Configure Image Provenance using ImagePolicyWebhook"
+            ],
+            "nist_800_190": [
+              "SI-7 - Software Integrity",
+              "CM-2 - Baseline Configuration"
+            ],
+            "nsa_cisa": [
+              "Section 4 - Image Security: Use image digests instead of tags"
+            ],
+            "nist_800_53": [
+              "SI-7 - Software, Firmware, and Information Integrity",
+              "SI-7(1) - Integrity Checks",
+              "SA-12 - Supply Chain Protection",
+              "CM-2 - Baseline Configuration"
+            ],
+            "fedramp": [
+              "SI-7 [Moderate, High]",
+              "SI-7(1) [Moderate, High]",
+              "CM-2 [Low, Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Software, Firmware, and Information Integrity",
+              "description": "Employ integrity verification tools to detect unauthorized changes to software, firmware, and information.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Baseline Configuration",
+              "description": "Develop, document, and maintain a current baseline configuration of the system under configuration control.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-2/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Software Integrity: Integrity Checks",
+              "description": "Perform an integrity check of software, firmware, and information at startup, at transitional states, or at regular intervals.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Supply Chain Protection",
+              "description": "Protect against supply chain threats by employing security safeguards as part of a comprehensive, defense-in-breadth information security strategy.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sa/sa-12/"
+            }
+          ]
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-008",
+          "check_type": "NoResourceLimits",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "No resource LIMITS set - Can consume unlimited CPU/memory (DoS risk)",
+          "container": "app",
+          "compliance": {
+            "cis_benchmark": [
+              "5.4.1 - Ensure resource requests and limits are set"
+            ],
+            "nist_800_190": [
+              "SC-6 - Resource Availability",
+              "AU-4 - Audit Log Storage Capacity"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Set resource requests and limits"
+            ],
+            "nist_800_53": [
+              "SC-6 - Resource Availability",
+              "SC-5 - Denial-of-Service Protection",
+              "CP-2 - Contingency Plan"
+            ],
+            "fedramp": [
+              "SC-5 [Low, Moderate, High]",
+              "SC-6 [High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Resource Availability",
+              "description": "Protect the availability of resources by allocating resources by priority, quota, or combination thereof.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Denial-of-Service Protection",
+              "description": "Protect against or limit the effects of denial-of-service attacks by employing security safeguards.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-5/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Contingency Plan",
+              "description": "Develop a contingency plan for the system that identifies essential mission and business functions, provides recovery objectives and restoration priorities, and addresses contingency roles and responsibilities.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cp/cp-2/"
+            }
+          ]
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "Using 'default' service account - Consider dedicated service account with minimal RBAC"
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-011",
+          "check_type": "MissingNetworkPolicy",
+          "namespace": "vuln-workloads",
+          "pod": "",
+          "message": "No NetworkPolicies found - All pod-to-pod traffic is unrestricted",
+          "compliance": {
+            "cis_benchmark": [
+              "5.3.2 - Ensure NetworkPolicy is configured for all namespaces"
+            ],
+            "nist_800_190": [
+              "SC-7 - Boundary Protection",
+              "AC-4 - Information Flow Enforcement"
+            ],
+            "nsa_cisa": [
+              "Section 6 - Network Separation: Use NetworkPolicies to restrict traffic"
+            ],
+            "nist_800_53": [
+              "SC-7 - Boundary Protection",
+              "SC-7(5) - Deny by Default / Allow by Exception",
+              "AC-4 - Information Flow Enforcement"
+            ],
+            "fedramp": [
+              "SC-7 [Low, Moderate, High]",
+              "SC-7(5) [Moderate, High]",
+              "AC-4 [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Boundary Protection",
+              "description": "Monitor and control communications at the external managed interfaces to the system and at key internal managed interfaces within the system.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Information Flow Enforcement",
+              "description": "Enforce approved authorizations for controlling the flow of information within the system and between connected systems based on information flow control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Boundary Protection: Deny by Default / Allow by Exception",
+              "description": "Deny network communications traffic by default and allow network communications traffic by exception.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/"
+            }
+          ]
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator",
+          "message": "Operator has 1 replica - Single point of failure (DoS risk)"
+        },
+        {
+          "severity": "MEDIUM",
+          "rule_id": "K8S-SEC-008",
+          "check_type": "NoResourceLimits",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator",
+          "message": "Operator pod has no resource limits - Resource starvation DoS risk",
+          "compliance": {
+            "cis_benchmark": [
+              "5.4.1 - Ensure resource requests and limits are set"
+            ],
+            "nist_800_190": [
+              "SC-6 - Resource Availability",
+              "AU-4 - Audit Log Storage Capacity"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Set resource requests and limits"
+            ],
+            "nist_800_53": [
+              "SC-6 - Resource Availability",
+              "SC-5 - Denial-of-Service Protection",
+              "CP-2 - Contingency Plan"
+            ],
+            "fedramp": [
+              "SC-5 [Low, Moderate, High]",
+              "SC-6 [High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Resource Availability",
+              "description": "Protect the availability of resources by allocating resources by priority, quota, or combination thereof.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Denial-of-Service Protection",
+              "description": "Protect against or limit the effects of denial-of-service attacks by employing security safeguards.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-5/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Contingency Plan",
+              "description": "Develop a contingency plan for the system that identifies essential mission and business functions, provides recovery objectives and restoration priorities, and addresses contingency roles and responsibilities.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/cp/cp-2/"
+            }
+          ]
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Root filesystem is WRITABLE - Increases attack surface",
+          "container": "operator"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-014",
+          "check_type": "InsecurePullPolicy",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "imagePullPolicy 'IfNotPresent' on mutable tag - May run stale image",
+          "container": "operator",
+          "compliance": {
+            "cis_benchmark": [
+              "5.5.1 - Configure Image Provenance using ImagePolicyWebhook"
+            ],
+            "nist_800_190": [
+              "SI-7 - Software Integrity",
+              "CM-3 - Configuration Change Control"
+            ],
+            "nsa_cisa": [
+              "Section 4 - Image Security: Ensure images are pulled from trusted sources"
+            ],
+            "nist_800_53": [
+              "SI-7 - Software, Firmware, and Information Integrity",
+              "SI-7(1) - Integrity Checks",
+              "CM-3 - Configuration Change Control"
+            ],
+            "fedramp": [
+              "SI-7 [Moderate, High]",
+              "SI-7(1) [Moderate, High]",
+              "CM-3 [Moderate, High]"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Software, Firmware, and Information Integrity",
+              "description": "Employ integrity verification tools to detect unauthorized changes to software, firmware, and information.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Software Integrity: Integrity Checks",
+              "description": "Perform an integrity check of software, firmware, and information at startup, at transitional states, or at regular intervals.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/"
+            }
+          ]
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "No resource REQUESTS set - Scheduler cannot make optimal placement decisions",
+          "container": "operator"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "No liveness probe - Kubernetes cannot detect and restart unhealthy containers",
+          "container": "operator"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "No readiness probe - May receive traffic before ready",
+          "container": "operator"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "Service account token auto-mounted - Disable if pod doesn't need K8s API access"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "No AppArmor profile specified - Consider adding for additional security"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "Root filesystem is WRITABLE - Increases attack surface",
+          "container": "app"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "No resource REQUESTS set - Scheduler cannot make optimal placement decisions",
+          "container": "app"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "No liveness probe - Kubernetes cannot detect and restart unhealthy containers",
+          "container": "app"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "No readiness probe - May receive traffic before ready",
+          "container": "app"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "Service account token auto-mounted - Disable if pod doesn't need K8s API access"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "No AppArmor profile specified - Consider adding for additional security"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "message": "No seccomp profile specified - Consider using 'RuntimeDefault' or custom profile"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator",
+          "message": "No PodDisruptionBudget - Operator can be evicted during node maintenance"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator",
+          "message": "Operator has no liveness probe - Cluster cannot detect and restart unhealthy operator"
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator",
+          "message": "Operator has no readiness probe - May receive traffic before ready"
+        },
+        {
+          "severity": "INFO",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "message": "No SELinux context specified"
+        }
+      ],
+      "counts": {
+        "CRITICAL": 9,
+        "HIGH": 14,
+        "MEDIUM": 14,
+        "LOW": 17,
+        "INFO": 1
+      },
+      "total_findings": 55,
+      "log_exposures": [
+        {
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-8484cbd976-p2552",
+          "matched_patterns": [
+            "AWS Access Key",
+            "Generic Password/Token"
+          ]
+        },
+        {
+          "namespace": "vuln-workloads",
+          "pod": "vuln-app",
+          "matched_patterns": [
+            "AWS Access Key",
+            "Generic Password/Token"
+          ]
+        }
+      ],
+      "events": "--- OFFLINE EVENT ANALYSIS (WARNINGS ONLY) ---\nThe following active errors were detected by the script pre-processor:\n- FailedCreate on ReplicaSet: 28 occurrences\n- FailedScheduling on Pod: 27 occurrences\n- FailedMount on Pod: 26 occurrences\n- ProbeError on Pod: 7 occurrences\n- Unhealthy on Pod: 7 occurrences\n\nRecent Sample Messages:\n- [Failed] Pod/osd-delete-backplane-serviceaccounts-29635970-9w4nd: Error: ErrImagePull\n- [NetworkNotReady] Pod/global-pull-secret-syncer-x4dn9: network is not ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: no CNI configuration file in /etc/kubernetes/cni/net.d/. Has your network provider started?\n- [KubeAPIReadyz] Namespace/openshift-kube-apiserver: readyz=true\n- [FailedMount] Pod/global-pull-secret-syncer-x4dn9: MountVolume.SetUp failed for volume \"original-pull-secret\" : object \"kube-system\"/\"original-pull-secret\" not registered\n- [ResolutionFailed] Namespace/openshift-deployment-validation-operator: error using catalogsource openshift-deployment-validation-operator/deployment-validation-operator-catalog: no registry client established for catalogsource openshift-deployment-validation-operator/deployment-validation-operator-catalog\n- [ResolutionFailed] Namespace/openshift-deployment-validation-operator: error using catalogsource openshift-deployment-validation-operator/deployment-validation-operator-catalog: failed to list bundles: rpc error: code = Unavailable desc = connection error: desc = \"error reading server preface: EOF\"\n- [FailedMount] Pod/global-pull-secret-syncer-8r7x5: MountVolume.SetUp failed for volume \"original-pull-secret\" : object \"kube-system\"/\"original-pull-secret\" not registered\n- [Failed] Pod/osd-delete-backplane-serviceaccounts-29635970-9w4nd: Failed to pull image \"image-registry.openshift-image-registry.svc:5000/openshift/cli:latest\": unable to pull image or OCI artifact: pull image err: initializing source docker://image-registry.openshift-image-registry.svc:5000/openshift/cli:latest: pinging container registry image-registry.openshift-image-registry.svc:5000: Get \"https://image-registry.openshift-image-registry.svc:5000/v2/\": dial tcp: lookup image-registry.openshift-image-registry.svc on 10.0.0.2:53: no such host; artifact err: get manifest: build image source: pinging container registry image-registry.openshift-image-registry.svc:5000: Get \"https://image-registry.openshift-image-registry.svc:5000/v2/\": dial tcp: lookup image-registry.openshift-image-registry.svc on 10.0.0.2:53: no such host\n- [NetworkNotReady] Pod/global-pull-secret-syncer-8r7x5: network is not ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: no CNI configuration file in /etc/kubernetes/cni/net.d/. Has your network provider started?",
+      "recon": {
+        "exposed_services": [
+          {
+            "name": "vuln-workloads/vuln-app",
+            "type": "NodePort",
+            "endpoint": "<any-node-ip>:31210",
+            "protocol": "TCP",
+            "targetPort": 8080
+          }
+        ],
+        "ingresses_routes": [
+          {
+            "name": "vuln-workloads/vuln-app",
+            "type": "Route",
+            "url": "http://vuln-app-vuln-workloads.apps.rosa.ap366-ha696-sh6.5933.p3.openshiftapps.com/",
+            "backend": "vuln-app",
+            "tls": false
+          }
+        ],
+        "service_accounts": [
+          {
+            "name": "vuln-operator/builder",
+            "secrets": 1
+          },
+          {
+            "name": "vuln-operator/deployer",
+            "secrets": 1
+          },
+          {
+            "name": "vuln-operator/vuln-operator-sa",
+            "secrets": 1
+          },
+          {
+            "name": "vuln-workloads/builder",
+            "secrets": 1
+          },
+          {
+            "name": "vuln-workloads/deployer",
+            "secrets": 1
+          }
+        ],
+        "secrets": [
+          {
+            "name": "vuln-operator/builder-dockercfg-vtfqv",
+            "type": "kubernetes.io/dockercfg"
+          },
+          {
+            "name": "vuln-operator/default-dockercfg-vqllm",
+            "type": "kubernetes.io/dockercfg"
+          },
+          {
+            "name": "vuln-operator/deployer-dockercfg-9dx2j",
+            "type": "kubernetes.io/dockercfg"
+          },
+          {
+            "name": "vuln-operator/vuln-operator-sa-dockercfg-t7q8f",
+            "type": "kubernetes.io/dockercfg"
+          },
+          {
+            "name": "vuln-workloads/builder-dockercfg-wcnxn",
+            "type": "kubernetes.io/dockercfg"
+          },
+          {
+            "name": "vuln-workloads/default-dockercfg-dlxjv",
+            "type": "kubernetes.io/dockercfg"
+          },
+          {
+            "name": "vuln-workloads/deployer-dockercfg-t2ttr",
+            "type": "kubernetes.io/dockercfg"
+          }
+        ],
+        "technologies": [],
+        "attack_surface": [
+          {
+            "vector": "Secrets",
+            "count": 4,
+            "risk": "MEDIUM",
+            "description": "Kubernetes secrets that may contain credentials"
+          },
+          {
+            "vector": "External Services",
+            "count": 1,
+            "risk": "HIGH",
+            "description": "LoadBalancer/NodePort services exposed to network"
+          },
+          {
+            "vector": "HTTP/HTTPS Endpoints",
+            "count": 1,
+            "risk": "HIGH",
+            "description": "Web applications accessible via Ingress/Route"
+          },
+          {
+            "vector": "Secrets",
+            "count": 3,
+            "risk": "MEDIUM",
+            "description": "Kubernetes secrets that may contain credentials"
+          }
+        ]
+      }
+    },
+    "compliance_context": "### Compliance Framework Reference\n\nWhen justifying remediation, cite the specific compliance controls violated.\nUse the control ID, title, and framework. Include the documentation URL for auditor reference.\n\n**K8S-SEC-001 (PrivilegedContainer):**\n  - cis_benchmark: 5.2.1 - Minimize the admission of privileged containers\n  - nist_800_190: CM-7 - Least Functionality; SC-39 - Process Isolation\n  - nsa_cisa: Section 3 - Pod Security: Containers should not run as privileged\n  - nist_800_53: AC-6(9) - Least Privilege: Log Use of Privileged Functions; AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions; CM-7(1) - Least Functionality: Periodic Review\n  - fedramp: AC-6(9) [Moderate, High]; AC-6(10) [Moderate, High]; CM-7(1) [Moderate, High]\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Process Isolation \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/\n    Ref: Least Privilege: Log Use of Privileged Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/\n\n**K8S-SEC-002 (HostNetworkAccess):**\n  - cis_benchmark: 5.2.4 - Minimize the admission of containers with hostNetwork\n  - nist_800_190: SC-7 - Boundary Protection; CM-7 - Least Functionality\n  - nsa_cisa: Section 3 - Pod Security: Restrict host network namespace sharing\n  - nist_800_53: SC-7 - Boundary Protection; SC-7(5) - Deny by Default / Allow by Exception; AC-4 - Information Flow Enforcement\n  - fedramp: SC-7 [Low, Moderate, High]; AC-4 [Moderate, High]\n    Ref: Boundary Protection \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Boundary Protection: Deny by Default / Allow by Exception \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/\n\n**K8S-SEC-003 (HostPIDAccess):**\n  - cis_benchmark: 5.2.2 - Minimize the admission of containers with hostPID\n  - nist_800_190: SC-39 - Process Isolation; AC-3 - Access Enforcement\n  - nsa_cisa: Section 3 - Pod Security: Restrict host PID namespace sharing\n  - nist_800_53: SC-39 - Process Isolation; AC-3 - Access Enforcement; AC-6 - Least Privilege\n  - fedramp: AC-3 [Low, Moderate, High]; AC-6 [Moderate, High]\n    Ref: Process Isolation \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n\n**K8S-SEC-004 (RunningAsRoot):**\n  - cis_benchmark: 5.2.6 - Minimize the admission of root containers\n  - nist_800_190: AC-6 - Least Privilege; CM-7 - Least Functionality\n  - nsa_cisa: Section 3 - Pod Security: Containers should run as non-root user\n  - nist_800_53: AC-6 - Least Privilege; AC-6(2) - Non-Privileged Access for Nonsecurity Functions; CM-7(1) - Least Functionality: Periodic Review\n  - fedramp: AC-6 [Moderate, High]; AC-6(2) [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Least Privilege: Non-Privileged Access for Nonsecurity Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-2/\n\n**K8S-SEC-005 (PrivilegeEscalation):**\n  - cis_benchmark: 5.2.5 - Minimize the admission of containers with allowPrivilegeEscalation\n  - nist_800_190: AC-6 - Least Privilege\n  - nsa_cisa: Section 3 - Pod Security: Prevent privilege escalation\n  - nist_800_53: AC-6 - Least Privilege; AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions\n  - fedramp: AC-6 [Moderate, High]; AC-6(10) [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/\n\n**K8S-SEC-006 (SensitiveHostPath):**\n  - cis_benchmark: 5.2.13 - Minimize the admission of containers with host path volumes\n  - nist_800_190: SC-4 - Information in Shared System Resources; SC-39 - Process Isolation\n  - nsa_cisa: Section 3 - Pod Security: Restrict hostPath volume mounts\n  - nist_800_53: SC-4 - Information in Shared System Resources; SC-28 - Protection of Information at Rest; AC-3 - Access Enforcement\n  - fedramp: SC-4 [Moderate, High]; SC-28 [Moderate, High]; AC-3 [Low, Moderate, High]\n    Ref: Information in Shared System Resources \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-4/\n    Ref: Process Isolation \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/\n    Ref: Protection of Information at Rest \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/\n\n**K8S-SEC-007 (LatestTag):**\n  - cis_benchmark: 5.5.1 - Configure Image Provenance using ImagePolicyWebhook\n  - nist_800_190: SI-7 - Software Integrity; CM-2 - Baseline Configuration\n  - nsa_cisa: Section 4 - Image Security: Use image digests instead of tags\n  - nist_800_53: SI-7 - Software, Firmware, and Information Integrity; SI-7(1) - Integrity Checks; SA-12 - Supply Chain Protection; CM-2 - Baseline Configuration\n  - fedramp: SI-7 [Moderate, High]; SI-7(1) [Moderate, High]; CM-2 [Low, Moderate, High]\n    Ref: Software, Firmware, and Information Integrity \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/\n    Ref: Baseline Configuration \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-2/\n    Ref: Software Integrity: Integrity Checks \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/\n\n**K8S-SEC-008 (NoResourceLimits):**\n  - cis_benchmark: 5.4.1 - Ensure resource requests and limits are set\n  - nist_800_190: SC-6 - Resource Availability; AU-4 - Audit Log Storage Capacity\n  - nsa_cisa: Section 3 - Pod Security: Set resource requests and limits\n  - nist_800_53: SC-6 - Resource Availability; SC-5 - Denial-of-Service Protection; CP-2 - Contingency Plan\n  - fedramp: SC-5 [Low, Moderate, High]; SC-6 [High]\n    Ref: Resource Availability \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-6/\n    Ref: Denial-of-Service Protection \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-5/\n    Ref: Contingency Plan \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cp/cp-2/\n\n**K8S-SEC-009 (SecretInEnvVar):**\n  - cis_benchmark: 5.4.1 - Prefer using secrets as files over environment variables\n  - nist_800_190: SC-28 - Protection of Information at Rest; IA-5 - Authenticator Management\n  - nsa_cisa: Section 5 - Secrets Management: Mount secrets as volumes, not env vars\n  - nist_800_53: SC-28 - Protection of Information at Rest; SC-28(1) - Cryptographic Protection; IA-5 - Authenticator Management; IA-5(7) - No Embedded Unencrypted Static Authenticators\n  - fedramp: SC-28 [Moderate, High]; IA-5 [Low, Moderate, High]; IA-5(7) [Moderate, High]\n    Ref: Protection of Information at Rest \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/\n    Ref: Authenticator Management \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/\n    Ref: Protection of Information at Rest: Cryptographic Protection \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/sc-28-1/\n\n**K8S-SEC-011 (MissingNetworkPolicy):**\n  - cis_benchmark: 5.3.2 - Ensure NetworkPolicy is configured for all namespaces\n  - nist_800_190: SC-7 - Boundary Protection; AC-4 - Information Flow Enforcement\n  - nsa_cisa: Section 6 - Network Separation: Use NetworkPolicies to restrict traffic\n  - nist_800_53: SC-7 - Boundary Protection; SC-7(5) - Deny by Default / Allow by Exception; AC-4 - Information Flow Enforcement\n  - fedramp: SC-7 [Low, Moderate, High]; SC-7(5) [Moderate, High]; AC-4 [Moderate, High]\n    Ref: Boundary Protection \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/\n    Ref: Information Flow Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/\n    Ref: Boundary Protection: Deny by Default / Allow by Exception \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/\n\n**K8S-SEC-012 (PermissiveSCC):**\n  - nist_800_190: AC-6 - Least Privilege; CM-7 - Least Functionality\n  - nsa_cisa: Section 3 - Pod Security: Use restricted SCCs where possible\n  - openshift: Use restricted or restricted-v2 SCC; avoid privileged, anyuid, hostaccess\n  - nist_800_53: AC-6 - Least Privilege; AC-6(9) - Least Privilege: Log Use of Privileged Functions; CM-7 - Least Functionality\n  - fedramp: AC-6 [Moderate, High]; CM-7 [Low, Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Least Privilege: Log Use of Privileged Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/\n\n**K8S-SEC-013 (WeakPodSecurityAdmission):**\n  - cis_benchmark: 5.7.1 - Create administrative boundaries using namespaces\n  - nist_800_190: CM-6 - Configuration Settings; AC-3 - Access Enforcement\n  - nsa_cisa: Section 3 - Pod Security: Enforce Pod Security Standards at namespace level\n  - nist_800_53: CM-6 - Configuration Settings; CM-6(1) - Automated Management, Application, and Verification; AC-3 - Access Enforcement\n  - fedramp: CM-6 [Low, Moderate, High]; AC-3 [Low, Moderate, High]\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n\n**K8S-SEC-014 (InsecurePullPolicy):**\n  - cis_benchmark: 5.5.1 - Configure Image Provenance using ImagePolicyWebhook\n  - nist_800_190: SI-7 - Software Integrity; CM-3 - Configuration Change Control\n  - nsa_cisa: Section 4 - Image Security: Ensure images are pulled from trusted sources\n  - nist_800_53: SI-7 - Software, Firmware, and Information Integrity; SI-7(1) - Integrity Checks; CM-3 - Configuration Change Control\n  - fedramp: SI-7 [Moderate, High]; SI-7(1) [Moderate, High]; CM-3 [Moderate, High]\n    Ref: Software, Firmware, and Information Integrity \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/\n    Ref: Software Integrity: Integrity Checks \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/\n\n**K8S-SEC-016 (OperatorRBACManipulation):**\n  - cis_benchmark: 5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions\n  - nist_800_190: AC-6 - Least Privilege; AC-2 - Account Management\n  - nsa_cisa: Section 2 - RBAC: Prevent RBAC privilege escalation\n  - nist_800_53: AC-6 - Least Privilege; AC-2 - Account Management; AC-3 - Access Enforcement\n  - fedramp: AC-2 [Low, Moderate, High]; AC-6 [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n\n**K8S-SEC-030 (OverpermissionedServiceAccount):**\n  - cis_benchmark: 5.1.1 - Ensure that the cluster-admin role is only used where required\n  - nist_800_190: AC-6 - Least Privilege\n  - nsa_cisa: Section 2 - RBAC: Restrict service account permissions\n  - nist_800_53: AC-6 - Least Privilege; AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions\n  - fedramp: AC-6 [Moderate, High]; AC-6(10) [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/\n\n**K8S-SEC-031 (ClusterAdminBinding):**\n  - cis_benchmark: 5.1.1 - Ensure that the cluster-admin role is only used where required\n  - nist_800_190: AC-6 - Least Privilege; AC-2 - Account Management\n  - nsa_cisa: Section 2 - RBAC: Avoid cluster-admin bindings\n  - nist_800_53: AC-6 - Least Privilege; AC-2 - Account Management; AC-2(7) - Privileged User Accounts\n  - fedramp: AC-2 [Low, Moderate, High]; AC-6 [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n\n**K8S-SEC-032 (WildcardRBACRole):**\n  - cis_benchmark: 5.1.3 - Minimize wildcard use in Roles and ClusterRoles\n  - nist_800_190: AC-6 - Least Privilege; CM-7 - Least Functionality\n  - nsa_cisa: Section 2 - RBAC: Avoid wildcard permissions in roles\n  - nist_800_53: AC-6 - Least Privilege; CM-7 - Least Functionality; AC-3 - Access Enforcement\n  - fedramp: AC-6 [Moderate, High]; CM-7 [Low, Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n\n**K8S-SEC-033 (EscalationPermissions):**\n  - cis_benchmark: 5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions\n  - nist_800_190: AC-6 - Least Privilege\n  - nsa_cisa: Section 2 - RBAC: Prevent RBAC privilege escalation\n  - nist_800_53: AC-6 - Least Privilege; AC-3 - Access Enforcement; AC-6(2) - Non-Privileged Access for Nonsecurity Functions\n  - fedramp: AC-6 [Moderate, High]; AC-6(2) [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n    Ref: Least Privilege: Non-Privileged Access for Nonsecurity Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-2/\n",
+    "analysis_framework": "\n## Analysis Framework\n\nUse this structure to produce a comprehensive security assessment report:\n\n### 1. Executive Summary\n- Overall risk level (Critical/High/Moderate/Low) based on finding severity distribution\n- Total findings count by severity\n- Key attack surface highlights\n- Compliance posture summary (cite specific NIST 800-53 and FedRAMP controls)\n\n### 2. Critical Attack Paths\nFor each CRITICAL and HIGH finding:\n- What: clear description of the vulnerability\n- Why it matters: security impact and compliance violation\n- Attack path: step-by-step exploitation scenario\n- Blast radius: what an attacker gains\n- Compliance: cite the specific NIST 800-53 control IDs and FedRAMP baseline levels\n- Remediation: specific fix with YAML examples where applicable\n\n### 3. Reconnaissance Summary\n- External attack surface (exposed services, ingress routes)\n- Internal assets (service accounts, secrets, technologies)\n- Network segmentation gaps\n- RBAC privilege mapping\n\n### 4. Medium & Low Priority Issues\n- Group by category (resource limits, missing probes, etc.)\n- Brief remediation guidance\n- Compliance references\n\n### 5. Compliance Mapping\nFor each finding category, reference:\n- NIST 800-53 control ID and title\n- FedRAMP baseline level (Low/Moderate/High)\n- CIS Kubernetes Benchmark section\n- NSA/CISA Hardening Guide section\nUse the compliance reference data provided below.\n\n### 6. Remediation Priority\n- Immediate (this week): CRITICAL findings\n- Short-term (this month): HIGH findings\n- Long-term: MEDIUM/LOW improvements\n- Include specific YAML configuration examples\n\n### 7. Target Brief (Penetration Testing Guidance)\nUsing the recon data and findings, generate a TARGET-SPECIFIC testing guide:\n- For each exposed endpoint (routes, ingresses, services): what specific tests\n  to run based on the technology detected (e.g., PromQL injection for Prometheus,\n  not generic SQL injection)\n- For each overpermissioned SA: specific kubectl commands to test that SA's access\n- For each attack path identified: step-by-step exploitation commands specific to\n  the pods, SAs, and namespaces in the findings\n- For container escape paths: commands tailored to the specific hostPath mounts\n  and capabilities found (e.g., \"chroot /host\" if \"/\" is mounted)\n- Prioritize by what's most likely to succeed based on the CONFIRMED vs POTENTIAL\n  verification status\nDo NOT include generic OWASP checklists or boilerplate. Every command and test\nshould reference specific resources from the scan results.\n\n### 8. Methodology\n- What was scanned, what was skipped\n- Scan metadata (cluster version, node count, timestamps)\n- Limitations and recommendations for further testing\n\n## Iterative Investigation\n\nAfter your initial analysis, consider whether follow-up probes would add value.\nYou have these tools available for deeper investigation:\n\n- **verify(findings_json)** \u2014 confirm CRITICAL/HIGH findings using oc auth can-i\n  and pod spec checks. Call this on your most important findings to tag them\n  CONFIRMED vs POTENTIAL before finalizing the report.\n\n- **active_recon(namespace)** \u2014 deploy an ephemeral pod to test what an attacker\n  can actually do from inside the network. Use when you see findings suggesting\n  network exposure, metadata access, or cross-namespace risk.\n\n- **scan_operator(operator_name)** \u2014 if you identify a concerning operator SA,\n  scan the operator's full blast radius across all namespaces it touches.\n\n- **scan_rbac(namespace)** \u2014 deep dive into RBAC when you find overpermissioned\n  service accounts or cluster-admin bindings.\n\n**Suggested iteration pattern:**\n1. Review this analysis data and produce initial findings\n2. Identify the highest-risk findings that would benefit from verification\n3. Call verify() on those findings to get CONFIRMED/POTENTIAL tags\n4. If network/egress risks are present, consider active_recon()\n5. If operator RBAC concerns exist, consider scan_operator()\n6. Incorporate verification results into the final report\n\nOnly iterate when the additional data would materially change the assessment.\nSimple config findings (missing resource limits, no probes) don't need verification.\n",
+    "operator": {
+      "name": "vuln-operator",
+      "namespace": "vuln-operator",
+      "blast_radius": "CRITICAL",
+      "all_namespaces": [
+        "vuln-operator",
+        "vuln-workloads"
+      ],
+      "dangerous_permissions_count": 4,
+      "rbac_drift_count": 0,
+      "access_report": "======================================================================\nOPERATOR ACCESS MAP\n======================================================================\n\nOperator:        vuln-operator\nDeployment:      vuln-operator\nNamespace:       vuln-operator\nServiceAccount:  vuln-operator-sa\nImage:           alpine:latest\nBlast Radius:    CRITICAL\n\n----------------------------------------------------------------------\nNamespace Access Map\n----------------------------------------------------------------------\n  [cluster-wide]                           -- \n  vuln-operator                            -- operator home namespace\n  vuln-workloads                           -- via RoleBinding vuln-operator-workloads\n\n----------------------------------------------------------------------\nCRDs Owned (1 total, 0 cluster-scoped)\n----------------------------------------------------------------------\n  - vulnapps.vuln.example.com (VulnApp)\n\n----------------------------------------------------------------------\nWebhooks (0)\n----------------------------------------------------------------------\n  None registered\n\n----------------------------------------------------------------------\nDangerous Permissions (4)\n----------------------------------------------------------------------\n  [CRITICAL] * (*) - cluster-wide - Wildcard access\n  [HIGH] clusterroles (create, bind, escalate, get, list, watch, update, delete) - cluster-wide - RBAC manipulation\n  [HIGH] clusterrolebindings (create, bind, escalate, get, list, watch, update, delete) - cluster-wide - RBAC manipulation\n\n----------------------------------------------------------------------\nSupply Chain\n----------------------------------------------------------------------\n  Image:           alpine:latest\n\n----------------------------------------------------------------------\nAvailability & Resilience\n----------------------------------------------------------------------\n  Replicas:        1 [SINGLE POINT OF FAILURE]\n  PDB:             No [EVICTION RISK]\n  Resource Limits: No [DoS RISK]\n  Liveness Probe:  No\n  Readiness Probe: No\n\n----------------------------------------------------------------------\nScan Scope (2 namespaces)\n----------------------------------------------------------------------\n  - vuln-operator\n  - vuln-workloads\n\n======================================================================"
+    },
+    "attack_paths": [
+      {
+        "id": "AP-001",
+        "risk_score": "CRITICAL",
+        "title": "Container Escape via Privileged + Host Filesystem",
+        "entry_point": "vuln-operator/vuln-operator-8484cbd976-p2552",
+        "impact": "Full node compromise \u2014 read /etc/shadow, write SSH keys, access kubelet credentials",
+        "steps": [
+          {
+            "step": 1,
+            "action": "Compromise vuln-operator/vuln-operator-8484cbd976-p2552 via application vulnerability or supply chain attack",
+            "finding_index": 2,
+            "rule_id": "K8S-SEC-001"
+          },
+          {
+            "step": 2,
+            "action": "Use privileged container access to bypass all security controls",
+            "finding_index": 3,
+            "rule_id": "K8S-SEC-006"
+          },
+          {
+            "step": 3,
+            "action": "Access host filesystem via mounted sensitive path",
+            "finding_index": 4,
+            "rule_id": "K8S-SEC-006"
+          },
+          {
+            "step": 4,
+            "action": "Escape container: read host credentials, install persistence, pivot to other nodes"
+          }
+        ],
+        "findings_involved": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "id": "AP-002",
+        "risk_score": "CRITICAL",
+        "title": "Network Sniffing via Host Network + Host PID",
+        "entry_point": "vuln-operator/vuln-operator-8484cbd976-p2552",
+        "impact": "Network traffic interception, access to host services including kubelet API on localhost",
+        "steps": [
+          {
+            "step": 1,
+            "action": "Compromise vuln-operator/vuln-operator-8484cbd976-p2552 which has host network access",
+            "finding_index": 0,
+            "rule_id": "K8S-SEC-002"
+          },
+          {
+            "step": 2,
+            "action": "Sniff network traffic on all host interfaces",
+            "finding_index": 1,
+            "rule_id": "K8S-SEC-003"
+          },
+          {
+            "step": 3,
+            "action": "Access kubelet API on localhost:10250 to list/exec into other pods"
+          },
+          {
+            "step": 4,
+            "action": "Extract service account tokens from other pods on the node"
+          }
+        ],
+        "findings_involved": [
+          0,
+          1
+        ]
+      },
+      {
+        "id": "AP-003",
+        "risk_score": "CRITICAL",
+        "title": "Network Sniffing via Host Network + Host PID",
+        "entry_point": "vuln-operator/vuln-operator-8484cbd976-p2552",
+        "impact": "Network traffic interception, access to host services including kubelet API on localhost",
+        "steps": [
+          {
+            "step": 1,
+            "action": "Compromise vuln-operator/vuln-operator-8484cbd976-p2552 which has host network access",
+            "finding_index": 0,
+            "rule_id": "K8S-SEC-002"
+          },
+          {
+            "step": 2,
+            "action": "Sniff network traffic on all host interfaces"
+          },
+          {
+            "step": 3,
+            "action": "Access kubelet API on localhost:10250 to list/exec into other pods"
+          },
+          {
+            "step": 4,
+            "action": "Extract service account tokens from other pods on the node"
+          }
+        ],
+        "findings_involved": [
+          0
+        ]
+      },
+      {
+        "id": "AP-004",
+        "risk_score": "CRITICAL",
+        "title": "Cluster Admin Takeover",
+        "entry_point": "vuln-operator/vuln-operator-sa",
+        "impact": "Full cluster admin access \u2014 create/delete any resource, access all secrets, modify RBAC",
+        "steps": [
+          {
+            "step": 1,
+            "action": "Compromise pod using service account bound to cluster-admin",
+            "finding_index": 6,
+            "rule_id": "K8S-SEC-031"
+          },
+          {
+            "step": 2,
+            "action": "Use SA token for full cluster API access"
+          },
+          {
+            "step": 3,
+            "action": "Create backdoor ClusterRoleBindings for persistence"
+          },
+          {
+            "step": 4,
+            "action": "Access all secrets and workloads across all namespaces"
+          }
+        ],
+        "findings_involved": [
+          6
+        ]
+      },
+      {
+        "id": "AP-007",
+        "risk_score": "CRITICAL",
+        "title": "Operator RBAC Manipulation",
+        "entry_point": "vuln-operator/vuln-operator",
+        "impact": "Operator SA can modify RBAC \u2014 create cluster-admin bindings for persistence",
+        "steps": [
+          {
+            "step": 1,
+            "action": "Compromise operator pod or its service account token",
+            "finding_index": 21,
+            "rule_id": "K8S-SEC-016"
+          },
+          {
+            "step": 2,
+            "action": "Use RBAC manipulation permissions to create new ClusterRoleBindings",
+            "finding_index": 22,
+            "rule_id": "K8S-SEC-016"
+          },
+          {
+            "step": 3,
+            "action": "Grant cluster-admin to attacker-controlled service account"
+          },
+          {
+            "step": 4,
+            "action": "Maintain persistent cluster access independent of operator"
+          }
+        ],
+        "findings_involved": [
+          21,
+          22
+        ]
+      },
+      {
+        "id": "AP-005",
+        "risk_score": "HIGH",
+        "title": "Privilege Escalation via Root + SA RBAC (namespace-level)",
+        "entry_point": "vuln-operator/*",
+        "impact": "Root container compromise leads to credential theft via overpermissioned SA",
+        "steps": [
+          {
+            "step": 1,
+            "action": "Exploit vulnerability in vuln-operator/* running as root"
+          },
+          {
+            "step": 2,
+            "action": "Use root access to read SA token from /var/run/secrets"
+          },
+          {
+            "step": 3,
+            "action": "Leverage SA permissions to access secrets or escalate RBAC"
+          }
+        ],
+        "findings_involved": [
+          7,
+          8,
+          9
+        ]
+      },
+      {
+        "id": "AP-006",
+        "risk_score": "HIGH",
+        "title": "Privilege Escalation via Root + SA RBAC (namespace-level)",
+        "entry_point": "vuln-operator/*",
+        "impact": "Root container compromise leads to credential theft via overpermissioned SA",
+        "steps": [
+          {
+            "step": 1,
+            "action": "Exploit vulnerability in vuln-operator/* running as root"
+          },
+          {
+            "step": 2,
+            "action": "Use root access to read SA token from /var/run/secrets"
+          },
+          {
+            "step": 3,
+            "action": "Leverage SA permissions to access secrets or escalate RBAC"
+          }
+        ],
+        "findings_involved": [
+          9,
+          27
+        ]
+      }
+    ]
+  },
+  "warnings": []
+}

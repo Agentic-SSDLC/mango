@@ -85,3 +85,7 @@ security-*.md
 test-*.sarif
 test-*.md
 test-*.txt
+tests/fixtures/clusterroles.json
+tests/fixtures/clusterrolebindings.json
+tests/fixtures/rolebindings.json
+tests/fixtures/all_deployments.json
