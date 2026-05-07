@@ -318,6 +318,85 @@ COMPLIANCE_MAP = {
         "nist_800_53": ["AC-3 - Access Enforcement", "AC-6 - Least Privilege"],
         "fedramp": ["AC-3 [Low, Moderate, High]", "AC-6 [Moderate, High]"],
     },
+    "K8S-SEC-040": {
+        "cis_benchmark": ["5.2.1 - Minimize the admission of privileged containers"],
+        "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions",
+            "CM-7 - Least Functionality",
+        ],
+        "nsa_cisa": [
+            "Section 3 - Pod Security: Operators should not create privileged pods from user-controlled CR input"
+        ],
+        "fedramp": ["AC-6 [Moderate, High]", "AC-6(10) [Moderate, High]", "CM-7 [Moderate, High]"],
+    },
+    "K8S-SEC-041": {
+        "cis_benchmark": ["5.5.1 - Configure Image Provenance using ImagePolicyWebhook"],
+        "nist_800_53": [
+            "SI-7 - Software, Firmware, and Information Integrity",
+            "SA-10 - Developer Configuration Management",
+        ],
+        "nsa_cisa": ["Section 4 - Supply Chain: Verify container images"],
+        "fedramp": ["SI-7 [Moderate, High]", "SA-10 [Moderate, High]"],
+    },
+    "K8S-SEC-042": {
+        "cis_benchmark": [],
+        "nist_800_53": [
+            "AC-3 - Access Enforcement",
+            "AC-6 - Least Privilege",
+            "SI-7 - Software, Firmware, and Information Integrity",
+        ],
+        "nsa_cisa": ["Section 3 - Pod Security: Restrict command execution through CRDs"],
+        "fedramp": ["AC-3 [Low, Moderate, High]", "SI-7 [Moderate, High]"],
+    },
+    "K8S-SEC-043": {
+        "cis_benchmark": ["5.2.13 - Minimize the admission of containers with host path volumes"],
+        "nist_800_53": ["SC-4 - Information in Shared System Resources", "SC-39 - Process Isolation"],
+        "nsa_cisa": ["Section 3 - Pod Security: Restrict hostPath volume mounts via CRDs"],
+        "fedramp": ["SC-4 [Moderate, High]", "AC-3 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-044": {
+        "cis_benchmark": [],
+        "nist_800_53": ["AC-6 - Least Privilege", "AC-3 - Access Enforcement"],
+        "nsa_cisa": ["Section 2 - RBAC: Prevent SA impersonation via CRDs"],
+        "fedramp": ["AC-6 [Moderate, High]", "AC-3 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-045": {
+        "cis_benchmark": [],
+        "nist_800_53": [
+            "CM-3 - Configuration Change Control",
+            "CM-5 - Access Restrictions for Change",
+            "AC-3 - Access Enforcement",
+        ],
+        "nsa_cisa": ["Section 2 - RBAC: Restrict access to operator configuration"],
+        "fedramp": ["CM-3 [Moderate, High]", "CM-5 [Moderate, High]"],
+    },
+    "K8S-SEC-046": {
+        "cis_benchmark": [],
+        "nist_800_53": [
+            "SC-28 - Protection of Information at Rest",
+            "AC-3 - Access Enforcement",
+            "IA-5 - Authenticator Management",
+        ],
+        "nsa_cisa": ["Section 2 - Secrets: Restrict who can modify operator secrets"],
+        "fedramp": ["SC-28 [Moderate, High]", "AC-3 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-047": {
+        "cis_benchmark": [],
+        "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions",
+            "AC-3 - Access Enforcement",
+        ],
+        "nsa_cisa": ["Section 2 - RBAC: Exposed pods should not have CRD manipulation permissions"],
+        "fedramp": ["AC-6 [Moderate, High]", "AC-6(10) [Moderate, High]"],
+    },
+    "K8S-SEC-048": {
+        "cis_benchmark": [],
+        "nist_800_53": ["CM-5 - Access Restrictions for Change", "AC-3 - Access Enforcement"],
+        "nsa_cisa": ["Section 2 - RBAC: Exposed pods should not have operator config modification permissions"],
+        "fedramp": ["CM-5 [Moderate, High]", "AC-3 [Low, Moderate, High]"],
+    },
 }
 
 # Offline reference for compliance controls — title, description, and documentation URL

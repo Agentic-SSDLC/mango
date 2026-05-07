@@ -94,6 +94,55 @@ ATTACK_PATH_TEMPLATES = [
             "Pivot from cluster to cloud infrastructure",
         ],
     },
+    {
+        "name": "Exposed Pod to CR Privilege Escalation",
+        "requires_any_combo": [("K8S-SEC-047", "K8S-SEC-040"), ("K8S-SEC-047", "K8S-SEC-031")],
+        "risk": "CRITICAL",
+        "impact": "External attacker escalates to operator-level privileges via CR creation — full cluster compromise if operator has cluster-admin",
+        "steps_template": [
+            "Compromise externally-exposed pod {pod} via web vulnerability or service exploit",
+            "Extract mounted SA token from /var/run/secrets/kubernetes.io/serviceaccount/token",
+            "Use SA token to create malicious CR for the operator's CRD",
+            "Operator reconciles CR with its elevated SA, creating privileged resources",
+            "Attacker gains operator-level access — container escape or cluster-admin",
+        ],
+    },
+    {
+        "name": "CR-Driven Container Escape",
+        "requires_any_combo": [("K8S-SEC-040", "K8S-SEC-001"), ("K8S-SEC-043", "K8S-SEC-006")],
+        "risk": "CRITICAL",
+        "impact": "CR creation triggers operator to deploy privileged pod with host access — node compromise",
+        "steps_template": [
+            "Create CR with security-sensitive fields (privileged, hostPath)",
+            "Operator creates pod with requested security settings using its elevated SA",
+            "Privileged pod escapes container isolation",
+            "Attacker gains root on the node via operator-mediated deployment",
+        ],
+    },
+    {
+        "name": "Operator Config Injection to RBAC Manipulation",
+        "requires_any_combo": [("K8S-SEC-045", "K8S-SEC-016"), ("K8S-SEC-046", "K8S-SEC-016")],
+        "risk": "CRITICAL",
+        "impact": "Attacker modifies operator config, operator modifies RBAC — persistent cluster access",
+        "steps_template": [
+            "Modify operator ConfigMap/Secret using compromised SA in {namespace}",
+            "Operator reads modified config and changes its behavior",
+            "Operator uses its RBAC manipulation permissions to create new bindings",
+            "Attacker achieves persistent cluster access through operator-mediated RBAC changes",
+        ],
+    },
+    {
+        "name": "Entrypoint to Operator SA Token Theft",
+        "requires_any_combo": [("K8S-SEC-047", "K8S-SEC-015")],
+        "risk": "CRITICAL",
+        "impact": "External attacker steals operator's elevated SA token — inherits all operator permissions",
+        "steps_template": [
+            "Compromise externally-exposed pod in operator namespace",
+            "Use pod exec access to connect to operator pod",
+            "Read operator SA token from /var/run/secrets/kubernetes.io/serviceaccount/token",
+            "Attacker inherits operator's full RBAC permissions including cluster-admin or wildcard access",
+        ],
+    },
 ]
 
 

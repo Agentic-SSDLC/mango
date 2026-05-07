@@ -58,7 +58,7 @@ def _get_pods_for_port_scan(namespace):
     return pods
 
 
-def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns_targets=None):
+def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns_targets=None, operator_info=None):
     """Deploy an ephemeral recon pod and run active checks from inside the cluster."""
     findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
     image = image or DEFAULT_RECON_IMAGE
@@ -281,6 +281,64 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
                             except (ValueError, IndexError):
                                 pass
 
+        # Operator-specific checks (9-11) -- only when operator_info is provided
+        num_checks = 8
+        if operator_info:
+            operator_ns = operator_info.get("namespace", "")
+            crds = operator_info.get("crds_owned", [])
+
+            # Check 9: CR creation permissions
+            if crds:
+                num_checks += 1
+                print(f"   [9/{num_checks + 2}] Testing CR creation permissions for operator CRDs...", file=sys.stderr)
+                for crd in crds:
+                    crd_name = crd.get("name", "")
+                    plural = crd_name.split(".")[0] if "." in crd_name else crd_name
+                    group = ".".join(crd_name.split(".")[1:]) if "." in crd_name else ""
+                    resource = f"{plural}.{group}" if group else plural
+
+                    rc, out = _exec_in_pod(
+                        pod_name,
+                        ns,
+                        [
+                            "sh",
+                            "-c",
+                            f"curl -sk https://kubernetes.default.svc/apis/{group}/v1alpha1/namespaces/{ns}/{plural} -o /dev/null -w '%{{http_code}}'",
+                        ],
+                        timeout=5,
+                    )
+                    from kubectl_recon.client import auth_can_i as _auth_can_i
+
+                    can_create = _auth_can_i("create", resource)
+                    if can_create:
+                        findings["CRITICAL"].append(
+                            f"🚨 {ns}/{pod_name}: Recon pod SA can CREATE {crd.get('kind', crd_name)} CRs "
+                            f"-- Direct escalation to operator SA ({operator_info.get('service_accounts', ['?'])[0]})"
+                        )
+
+            # Check 10: Operator config writability
+            num_checks += 1
+            print(f"   [10/{num_checks + 1}] Testing operator config writability...", file=sys.stderr)
+            from kubectl_recon.client import auth_can_i as _auth_can_i
+
+            if _auth_can_i("update", "configmaps", sa_namespace=ns):
+                findings["HIGH"].append(
+                    f"⚠️  {ns}/{pod_name}: Recon pod SA can modify ConfigMaps in operator namespace -- Config injection risk"
+                )
+            if _auth_can_i("update", "secrets", sa_namespace=ns):
+                findings["CRITICAL"].append(
+                    f"🚨 {ns}/{pod_name}: Recon pod SA can modify Secrets in operator namespace -- Credential injection risk"
+                )
+
+            # Check 11: Operator pod exec access
+            num_checks += 1
+            print(f"   [11/{num_checks}] Testing operator pod exec access...", file=sys.stderr)
+            if _auth_can_i("create", "pods/exec", sa_namespace=operator_ns):
+                findings["CRITICAL"].append(
+                    f"🚨 {ns}/{pod_name}: Recon pod SA can exec into pods in operator namespace '{operator_ns}' "
+                    f"-- Direct path to operator SA token theft"
+                )
+
     except Exception as e:
         print(f"   ❌ Active recon error: {e}", file=sys.stderr)
         return "", findings, f"Active recon error: {str(e)[:100]}"
@@ -291,10 +349,11 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
         else:
             print(f"   ⚠️  Could not delete pod '{pod_name}' in '{ns}' — clean up manually", file=sys.stderr)
 
+    num_checks = 11 if operator_info else 8
     total = sum(len(v) for v in findings.values())
     summary = "--- ACTIVE RECON RESULTS ---\n"
     summary += f"Pod: {pod_name} in {ns} (image: {image})\n"
-    summary += "Checks: 8 executed\n"
+    summary += f"Checks: {num_checks} executed\n"
     if total:
         summary += f"Found {total} active recon finding(s)\n"
     else:

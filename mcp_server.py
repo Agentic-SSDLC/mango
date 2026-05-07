@@ -858,6 +858,98 @@ def scan_operator(
 
 
 @mcp.tool()
+def test_operator_escalation(
+    operator_name: str,
+) -> str:
+    """Test operator-specific privilege escalation paths.
+
+    Analyzes the operator's CRD schemas for exploitable fields (image, command,
+    privileged, hostPath, serviceAccountName), maps exposed pods to their mounted
+    SAs, and traces whether those SAs can create CRs or modify operator config.
+
+    This is the operator-specific attack chain: compromise exposed pod -> use its
+    SA to create malicious CR -> operator acts with elevated privileges.
+
+    Use after scan_operator() identifies concerning RBAC or CRD patterns.
+    """
+    metadata = _collect_metadata(None, False)
+    warnings = []
+
+    operator_info = discover_operator(operator_name)
+    rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
+    operator_info["rbac"] = rbac
+    csv_data = get_csv_data(operator_name, None)
+    operator_info["crds_owned"] = discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
+    operator_info["operand_namespaces"] = discover_operand_namespaces(
+        operator_info["crds_owned"], operator_info["namespace"]
+    )
+    all_ns = {operator_info["namespace"]}
+    all_ns.update(operator_info["operand_namespaces"])
+    for rb in rbac.get("role_bindings", []):
+        all_ns.add(rb["namespace"])
+    operator_info["all_namespaces"] = sorted(all_ns)
+    operator_info["blast_radius"] = assess_blast_radius(
+        rbac, operator_info["crds_owned"], {}, operator_info["operand_namespaces"]
+    )
+
+    from kubectl_recon.scanners.operator_exploit import (
+        analyze_crd_schema,
+        check_operator_config_injection,
+        map_exposed_entrypoints,
+        run_operator_exploit_analysis,
+        trace_sa_permissions,
+    )
+
+    findings = run_operator_exploit_analysis(operator_info)
+    entrypoints = map_exposed_entrypoints(operator_info["all_namespaces"])
+
+    crd_schemas = {}
+    for crd in operator_info.get("crds_owned", []):
+        exploitable = analyze_crd_schema(crd["name"])
+        if exploitable:
+            crd_schemas[crd.get("kind", crd["name"])] = exploitable
+
+    sa_traces = []
+    for ep in entrypoints:
+        perms = trace_sa_permissions(ep["sa"], ep["sa_namespace"], operator_info)
+        if any(p["can_do"] for p in perms):
+            sa_traces.append(
+                {
+                    "pod": f"{ep['namespace']}/{ep['pod']}",
+                    "sa": ep["sa"],
+                    "exposure": f"{ep['exposure_type']} ({ep['endpoint']})",
+                    "permissions": [p for p in perms if p["can_do"]],
+                }
+            )
+
+    config_injection = check_operator_config_injection(operator_info)
+
+    total = sum(len(v) for v in findings.values())
+
+    data = {
+        "operator": operator_name,
+        "namespace": operator_info["namespace"],
+        "blast_radius": operator_info.get("blast_radius", "UNKNOWN"),
+        "operator_sa": operator_info.get("service_accounts", ["unknown"])[0],
+        "total_findings": total,
+        "findings_by_severity": {sev: len(v) for sev, v in findings.items() if v},
+        "exploitable_crd_fields": crd_schemas,
+        "exposed_sa_escalation_paths": sa_traces,
+        "config_injection_risks": config_injection,
+        "entrypoints": [
+            {
+                "pod": f"{ep['namespace']}/{ep['pod']}",
+                "sa": ep["sa"],
+                "exposure": f"{ep['exposure_type']} ({ep['endpoint']})",
+            }
+            for ep in entrypoints
+        ],
+    }
+
+    return _make_envelope("test_operator_escalation", data, metadata, warnings)
+
+
+@mcp.tool()
 def active_recon(
     namespace: str | None = None,
     image: str | None = None,
