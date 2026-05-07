@@ -19,10 +19,12 @@ kubectl-recon/
 │   ├── README.md                  # Documentation index
 │   ├── USAGE_EXAMPLES.md          # Common workflows and patterns
 │   ├── POD_SECURITY_SCAN.md       # Pod security checks reference
+│   ├── OPERATOR_SCANNING.md       # Operator-aware scanning guide
+│   ├── ACTIVE_RECON.md            # In-cluster active reconnaissance
+│   ├── AGENTIC_TESTING.md         # Verification, attack paths, MCP workflows
 │   ├── RECON_MODE.md              # Penetration testing recon guide
-│   ├── VERBOSE_MODE_EXAMPLE.md    # Verbose mode usage
-│   ├── OUTPUT_TRUNCATION.md       # Output control guide
-│   └── SARIF_OUTPUT.md            # CI/CD integration with SARIF
+│   ├── SARIF_OUTPUT.md            # CI/CD integration with SARIF
+│   └── PERFORMANCE_OPTIMIZATION.md # Large cluster tuning
 │
 └── examples/                      # CI/CD integration examples
     ├── README.md                  # Examples documentation
@@ -52,8 +54,6 @@ Detailed documentation organized by feature and use case. Each file focuses on a
 - **USAGE_EXAMPLES.md** - Real-world usage patterns and workflows
 - **POD_SECURITY_SCAN.md** - Complete reference of 40+ pod security checks
 - **RECON_MODE.md** - Penetration testing reconnaissance guide
-- **VERBOSE_MODE_EXAMPLE.md** - Enhanced offline reporting examples
-- **OUTPUT_TRUNCATION.md** - Understanding and controlling output
 - **SARIF_OUTPUT.md** - SARIF format and CI/CD platform integration
 
 ### examples/
@@ -112,7 +112,6 @@ Path:
 
 Focus on:
 1. [docs/POD_SECURITY_SCAN.md](docs/POD_SECURITY_SCAN.md) - What gets checked
-3. [docs/VERBOSE_MODE_EXAMPLE.md](docs/VERBOSE_MODE_EXAMPLE.md) - Get details
 
 ### For Penetration Testers
 

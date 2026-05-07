@@ -1,56 +1,26 @@
 # kubectl-recon Documentation
 
-Comprehensive documentation for kubectl-recon — OpenShift/Kubernetes security scanner for pentesters, security auditors, and DevSecOps teams.
+OpenShift/Kubernetes security scanner for pentesters, security auditors, and DevSecOps teams.
 
-## Getting Started
+## Guides
 
-- [Main README](../README.md) - Overview, quick start, and basic usage
-- [Usage Examples](USAGE_EXAMPLES.md) - Common workflows and usage patterns
-
-## Feature Guides
-
-### Scanning
-
-- [Pod Security Scan](POD_SECURITY_SCAN.md) - 40+ pod security checks explained
-- [Recon Mode](RECON_MODE.md) - Penetration testing reconnaissance
-- [Verbose Mode](VERBOSE_MODE_EXAMPLE.md) - Enhanced offline reporting with compliance context
-- [Agentic Testing](AGENTIC_TESTING.md) - Verification, attack paths, iterative workflows, MCP tools
-
-### Output & Integration
-
-- [SARIF Output](SARIF_OUTPUT.md) - CI/CD integration with GitHub, GitLab, Azure DevOps
-- [Output Truncation](OUTPUT_TRUNCATION.md) - Understanding and controlling output
-- [Example Workflows](../examples/) - Ready-to-use CI/CD configurations
-
-### Performance
-
-- [Performance Optimization](PERFORMANCE_OPTIMIZATION.md) - Tuning for large cluster scans
+- [Usage Examples](USAGE_EXAMPLES.md) — common workflows and command patterns
+- [Pod Security Scan](POD_SECURITY_SCAN.md) — 40+ pod security checks reference
+- [Operator Scanning](OPERATOR_SCANNING.md) — scan operators across all their namespaces
+- [Active Recon](ACTIVE_RECON.md) — deploy ephemeral pod for internal probing
+- [Agentic Testing](AGENTIC_TESTING.md) — verification, attack paths, iterative MCP workflows
+- [Recon Mode](RECON_MODE.md) — pentesting reconnaissance report
+- [SARIF Output](SARIF_OUTPUT.md) — CI/CD integration with GitHub, GitLab, Azure DevOps
+- [Performance Optimization](PERFORMANCE_OPTIMIZATION.md) — tuning for large cluster scans
 
 ## Quick Reference
 
 ```bash
-# Default scan (all checks, AI analysis if API key set)
-oc recon -n production -o report --format all
-
-# Offline (no AI)
-oc recon -n production --offline-only -o report --format all
-
-# Operator scanning
-oc recon --operator cluster-monitoring-operator --offline-only
-
-# Active recon (deploys ephemeral pod)
-oc recon -n production --active-recon --offline-only
-
-# Specific checks only
-oc recon -n production --checks pods,rbac --offline-only
-
-# Pipeline gate
-oc recon -n production --offline-only --fail-on CRITICAL
+oc recon -n production -o report --format all       # scan namespace
+oc recon --operator cluster-monitoring-operator      # scan operator
+oc recon -n production --active-recon                # active recon
+oc recon -n production --verify --attack-paths       # agentic analysis
+oc recon -n production --recon -o recon.md           # pentest recon
+oc recon -n production --fail-on CRITICAL            # pipeline gate
+oc recon -n production --format json | jq .summary   # JSON to stdout
 ```
-
-## Additional Resources
-
-- [OpenShift Security Best Practices](https://docs.openshift.com/container-platform/latest/security/index.html)
-- [Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/)
-- [RBAC Documentation](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)
-- [SARIF Specification](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)

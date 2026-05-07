@@ -32,7 +32,7 @@ oc recon -n production --recon --full-output -o full-recon.txt
 oc recon -n my-namespace --recon --no-cluster-scope
 ```
 
-**Note:** By default, lists are truncated (10 service accounts, 15 secrets, etc.) for readability. Use `--full-output` to see everything. [Learn more →](OUTPUT_TRUNCATION.md)
+**Note:** By default, lists are truncated (10 service accounts, 15 secrets, etc.) for readability. Use `--full-output` to see everything.
 
 ## What Gets Gathered
 
