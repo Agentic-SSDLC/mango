@@ -1,117 +1,121 @@
 {
-    "apiVersion": "apiextensions.k8s.io/v1",
-    "kind": "CustomResourceDefinition",
-    "metadata": {
-        "annotations": {
-            "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"apiextensions.k8s.io/v1\",\"kind\":\"CustomResourceDefinition\",\"metadata\":{\"annotations\":{},\"labels\":{\"operators.coreos.com/vuln-operator.vuln-operator\":\"\"},\"name\":\"vulnapps.vuln.example.com\"},\"spec\":{\"group\":\"vuln.example.com\",\"names\":{\"kind\":\"VulnApp\",\"listKind\":\"VulnAppList\",\"plural\":\"vulnapps\",\"shortNames\":[\"va\"],\"singular\":\"vulnapp\"},\"scope\":\"Namespaced\",\"versions\":[{\"additionalPrinterColumns\":[{\"jsonPath\":\".status.phase\",\"name\":\"Phase\",\"type\":\"string\"}],\"name\":\"v1alpha1\",\"schema\":{\"openAPIV3Schema\":{\"properties\":{\"spec\":{\"properties\":{\"command\":{\"type\":\"string\"},\"image\":{\"type\":\"string\"},\"mountHostPath\":{\"description\":\"Host path to mount in created pods (escalation path)\",\"type\":\"string\"},\"privileged\":{\"description\":\"If true, operator creates privileged pods (escalation path)\",\"type\":\"boolean\"},\"replicas\":{\"type\":\"integer\"}},\"type\":\"object\"},\"status\":{\"properties\":{\"message\":{\"type\":\"string\"},\"phase\":{\"type\":\"string\"}},\"type\":\"object\"}},\"type\":\"object\"}},\"served\":true,\"storage\":true}]}}\n"
-        },
-        "creationTimestamp": "2026-05-07T13:22:55Z",
-        "generation": 1,
-        "labels": {
-            "operators.coreos.com/vuln-operator.vuln-operator": ""
-        },
-        "name": "vulnapps.vuln.example.com",
-        "resourceVersion": "22426",
-        "uid": "4b9f913b-9117-47d7-8761-e9eefa78ef88"
-    },
-    "spec": {
-        "conversion": {
-            "strategy": "None"
-        },
-        "group": "vuln.example.com",
-        "names": {
-            "kind": "VulnApp",
-            "listKind": "VulnAppList",
-            "plural": "vulnapps",
-            "shortNames": [
-                "va"
-            ],
-            "singular": "vulnapp"
-        },
-        "scope": "Namespaced",
-        "versions": [
-            {
-                "additionalPrinterColumns": [
+    "items": [
+        {
+            "apiVersion": "apiextensions.k8s.io/v1",
+            "kind": "CustomResourceDefinition",
+            "metadata": {
+                "annotations": {
+                    "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"apiextensions.k8s.io/v1\",\"kind\":\"CustomResourceDefinition\",\"metadata\":{\"annotations\":{},\"labels\":{\"operators.coreos.com/vuln-operator.vuln-operator\":\"\"},\"name\":\"vulnapps.vuln.example.com\"},\"spec\":{\"group\":\"vuln.example.com\",\"names\":{\"kind\":\"VulnApp\",\"listKind\":\"VulnAppList\",\"plural\":\"vulnapps\",\"shortNames\":[\"va\"],\"singular\":\"vulnapp\"},\"scope\":\"Namespaced\",\"versions\":[{\"additionalPrinterColumns\":[{\"jsonPath\":\".status.phase\",\"name\":\"Phase\",\"type\":\"string\"}],\"name\":\"v1alpha1\",\"schema\":{\"openAPIV3Schema\":{\"properties\":{\"spec\":{\"properties\":{\"command\":{\"type\":\"string\"},\"image\":{\"type\":\"string\"},\"mountHostPath\":{\"description\":\"Host path to mount in created pods (escalation path)\",\"type\":\"string\"},\"privileged\":{\"description\":\"If true, operator creates privileged pods (escalation path)\",\"type\":\"boolean\"},\"replicas\":{\"type\":\"integer\"}},\"type\":\"object\"},\"status\":{\"properties\":{\"message\":{\"type\":\"string\"},\"phase\":{\"type\":\"string\"}},\"type\":\"object\"}},\"type\":\"object\"}},\"served\":true,\"storage\":true}]}}\n"
+                },
+                "creationTimestamp": "2026-05-07T13:22:55Z",
+                "generation": 1,
+                "labels": {
+                    "operators.coreos.com/vuln-operator.vuln-operator": ""
+                },
+                "name": "vulnapps.vuln.example.com",
+                "resourceVersion": "22426",
+                "uid": "4b9f913b-9117-47d7-8761-e9eefa78ef88"
+            },
+            "spec": {
+                "conversion": {
+                    "strategy": "None"
+                },
+                "group": "vuln.example.com",
+                "names": {
+                    "kind": "VulnApp",
+                    "listKind": "VulnAppList",
+                    "plural": "vulnapps",
+                    "shortNames": [
+                        "va"
+                    ],
+                    "singular": "vulnapp"
+                },
+                "scope": "Namespaced",
+                "versions": [
                     {
-                        "jsonPath": ".status.phase",
-                        "name": "Phase",
-                        "type": "string"
-                    }
-                ],
-                "name": "v1alpha1",
-                "schema": {
-                    "openAPIV3Schema": {
-                        "properties": {
-                            "spec": {
+                        "additionalPrinterColumns": [
+                            {
+                                "jsonPath": ".status.phase",
+                                "name": "Phase",
+                                "type": "string"
+                            }
+                        ],
+                        "name": "v1alpha1",
+                        "schema": {
+                            "openAPIV3Schema": {
                                 "properties": {
-                                    "command": {
-                                        "type": "string"
+                                    "spec": {
+                                        "properties": {
+                                            "command": {
+                                                "type": "string"
+                                            },
+                                            "image": {
+                                                "type": "string"
+                                            },
+                                            "mountHostPath": {
+                                                "description": "Host path to mount in created pods (escalation path)",
+                                                "type": "string"
+                                            },
+                                            "privileged": {
+                                                "description": "If true, operator creates privileged pods (escalation path)",
+                                                "type": "boolean"
+                                            },
+                                            "replicas": {
+                                                "type": "integer"
+                                            }
+                                        },
+                                        "type": "object"
                                     },
-                                    "image": {
-                                        "type": "string"
-                                    },
-                                    "mountHostPath": {
-                                        "description": "Host path to mount in created pods (escalation path)",
-                                        "type": "string"
-                                    },
-                                    "privileged": {
-                                        "description": "If true, operator creates privileged pods (escalation path)",
-                                        "type": "boolean"
-                                    },
-                                    "replicas": {
-                                        "type": "integer"
-                                    }
-                                },
-                                "type": "object"
-                            },
-                            "status": {
-                                "properties": {
-                                    "message": {
-                                        "type": "string"
-                                    },
-                                    "phase": {
-                                        "type": "string"
+                                    "status": {
+                                        "properties": {
+                                            "message": {
+                                                "type": "string"
+                                            },
+                                            "phase": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "type": "object"
                                     }
                                 },
                                 "type": "object"
                             }
                         },
-                        "type": "object"
+                        "served": true,
+                        "storage": true
                     }
-                },
-                "served": true,
-                "storage": true
-            }
-        ]
-    },
-    "status": {
-        "acceptedNames": {
-            "kind": "VulnApp",
-            "listKind": "VulnAppList",
-            "plural": "vulnapps",
-            "shortNames": [
-                "va"
-            ],
-            "singular": "vulnapp"
-        },
-        "conditions": [
-            {
-                "lastTransitionTime": "2026-05-07T13:22:55Z",
-                "message": "no conflicts found",
-                "reason": "NoConflicts",
-                "status": "True",
-                "type": "NamesAccepted"
+                ]
             },
-            {
-                "lastTransitionTime": "2026-05-07T13:22:55Z",
-                "message": "the initial names have been accepted",
-                "reason": "InitialNamesAccepted",
-                "status": "True",
-                "type": "Established"
+            "status": {
+                "acceptedNames": {
+                    "kind": "VulnApp",
+                    "listKind": "VulnAppList",
+                    "plural": "vulnapps",
+                    "shortNames": [
+                        "va"
+                    ],
+                    "singular": "vulnapp"
+                },
+                "conditions": [
+                    {
+                        "lastTransitionTime": "2026-05-07T13:22:55Z",
+                        "message": "no conflicts found",
+                        "reason": "NoConflicts",
+                        "status": "True",
+                        "type": "NamesAccepted"
+                    },
+                    {
+                        "lastTransitionTime": "2026-05-07T13:22:55Z",
+                        "message": "the initial names have been accepted",
+                        "reason": "InitialNamesAccepted",
+                        "status": "True",
+                        "type": "Established"
+                    }
+                ],
+                "storedVersions": [
+                    "v1alpha1"
+                ]
             }
-        ],
-        "storedVersions": [
-            "v1alpha1"
-        ]
-    }
+        }
+    ]
 }

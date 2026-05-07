@@ -146,6 +146,8 @@ def _route_get(resource, namespace, all_ns, cmd_str, cmd=None):
         return _load_fixture("vuln_operator_namespace.json")
     if "namespace" in resource and "vuln-workloads" in cmd_str:
         return _load_fixture("vuln_workloads_namespace.json")
+    if ("crd" in resource or "customresourcedefinition" in resource) and "vulnapps" in cmd_str:
+        return _load_fixture("vuln_crd_schema.json")
     if "crd" in resource or "customresourcedefinition" in resource:
         return _load_fixture("vuln_crd.json")
 

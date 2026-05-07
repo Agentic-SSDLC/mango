@@ -390,6 +390,14 @@ def generate_operator_findings(operator_info):
         if not avail.get("has_readiness_probe"):
             findings["LOW"].append(f"ℹ️  {op_id}: Operator has no readiness probe - May receive traffic before ready")
 
+    # Operator exploitation analysis (CR escalation, exposed SA tracing, config injection)
+    from kubectl_recon.scanners.operator_exploit import run_operator_exploit_analysis
+
+    print("🔬 Running operator exploitation analysis...", file=sys.stderr)
+    exploit_findings = run_operator_exploit_analysis(operator_info)
+    for sev in findings:
+        findings[sev].extend(exploit_findings.get(sev, []))
+
     return findings
 
 

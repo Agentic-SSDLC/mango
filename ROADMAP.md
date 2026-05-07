@@ -255,6 +255,39 @@ rules:
 
 ---
 
+## Agentic Pentesting Enhancements
+
+### Proof-of-Exploit Evidence Collection
+Move from "this is possible" to "here's what we got." When active recon confirms a finding, capture actual evidence:
+- Metadata service: fetch and report the actual IAM role name
+- SA token: show which secrets are readable, list accessible namespaces
+- Egress: report the external IP reached
+- Cross-namespace: list which services responded
+Evidence flows directly into CONFIRMED findings in the report with timestamps and sanitized command output.
+
+### Credential Testing
+When secrets are found in env vars or SA tokens have broad permissions, test what they actually unlock:
+- SA token: can it read secrets in other namespaces? List the accessible ones.
+- Database credentials in env vars: can they connect? (safe connectivity test only)
+- API tokens: what endpoints do they authenticate to?
+- Cloud IAM credentials from metadata: what role/permissions are attached?
+
+### Multi-Step Agent Memory
+Enable Claude's agentic loop to carry context across tool calls:
+- Findings from `analyze()` inform what `verify()` checks
+- Verification results inform what `active_recon()` tests
+- Active recon evidence feeds back into the final report
+- Provide a `context` parameter on MCP tools so Claude can pass state between calls
+
+### Advanced Active Recon Checks
+- mTLS enforcement verification
+- etcd probing
+- Service mesh sidecar detection and bypass testing
+- `--recon-namespace` (deploy recon pod in a different namespace from target)
+- `--active-recon-scope` (limit check categories)
+
+---
+
 ## Low Priority
 
 ### AI-Informed Rule Development

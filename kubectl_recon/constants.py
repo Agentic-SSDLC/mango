@@ -45,4 +45,13 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-027": "UnrestrictedEgress",
     "K8S-SEC-028": "SidecarBypass",
     "K8S-SEC-029": "OperatorCRDExposure",
+    "K8S-SEC-040": "CRPrivilegeEscalation",
+    "K8S-SEC-041": "CRImageInjection",
+    "K8S-SEC-042": "CRCommandInjection",
+    "K8S-SEC-043": "CRHostPathInjection",
+    "K8S-SEC-044": "CRServiceAccountOverride",
+    "K8S-SEC-045": "OperatorConfigInjection",
+    "K8S-SEC-046": "OperatorSecretInjection",
+    "K8S-SEC-047": "ExposedSACanCreateCR",
+    "K8S-SEC-048": "ExposedSACanModifyOperatorConfig",
 }
