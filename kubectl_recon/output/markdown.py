@@ -100,7 +100,7 @@ def _structure_findings(pod_security_findings, log_summary=""):
                     group["severity"] = severity
                 resource = f"{namespace}/{pod}"
                 if container:
-                    resource += f" (container: `{container}`)"
+                    resource += f" (container: {container})"
                 group["resources"].append(resource)
                 group["messages"].add(message)
 

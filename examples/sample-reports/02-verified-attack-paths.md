@@ -5,8 +5,8 @@
 | Field | Value |
 |-------|-------|
 | Scanner | kubectl-recon v1.1.0 |
-| Scan Start | 2026-05-07T11:26:47Z |
-| Scan End | 2026-05-07T11:26:57Z |
+| Scan Start | 2026-05-07T11:34:05Z |
+| Scan End | 2026-05-07T11:34:16Z |
 | Cluster Version | 1.34 |
 | Nodes | 2 |
 | Scope | operator: vuln-operator |
@@ -105,7 +105,7 @@ The security scan identified **55 findings** across the target environment:
 
 **Affected Resources (1):**
 
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
 
 **Attack Scenario:**
 
@@ -356,7 +356,7 @@ volumes:
 
 **Affected Resources (1):**
 
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
 
 **Attack Scenario:**
 
@@ -394,7 +394,7 @@ securityContext:
 
 **Affected Resources (1):**
 
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
 
 **Attack Scenario:**
 
@@ -431,10 +431,10 @@ securityContext:
 
 **Affected Resources (4):**
 
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
-- `vuln-workloads/vuln-app (container: `app`)`
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
-- `vuln-workloads/vuln-app (container: `app`)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-workloads/vuln-app (container: app)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-workloads/vuln-app (container: app)`
 
 **Attack Scenario:**
 
@@ -469,10 +469,10 @@ image: nginx@sha256:abc123def456...
 
 **Affected Resources (4):**
 
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
-- `vuln-workloads/vuln-app (container: `app`)`
-- `vuln-workloads/vuln-app (container: `app`)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-workloads/vuln-app (container: app)`
+- `vuln-workloads/vuln-app (container: app)`
 
 **Attack Scenario:**
 
@@ -579,8 +579,8 @@ rules:
 
 **Affected Resources (3):**
 
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
-- `vuln-workloads/vuln-app (container: `app`)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-workloads/vuln-app (container: app)`
 - `vuln-operator/vuln-operator`
 
 **Attack Scenario:**
@@ -688,16 +688,16 @@ spec:
 
 **Affected Resources (23):**
 
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
-- `vuln-workloads/vuln-app (container: `app`)`
-- `vuln-workloads/vuln-app (container: `app`)`
-- `vuln-workloads/vuln-app (container: `app`)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-workloads/vuln-app (container: app)`
+- `vuln-workloads/vuln-app (container: app)`
+- `vuln-workloads/vuln-app (container: app)`
 - `vuln-workloads/vuln-app`
 - `vuln-operator/vuln-operator`
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
 - *... and 13 more*
 
 **Attack Scenario:**
@@ -716,7 +716,7 @@ Review the specific finding message to assess the security impact.
 
 **Affected Resources (1):**
 
-- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: `operator`)`
+- `vuln-operator/vuln-operator-8484cbd976-47rwp (container: operator)`
 
 **Attack Scenario:**
 
@@ -840,8 +840,8 @@ image: myapp@sha256:abc123...
 
 | Pod | Matched Patterns |
 |-----|------------------|
-| `vuln-operator/vuln-operator-8484cbd976-47rwp` | 'AWS Access Key', 'Generic Password/Token' |
-| `vuln-workloads/vuln-app` | 'AWS Access Key', 'Generic Password/Token' |
+| `vuln-operator/vuln-operator-8484cbd976-47rwp` | 'Generic Password/Token', 'AWS Access Key' |
+| `vuln-workloads/vuln-app` | 'Generic Password/Token', 'AWS Access Key' |
 
 *Raw log data was not transmitted. Only pattern match metadata is included.*
 
