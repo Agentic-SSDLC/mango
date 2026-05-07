@@ -4,24 +4,46 @@ OpenShift/Kubernetes security scanner for pentesters, security auditors, and Dev
 
 ## Quick Start
 
+### Option 1: Claude Code Plugin (Recommended)
+
+Claude provides the AI analysis — no Gemini API key needed.
+
+```bash
+# Register the MCP server
+claude mcp add kubectl-recon -- python /path/to/mcp_server.py
+
+# Then ask Claude:
+# "Analyze the security of openshift-monitoring"
+# "Scan the cluster-monitoring-operator and verify critical findings"
+# "Run active recon on kube-system"
+```
+
+### Option 2: oc/kubectl Plugin
+
 ```bash
 # Install as oc plugin
 sudo cp kubectl-recon.py /usr/local/bin/oc-recon
 
-# Scan a namespace (all checks run by default)
+# Scan a namespace
 oc recon -n production -o report --format all
 
-# Scan an operator across all its namespaces
+# Scan an operator
 oc recon --operator cluster-monitoring-operator -o report --format all
-
-# Active recon — deploy ephemeral pod for internal probing
-oc recon -n production --active-recon
 
 # Pipeline gate
 oc recon -n production --fail-on CRITICAL
 ```
 
-If `GEMINI_API_KEY` is set, AI analysis runs automatically. Otherwise the tool runs offline — no API key needed for scanning.
+### Option 3: Standalone Python
+
+```bash
+# Run directly — no installation needed
+python3 kubectl-recon.py -n production -o report --format all
+
+# Works anywhere Python 3.7+ and oc/kubectl are available
+```
+
+If `GEMINI_API_KEY` is set, the standalone CLI uses Gemini for AI analysis. Otherwise it runs offline automatically.
 
 ### Requirements
 
