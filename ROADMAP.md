@@ -17,7 +17,7 @@ OpenShift/Kubernetes security scanner with:
 - **All checks run by default** — `--checks`/`--skip` for granular control
 - **Operator-aware scanning** — `--operator <name>` discovers all namespaces, maps RBAC, detects drift, assesses blast radius
 - **Active in-cluster recon** — `--active-recon` deploys ephemeral pod for metadata probing, egress testing, port scanning, TLS validation
-- **AI analysis** — Claude (via MCP plugin, 11 tools including `analyze`) or Gemini (via API)
+- **AI analysis** — Claude (via MCP plugin, 12 tools including `analyze`) or Gemini (via API)
 - **Compliance mapping** — NIST 800-53, FedRAMP, CIS, NSA/CISA with offline reference database
 - **Output formats** — `--format {markdown,json,sarif,all}` with nmap-style `-o basename` for all formats
 - **Pipeline gating** — `--fail-on {CRITICAL,HIGH,MEDIUM,LOW}` exits with code 2
@@ -56,9 +56,14 @@ OpenShift/Kubernetes security scanner with:
 
 ### Claude Code Plugin (MCP Server) ✅
 
-11 tools: scan_pods, scan_logs, check_events, scan_network_policies, scan_rbac, recon, get_cluster_info, full_scan, analyze, scan_operator, active_recon. The `analyze` tool provides the same compliance context and analysis framework as the Gemini prompt for report parity.
+12 tools: scan_pods, scan_logs, check_events, scan_network_policies, scan_rbac, recon, get_cluster_info, full_scan, analyze, scan_operator, active_recon, verify. The `analyze` tool provides the same compliance context and analysis framework as the Gemini prompt for report parity, plus attack path chaining.
 
----
+### Agentic Penetration Testing (was Phase 5) ✅
+
+- **Verification Agent** (`--verify`): tags findings as CONFIRMED/POTENTIAL using `oc auth can-i` and pod spec checks at runtime
+- **Attack Path Chaining** (`--attack-paths`): correlates findings into exploitation sequences with 8 templates (container escape, network pivoting, secret exfiltration, RBAC escalation, lateral movement, operator RBAC manipulation, metadata credential theft)
+- **Operator Availability & Resilience**: checks replica count, PDB, resource limits, liveness/readiness probes on operator deployments
+- **Iterative Agent Loop**: MCP `analyze` tool includes investigation guidance for Claude to iterate (analyze → verify → active_recon → report)
 
 ---
 
@@ -212,49 +217,6 @@ rules:
 ```
 
 **Stretch:** OPA/Rego integration for complex policy logic.
-
-**When to build:** Only when organizations need checks that don't fit the built-in rules. The built-in checks cover the 80% case.
-
-## Phase 5: Agentic Penetration Testing
-
-### Verification Agent
-
-After identifying potential issues, have the agent attempt safe verification:
-
-- `oc auth can-i` checks to verify RBAC findings
-- DNS resolution of ingress hosts to confirm exposure
-- Service port probing (TCP connect only, no exploitation)
-- Token permission enumeration for discovered service accounts
-- Each verification tagged as CONFIRMED vs POTENTIAL
-
-### Attack Path Chaining
-
-Chain findings into operator-aware attack graphs:
-- "SA X has secret-read → Pod Y mounts host docker socket → container escape path to cluster admin"
-- "User creates CR → operator creates ClusterRoleBinding → privilege escalation to cluster-admin"
-- "Operator config ConfigMap writable → change image registry URL → supply chain injection on next reconciliation"
-- Prioritize by exploitability, not just individual severity
-- Output attack paths as structured data for agentic consumption
-
-### Iterative Agent Loop
-
-Agent runs initial scan → identifies gaps → decides what additional data to gather → re-analyzes:
-- Finds overpermissioned SA → checks what pods use it → checks network egress → assesses exfiltration risk
-- Maps operator reconciliation: creates test CR → observes what operator does → identifies escalation paths
-- Compares operator audit logs against declared RBAC → finds unused permissions or unexpected access patterns
-- Uses Claude tool-use / ReAct pattern for multi-step reasoning
-
-### Operator Availability & Resilience Assessment
-
-Assess what happens when the operator is disrupted:
-- Is the operator a single point of failure (single replica, no PDB)?
-- What happens to operands when the operator pod is killed? Do they keep running or degrade?
-- Can resource starvation of the operator pod (no resource limits) be used as a DoS vector?
-- Does the operator handle its own restart gracefully (idempotent reconciliation)?
-
-**Depends on:** MCP server (already built), Phase 1 (finding management), active recon (already built)
-
----
 
 ## Contributing
 

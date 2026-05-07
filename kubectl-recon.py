@@ -1293,6 +1293,26 @@ def discover_operator(operator_name):
             if env.get("name") in ("WATCH_NAMESPACE", "NAMESPACE", "OPERATOR_NAMESPACE"):
                 env_vars[env["name"]] = env.get("value", "")
 
+    replicas = match.get("spec", {}).get("replicas", 1)
+    containers = pod_spec.get("containers", [])
+    has_resource_limits = all(c.get("resources", {}).get("limits") for c in containers)
+    has_liveness = any(c.get("livenessProbe") for c in containers)
+    has_readiness = any(c.get("readinessProbe") for c in containers)
+
+    has_pdb = False
+    try:
+        cmd = [OC, "get", "poddisruptionbudgets", "-n", ns, "-o", "json"]
+        pdb_output = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=10)
+        pdbs = json.loads(pdb_output).get("items", [])
+        for pdb in pdbs:
+            selector = pdb.get("spec", {}).get("selector", {}).get("matchLabels", {})
+            dep_labels = match.get("spec", {}).get("selector", {}).get("matchLabels", {})
+            if selector and dep_labels and all(selector.get(k) == v for k, v in dep_labels.items() if k in selector):
+                has_pdb = True
+                break
+    except Exception:
+        pass
+
     return {
         "operator_name": operator_name,
         "deployment": dep_name,
@@ -1300,6 +1320,13 @@ def discover_operator(operator_name):
         "service_accounts": [sa],
         "env_vars": env_vars,
         "image": pod_spec.get("containers", [{}])[0].get("image", "unknown"),
+        "availability": {
+            "replicas": replicas,
+            "has_pdb": has_pdb,
+            "has_resource_limits": has_resource_limits,
+            "has_liveness_probe": has_liveness,
+            "has_readiness_probe": has_readiness,
+        },
     }
 
 
@@ -1576,6 +1603,29 @@ def generate_operator_findings(operator_info):
             f"⚠️  {op_id}: OLM InstallPlan approval is Automatic - Untrusted upgrades auto-deploy"
         )
 
+    avail = operator_info.get("availability", {})
+    if avail:
+        if avail.get("replicas", 1) <= 1:
+            findings["MEDIUM"].append(
+                f"⚠️  {op_id}: Operator has {avail.get('replicas', 1)} replica - Single point of failure (DoS risk)"
+            )
+        if not avail.get("has_pdb"):
+            findings["LOW"].append(
+                f"ℹ️  {op_id}: No PodDisruptionBudget - Operator can be evicted during node maintenance"
+            )
+        if not avail.get("has_resource_limits"):
+            findings["MEDIUM"].append(
+                f"⚠️  {op_id}: Operator pod has no resource limits - Resource starvation DoS risk"
+            )
+        if not avail.get("has_liveness_probe"):
+            findings["LOW"].append(
+                f"ℹ️  {op_id}: Operator has no liveness probe - Cluster cannot detect and restart unhealthy operator"
+            )
+        if not avail.get("has_readiness_probe"):
+            findings["LOW"].append(
+                f"ℹ️  {op_id}: Operator has no readiness probe - May receive traffic before ready"
+            )
+
     return findings
 
 
@@ -1672,6 +1722,19 @@ def format_operator_report(operator_info, full_output=False):
         if approval:
             warning = " [WARNING: auto-deploys untrusted code]" if approval == "Automatic" else ""
             lines.append(f"  Install Plan:    {approval}{warning}")
+        lines.append("")
+
+    avail = operator_info.get("availability", {})
+    if avail:
+        lines.append("-" * 70)
+        lines.append("Availability & Resilience")
+        lines.append("-" * 70)
+        replicas = avail.get("replicas", "?")
+        lines.append(f"  Replicas:        {replicas}{' [SINGLE POINT OF FAILURE]' if replicas <= 1 else ''}")
+        lines.append(f"  PDB:             {'Yes' if avail.get('has_pdb') else 'No [EVICTION RISK]'}")
+        lines.append(f"  Resource Limits: {'Yes' if avail.get('has_resource_limits') else 'No [DoS RISK]'}")
+        lines.append(f"  Liveness Probe:  {'Yes' if avail.get('has_liveness_probe') else 'No'}")
+        lines.append(f"  Readiness Probe: {'Yes' if avail.get('has_readiness_probe') else 'No'}")
         lines.append("")
 
     operand_ns = operator_info.get("operand_namespaces", [])

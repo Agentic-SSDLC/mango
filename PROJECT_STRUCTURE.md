@@ -13,7 +13,7 @@ kubectl-recon/
 ├── .gitignore                     # Git ignore patterns
 ├── .mcp.json                     # MCP server configuration
 ├── kubectl-recon.py              # Main script
-├── mcp_server.py                 # MCP server (11 tools for AI assistant integration)
+├── mcp_server.py                 # MCP server (12 tools for AI assistant integration)
 │
 ├── docs/                          # Detailed documentation
 │   ├── README.md                  # Documentation index
@@ -42,7 +42,7 @@ kubectl-recon/
 - **.gitignore** - Files and directories to ignore in git
 - **.mcp.json** - Configuration for the MCP (Model Context Protocol) server
 - **kubectl-recon.py** - The main executable script
-- **mcp_server.py** - MCP server exposing 11 tools for AI assistant integration
+- **mcp_server.py** - MCP server exposing 12 tools for AI assistant integration
 
 ### docs/
 

@@ -1,763 +1,207 @@
 # kubectl-recon
 
-Lightning-fast OpenShift and Kubernetes security scanner for pentesters, security auditors, and DevSecOps teams.
-
-> **📢 Project Renamed:** This project was previously called `kubectl-gemini`. See [MIGRATION.md](MIGRATION.md) for upgrade instructions.
-
-## Features
-
-- 🤖 **AI-Powered Analysis**: Claude (via MCP plugin) or Gemini (via API) provide intelligent security insights with attack scenarios
-- 🔍 **Comprehensive Scanning**: Analyzes RBAC, network policies, secrets, pod security, and more
-- 🚀 **Offline Mode**: Run pod and log scans locally without AI (no API key needed)
-- 🔒 **Pod Security Scanner**: Checks for 40+ security misconfigurations and vulnerabilities
-- 📝 **Log Analysis**: Scans pod logs for exposed secrets, keys, and credentials
-- ⚡ **Event Monitoring**: Analyzes cluster warning events
-- 🎯 **Permission-Aware**: Works with namespace-level or cluster-admin permissions
-- 📊 **Batch Processing**: Handles large clusters with parallel processing
-- 💾 **Report Generation**: Save detailed Markdown reports
-- 🔧 **SARIF Output**: Native CI/CD integration (GitHub, GitLab, Azure DevOps)
-- 🔌 **Claude Code Plugin**: MCP server lets Claude analyze scan data directly — no Gemini API key needed
-
-## TL;DR - Quick Commands
-
-```bash
-# 🌟 RECOMMENDED: Single namespace comprehensive audit
-oc recon -n production -o full-audit.md
-
-# ⚡ EASIEST: Full cluster scan with smart defaults
-# Automatically optimizes based on cluster size!
-oc recon -A -o cluster-scan.md
-
-# Basic resource analysis only (RBAC, NetworkPolicies, no pod security)
-oc recon -n production -o resources-audit.md
-
-# Pod security with AI (faster, focused)
-
-# Offline scan (free, no API key)
-oc recon -n production --offline-only --verbose
-
-# CI/CD: SARIF output for GitHub/GitLab/Azure DevOps
-oc recon -n production --offline-only --format sarif -o results.sarif
-
-# All outputs in one run (markdown + SARIF + JSON, nmap -oA style)
-oc recon -n production --offline-only --format all -o results
-
-# CI/CD pipeline gate (exit 2 on CRITICAL findings)
-oc recon -n production --offline-only --fail-on CRITICAL -o report.md
-
-# Operator-scoped scan (across all namespaces the operator touches)
-oc recon --operator cert-manager -o operator-audit.md
-
-# List available operators
-oc recon --list-operators
-
-# Penetration testing recon
-oc recon -n production --recon -o recon.txt
-```
-
-**🎯 Smart Defaults:** When you use `-A` (full cluster scan), the tool automatically:
-- Detects your cluster size
-- Enables all checks for comprehensive coverage
-- Enables `--offline-only` for clusters with 100+ pods (AI doesn't scale)
-- Enables `--namespace-batch` for clusters with 200+ pods (5-10x faster)
-- Tunes `--parallel-workers` based on cluster size
-
-**Just run `oc recon -A` and get optimal performance automatically!**
-
-[How to optimize large cluster scans? →](docs/PERFORMANCE_OPTIMIZATION.md)
+OpenShift/Kubernetes security scanner for pentesters, security auditors, and DevSecOps teams. AI-powered analysis via Claude (MCP plugin) or Gemini (API).
 
 ## Quick Start
 
-### Installation
-
 ```bash
-# Clone or download kubectl-recon.py
-curl -O https://raw.githubusercontent.com/yourrepo/kubectl-recon.py
-chmod +x kubectl-recon.py
-
-# Install as oc plugin (recommended for OpenShift)
+# Install as oc plugin
 sudo cp kubectl-recon.py /usr/local/bin/oc-recon
 
-# Or install as kubectl plugin
-sudo cp kubectl-recon.py /usr/local/bin/kubectl-recon
+# Scan a namespace (all checks run by default)
+oc recon -n production --offline-only -o report --format all
+
+# Scan an operator across all its namespaces
+oc recon --operator cluster-monitoring-operator --offline-only -o report --format all
+
+# Active recon — deploy ephemeral pod for internal probing
+oc recon -n production --active-recon --offline-only
+
+# Pipeline gate
+oc recon -n production --offline-only --fail-on CRITICAL
 ```
+
+No API key needed for offline scans. If `GEMINI_API_KEY` is set, AI analysis runs automatically.
 
 ### Requirements
 
 - Python 3.7+
-- `oc` or `kubectl` CLI configured and authenticated (prefers `oc` when available)
-- (Optional) PyYAML for YAML config support: `pip install pyyaml`
-- (For AI analysis) Gemini API key from [Google AI Studio](https://makersuite.google.com/app/apikey)
-
-## Usage
-
-### Operator Scanning (OpenShift / Kubernetes)
-
-Scan an operator by name instead of namespace. The tool discovers every namespace the operator touches and scans across all of them:
-
-```bash
-# List available operators
-oc recon --list-operators
-
-# Scan an operator — discovers namespaces, maps RBAC, scans everything
-oc recon --operator cluster-monitoring-operator --offline-only -o report --format all
-
-# Operator recon — attack surface across all operator namespaces
-oc recon --operator cluster-monitoring-operator --recon -o recon-report.md
-```
-
-**What `--operator` does:**
-
-1. **Finds the operator** — locates the Deployment and ServiceAccount by name
-2. **Maps RBAC** — traces ClusterRoleBindings and RoleBindings to identify all namespace access and dangerous permissions (secret access, RBAC manipulation, wildcards)
-3. **Discovers CRDs** — finds Custom Resource Definitions the operator owns (via OLM CSV or label heuristics)
-4. **Discovers webhooks** — identifies ValidatingWebhookConfigurations and MutatingWebhookConfigurations
-5. **Finds operand namespaces** — queries each owned CRD to find namespaces with managed resources
-6. **Detects RBAC drift** — compares CSV-declared permissions against actual ClusterRole rules (OpenShift/OLM)
-7. **Assesses supply chain** — catalog source, update channel, InstallPlan approval mode
-8. **Computes blast radius** — CRITICAL/HIGH/MEDIUM/LOW based on scope and permission severity
-9. **Scans all discovered namespaces** — pod security, network policies, PSA labels, SCC usage, log secrets
-
-**Example output (access map):**
-```
-OPERATOR ACCESS MAP
-======================================================================
-Operator:        cluster-monitoring-operator
-Namespace:       openshift-monitoring
-ServiceAccount:  cluster-monitoring-operator
-Blast Radius:    CRITICAL
-
-Namespace Access Map:
-  [cluster-wide]                    -- ClusterRole with 105 rules
-  openshift-monitoring              -- operator home, full access
-  openshift-user-workload-monitoring -- manages operands
-
-Dangerous Permissions (26):
-  [CRITICAL] alertmanagers (*) - cluster-wide - Wildcard access
-  [HIGH] clusterrolebindings (create, update, delete) - RBAC manipulation
-  [HIGH] secrets (list, watch) - Cluster-wide secret read access
-
-Webhooks (3):
-  [Validating] prometheusrules.openshift.io
-  [Validating] alertmanagerconfigs.openshift.io
-```
-
-Works on both OpenShift (with OLM/CSV metadata) and vanilla Kubernetes (falls back to Deployment + RBAC tracing).
-
-### Pod Security with AI (Recommended) 🎯
-
-Fast pod security analysis with AI-enhanced reporting, skipping full resource gathering:
-
-```bash
-# Pod security scan with AI analysis
-
-# Full cluster pod security audit
-
-# With namespace-only permissions
-```
-
-**Perfect for:**
-- Quick security assessments with AI insights
-- Container security audits
-- Weekly pod hardening reviews
-- Faster than full audit, smarter than offline-only
-
-**What you get:**
-- ✅ All pod security checks (40+ issues)
-- ✅ AI-powered attack scenario analysis
-- ✅ Prioritized remediation with YAML examples
-- ✅ Defense-in-depth recommendations
-- ⚡ 3-5x faster than full cluster audit
-
-
-### Recon Mode (For Penetration Testers) 🎯
-
-Generate comprehensive reconnaissance reports with attack guidance for penetration testing:
-
-```bash
-# Generate recon report
-oc recon -n production --recon
-
-# Cluster-wide recon
-oc recon -A --recon -o recon-report.txt
-
-# Operator-scoped recon (across all namespaces the operator touches)
-oc recon --operator cert-manager --recon
-
-# Works without API key
-```
-
-**Perfect for:**
-- Penetration testing engagements
-- Red team exercises
-- Bug bounty reconnaissance
-- Junior tester onboarding
-- Attack surface mapping
-
-**What you get:**
-- 📡 External attack surface (LoadBalancers, Ingresses, NodePorts)
-- 🔍 Internal resources (ServiceAccounts, Secrets, Technologies)
-- 🛠️ Ready-to-use testing commands (nmap, gobuster, nuclei, etc.)
-- 📋 Step-by-step penetration testing workflow
-- 🎯 OpenShift/Kubernetes-specific attack techniques
-- 📚 Tool recommendations and guidance
-
-[See recon mode guide →](docs/RECON_MODE.md)
-
-### Offline-Only Mode (No API Key Required) ⚡
-
-Run fast, local security scans without sending data to AI:
-
-```bash
-# Pod security scan only
-oc recon -n my-namespace --offline-only
-
-# Enhanced with detailed explanations
-oc recon -n my-namespace --offline-only --verbose
-
-# Pod + log scans with report
-oc recon -n my-namespace --offline-only -o report.md
-
-# Full cluster offline scan
-oc recon -A --offline-only --verbose
-```
-
-**Perfect for:**
-- Daily security checks
-- CI/CD pipelines
-- Air-gapped environments
-- Quick security validation
-- No API costs
-
-**New in verbose mode:**
-- 📖 Detailed explanations for each finding
-- 💥 Potential impact descriptions
-- 🎯 Attack technique examples
-- ✅ Quick remediation guidance
-- 📋 Prioritized remediation checklist
-
-**Output truncation:**
-By default, offline/recon modes truncate long lists (20 findings per severity, 10 service accounts, etc.) for readability. Use `--full-output` to see everything without truncation.
-
-[Why truncation happens & how to control it →](docs/OUTPUT_TRUNCATION.md)
-
-### Full AI Analysis (Requires API Key) 🤖
-
-Comprehensive security audit with AI-powered insights:
-
-```bash
-# Set API key
-export GEMINI_API_KEY="your-api-key-here"
-
-# 🌟 RECOMMENDED: Comprehensive audit with ALL scans enabled
-oc recon -n my-namespace -o full-audit.md
-
-# Same as above (enables both and)
-oc recon -n my-namespace -o full-audit.md
-
-# Basic audit (OpenShift/Kubernetes resources ONLY - no pod/log scanning)
-oc recon -n my-namespace -o resources-only.md
-
-# Full cluster audit with batching
-oc recon -A --batch-size 50 -o cluster-audit.md
-
-# With custom log patterns
-oc recon -n my-namespace --log-patterns patterns.txt
-```
-
-**What each mode analyzes:**
-
-| Command | Pod Security | Log Scanning | K8s Resources (RBAC, NetworkPolicies, etc.) |
-|---------|--------------|--------------|---------------------------------------------|
-| `oc recon -n ns` | ❌ No | ❌ No | ✅ Yes (RBAC, NetworkPolicies, Services, etc.) |
-| `oc recon -n ns` | ✅ Yes | ❌ No | ✅ Yes |
-| `oc recon -n ns` | ❌ No | ✅ Yes | ✅ Yes |
-| `oc recon -n ns` ⭐ | ✅ Yes | ✅ Yes | ✅ Yes |
-
-💡 **Important**: All checks run by default. Use `--skip` to exclude specific checks or `--checks` to run only specific ones.
-
-
-**Perfect for:**
-- Weekly security reviews
-- Compliance audits
-- Detailed attack scenario analysis
-- Remediation guidance
-- Deep security insights
-
-## Choosing the Right Mode
-
-| Mode | Command | Speed | API Key | Use Case | Analysis Depth |
-|------|---------|-------|---------|----------|----------------|
-| **Offline-Only** | `--offline-only` | ⚡⚡⚡ Fastest | ❌ Not needed | Quick checks, CI/CD | Raw findings only |
-| **Full AI Audit** | (default) | 🐢 Slow | ✅ Required | Comprehensive compliance | Complete cluster analysis |
-
-**Quick Decision:**
-- No API key available? → Use `--offline-only`
-- Full compliance audit? → Use full audit
-- CI/CD pipeline? → Use `--offline-only`
-
+- `oc` or `kubectl` CLI configured and authenticated
 
 ## What Gets Checked
 
-### Offline Pod Security Scan
+All checks run by default. Use `--checks` or `--skip` for granular control.
 
-Checks 40+ security issues including:
+| Check | What it does | SARIF Rules |
+|-------|-------------|-------------|
+| **pods** | 40+ pod security checks (privileged, hostNetwork, root, capabilities, resource limits, probes, images) | K8S-SEC-001–009 |
+| **logs** | Scans pod logs for leaked secrets, AWS keys, API tokens, private keys | K8S-SEC-010 |
+| **network** | NetworkPolicy coverage, missing default-deny | K8S-SEC-011 |
+| **psa** | Pod Security Admission label enforcement | K8S-SEC-013 |
+| **scc** | OpenShift SCC usage (privileged, anyuid, hostaccess) | K8S-SEC-012 |
+| **rbac** | Overpermissioned SAs, cluster-admin bindings, wildcard roles, escalation verbs | K8S-SEC-030–033 |
+| **events** | Warning events (CrashLoops, OOMKilled, FailedMount) | — |
+| **recon** | Attack surface mapping (exposed services, ingresses, secrets, technologies) | — |
 
-- ✅ Privileged containers
-- ✅ Host namespace access (network, PID, IPC)
-- ✅ Running as root (UID 0)
-- ✅ Privilege escalation
-- ✅ Dangerous Linux capabilities
-- ✅ Sensitive host path mounts
-- ✅ Image security (:latest tags, digest pinning)
-- ✅ Resource limits and requests
-- ✅ Secrets in environment variables
-- ✅ Service account configuration
-- ✅ Security profiles (AppArmor, seccomp, SELinux)
-- ✅ Liveness/readiness probes
+### Active Recon (`--active-recon`)
 
-[Full details →](docs/POD_SECURITY_SCAN.md)
+Deploys an ephemeral pod inside the cluster and probes from the attacker's perspective:
 
-### Offline Log Scan
+| Check | What it detects | SARIF Rules |
+|-------|----------------|-------------|
+| Cloud metadata | AWS/Azure/GCP metadata service accessible from pod | K8S-SEC-020 |
+| SA token perms | Actual API access vs declared RBAC | K8S-SEC-023 |
+| Egress | Unrestricted outbound internet access | K8S-SEC-027 |
+| Kubelet API | Kubelet reachable from pod (10250/10255) | K8S-SEC-026 |
+| Cross-namespace | Services in other namespaces reachable | K8S-SEC-024 |
+| TLS validation | Expired certs, weak ciphers on internal services | K8S-SEC-021 |
+| Plaintext | Internal services accepting unencrypted HTTP | K8S-SEC-025 |
+| Undeclared ports | Open ports not in container spec (nmap scan) | — |
 
-Scans pod logs for sensitive patterns:
+Use `--dry-run` to preview without deploying. Use `--recon-image` to specify a custom image.
 
-- 🔑 AWS Access Keys
-- 🔑 Google API Keys
-- 🔑 Private Key Headers
-- 🔑 Passwords, Tokens, API Keys
-- 🔑 Custom patterns (via `--log-patterns`)
+### Operator Scanning (`--operator`)
 
-### AI Analysis (Full Mode)
+```bash
+oc recon --list-operators                                       # all operators cluster-wide
+oc recon --list-operators -n openshift-monitoring                # operators in a specific namespace
+oc recon --operator cluster-monitoring-operator --offline-only   # scan a specific operator
+```
 
-Additionally analyzes:
+Discovers the operator's full blast radius:
+- ServiceAccount and RBAC graph (ClusterRoleBindings, RoleBindings, dangerous permissions)
+- CRDs owned (via OLM CSV or label heuristics)
+- Webhooks registered
+- Operand namespaces
+- RBAC drift (CSV declared vs actual)
+- Supply chain (catalog, channel, InstallPlan approval)
+- Availability (replicas, PDB, resource limits, probes)
+- Blast radius score (CRITICAL/HIGH/MEDIUM/LOW)
 
-- 🎭 RBAC roles and bindings
-- 🌐 Network policies
-- 🔐 Secrets management
-- 🌍 Service exposure (LoadBalancer, NodePort, Ingress, Routes)
-- 🎨 Custom Resource Definitions (CRDs)
-- 🔧 Webhook configurations
-- 📋 Overall configuration hygiene
-- 🎯 Attack scenarios and remediation
+Then scans all discovered namespaces with every check. Works with `--recon` for operator-scoped attack surface mapping.
 
-## Command-Line Options
+### Verification (`--verify`)
+
+Tags findings as CONFIRMED or POTENTIAL using runtime probes:
+- Pod spec checks confirm privileged/hostNetwork/hostPID at runtime
+- `oc auth can-i` confirms actual SA permissions
+- Active recon findings auto-tagged CONFIRMED
+
+### Attack Paths (`--attack-paths`)
+
+Correlates findings into exploitation sequences:
+```
+AP-001 [CRITICAL] Container Escape via Privileged + Host Filesystem
+  Entry: openshift-monitoring/node-exporter
+  Step 1: Compromise pod via application vulnerability
+  Step 2: Use privileged access to bypass security controls
+  Step 3: Access host filesystem via mounted root path
+  Step 4: Escape container, read host credentials, pivot to other nodes
+  Impact: Full node compromise
+```
+
+8 templates covering container escape, network pivoting, secret exfiltration, RBAC escalation, lateral movement, and operator-specific attack paths.
+
+## Output
+
+```bash
+# All formats at once (nmap -oA style)
+oc recon -n production --offline-only -o report --format all
+# Produces: report.md, report.sarif, report.json
+
+# JSON to stdout (for piping)
+oc recon -n production --offline-only --format json | jq .summary
+
+# SARIF for CI/CD (GitHub Code Scanning, GitLab SAST, Azure DevOps)
+oc recon -n production --offline-only --format sarif -o results.sarif
+
+# Pipeline gate — exit code 2 on policy violation
+oc recon -n production --offline-only --fail-on CRITICAL
+```
+
+### Compliance Mapping
+
+Every finding maps to compliance frameworks:
+- **NIST 800-53** control IDs with descriptions and documentation URLs
+- **FedRAMP** baseline levels (Low/Moderate/High)
+- **CIS Kubernetes Benchmark** sections
+- **NSA/CISA** Kubernetes Hardening Guide
+
+## Claude Code Plugin (MCP)
+
+When used in Claude Code, Claude provides the AI analysis — no Gemini API key needed.
+
+```bash
+claude mcp add kubectl-recon -- python /path/to/mcp_server.py
+```
+
+12 MCP tools: `analyze`, `verify`, `scan_pods`, `scan_logs`, `scan_rbac`, `scan_network_policies`, `check_events`, `recon`, `get_cluster_info`, `full_scan`, `scan_operator`, `active_recon`.
+
+The `analyze` tool provides structured findings with compliance context and an analysis framework, plus attack path chaining. Claude's workflow: `analyze()` → `verify()` high-risk findings → `active_recon()` if needed → produce report.
+
+| Method | AI Provider | Setup |
+|--------|------------|-------|
+| Claude Code + MCP | Claude | Register MCP server |
+| Standalone CLI | Gemini | Set `GEMINI_API_KEY` |
+
+## All Flags
 
 ```
-usage: kubectl-recon.py [-h] [-n NAMESPACE] [-A] [--no-cluster-scope]
-                         [--operator OPERATOR] [--list-operators]
-                         [--checks CHECKS] [--skip SKIP]
-                         [--log-patterns FILE] [--log-tail N]
-                         [--verbose] [--full-output]
-                         [--format {markdown,json,sarif,all}]
-                         [--batch-size N] [--concurrency N]
-                         [--parallel-workers N] [--max-pods N]
-                         [--namespace-batch]
-                         [-o FILE] [--model MODEL] [--config FILE]
-                         [--fail-on {CRITICAL,HIGH,MEDIUM,LOW}] [--version]
+Target:
+  -n, --namespace NS       Namespace to audit (default: default)
+  -A, --all-namespaces     All namespaces (requires cluster-admin)
+  --no-cluster-scope       Skip cluster-scoped resources
+  --operator NAME          Scan by operator deployment name
+  --list-operators         List available operators
 
-Options:
-  -h, --help            Show help message
-  -n, --namespace       Namespace to audit (default: default)
-  -A, --all-namespaces  Audit all namespaces (requires cluster-admin)
-  --no-cluster-scope    Skip cluster-scoped resources (for namespace-only permissions)
+Checks:
+  --checks LIST            Only run these: pods,logs,network,psa,scc,events,recon,rbac
+  --skip LIST              Skip these from defaults
 
-Operator Scanning:
-  --operator OPERATOR   Scan across all namespaces the operator touches
-  --list-operators      List available operators
+Active Recon:
+  --active-recon           Deploy ephemeral pod for internal probing
+  --recon-image IMAGE      Custom recon pod image (default: alpine/curl:latest)
+  --recon-timeout N        Recon pod timeout in seconds (default: 120)
+  --dry-run                Preview recon pod spec without deploying
 
-Scan Options:
-        Enable ALL scans (+). Recommended! ⭐
-            Scan pod security configurations
-            Scan pod logs for sensitive patterns (secrets, keys, tokens)
-  --log-patterns FILE   Custom regex patterns file for log scanning
-  --log-tail N          Number of log lines to scan (default: 50)
-
-Analysis Modes:
-  (default)             AI analysis of OpenShift/Kubernetes resources (RBAC, NetworkPolicies, etc.)
-  --offline-only        Run scans without AI analysis (no API key needed)
-  --recon               Generate penetration testing recon report (no API key needed)
-  --verbose             Enhanced offline reporting with detailed explanations
-  --full-output         Show complete output without truncation (offline/recon modes only)
-
-AI Analysis:
-  --model MODEL         Gemini model to use (default: gemini-2.5-pro)
-  --batch-size N        Split into chunks of N resources (default: 0=disabled)
-  --concurrency N       Concurrent batch workers (default: 3)
-
-Performance Options (for large clusters):
-  --namespace-batch     Process namespaces one at a time (recommended for -A scans)
-  --parallel-workers N  Parallel workers for pod/log scanning (default: 10)
-  --max-pods N          Limit pods scanned per namespace (0=unlimited, uses random sampling)
+Analysis:
+  --verify                 Confirm findings via oc auth can-i and pod spec checks
+  --attack-paths           Correlate findings into exploitation sequences
+  --offline-only           No AI API calls (default if no API key)
+  --recon                  Penetration testing reconnaissance report
+  --verbose                Detailed explanations with compliance references
+  --full-output            No truncation
 
 Output:
-  -o, --output FILE     Save report to file
-  --format FORMAT       Output format: markdown (default), json, sarif, or all
-                        --format all -o basename produces basename.md, basename.sarif, basename.json (nmap -oA style)
-                        --format json or --format sarif without -o goes to stdout
-  --fail-on SEVERITY    Exit code 2 if findings at or above SEVERITY (CRITICAL/HIGH/MEDIUM/LOW)
-  --config FILE         Config file path (default: ~/.kubectl-recon.yaml)
-  --version             Show version and exit
+  --format {markdown,json,sarif,all}   Output format (default: markdown)
+  -o FILE                  Save to file. With --format all, basename produces .md/.sarif/.json
+  --fail-on SEVERITY       Exit 2 if findings at or above SEVERITY
+
+Performance:
+  --parallel-workers N     Parallel pod/log scanners (default: 10)
+  --max-pods N             Max pods to scan (default: unlimited)
+  --batch-size N           AI analysis chunk size
+  --concurrency N          Concurrent AI batches
+  --namespace-batch        Process namespaces one at a time for -A
+
+Config:
+  --model MODEL            Gemini model (CLI only, not needed for Claude)
+  --config FILE            Config file (default: ~/.kubectl-recon.yaml)
+  --log-patterns FILE      Custom log regex patterns
+  --log-tail N             Log lines to scan per pod (default: 50)
+  --version                Show version
 ```
 
-## Configuration
+## Permissions
 
-Create `~/.kubectl-recon.yaml` (optional):
+**Minimum (namespace-level):** get/list on pods, pods/log, events, secrets, services, deployments, networkpolicies, ingresses.
 
-```yaml
-api_key: "your-gemini-api-key"
-model: "gemini-2.5-pro"
-```
-
-Or use environment variable:
-```bash
-export GEMINI_API_KEY="your-api-key"
-```
-
-## Examples
-
-### 🌟 Comprehensive Security Audit (Recommended)
-```bash
-# Complete analysis with everything enabled
-oc recon -n production -o full-audit.md
-
-# Cluster-wide comprehensive audit
-oc recon -A --batch-size 50 -o cluster-audit-$(date +%Y%m%d).md
-```
-
-### Basic Resource Analysis (Fast)
-```bash
-# Analyze ONLY OpenShift/Kubernetes resources (RBAC, NetworkPolicies, Secrets, etc.)
-# Does NOT scan pod security configs or logs
-oc recon -n production -o resources-audit.md
-```
-
-### Pod Security Audit
-```bash
-# AI-enhanced pod security analysis (faster than full audit)
-
-# Cluster-wide pod audit
-```
-
-### Penetration Testing Reconnaissance
-```bash
-# Generate recon report for pentest
-oc recon -n production --recon -o recon.txt
-
-# Cluster-wide attack surface mapping
-oc recon -A --recon
-```
-
-### Daily Security Check
-```bash
-# Quick offline check before deploying (no API key)
-oc recon -n production --offline-only --verbose
-
-# Just pod security offline
-oc recon -n production --offline-only
-
-# Complete output for file (no truncation)
-oc recon -n production --offline-only --verbose --full-output -o complete-scan.md
-```
-
-### CI/CD Integration
-```bash
-# Fast offline check in pipeline (no API cost)
-oc recon -n staging --offline-only -o scan.txt
-if grep -q "CRITICAL" scan.txt; then exit 1; fi
-
-# SARIF output for GitHub/GitLab/Azure DevOps integration
-oc recon -n staging --offline-only --format sarif -o results.sarif
-```
-
-[Complete SARIF/CI/CD integration guide →](docs/SARIF_OUTPUT.md)
-[Ready-to-use CI/CD examples →](examples/)
-
-### Claude Code Plugin (MCP Server)
-
-When used in Claude Code, Claude provides the AI analysis — no Gemini API key needed. The MCP server (`mcp_server.py`) exposes 11 tools that return structured scan data, and Claude analyzes the findings, chains attack paths, and provides remediation guidance.
-
-```bash
-# Register with Claude Code
-claude mcp add kubectl-recon -- python /path/to/mcp_server.py
-
-# Or auto-discovered via .mcp.json when working in the project directory
-```
-
-**Two ways to use AI analysis:**
-| Method | AI Provider | Setup | Best For |
-|--------|------------|-------|----------|
-| Claude Code + MCP | Claude | Just register the MCP server | Interactive analysis, agentic workflows |
-| Standalone CLI | Gemini | Set `GEMINI_API_KEY` | CI/CD pipelines, batch reports |
-
-Both paths use the same scanning engine. The MCP tools return structured JSON; the CLI can output markdown, SARIF, or JSON.
-
-### Custom Log Patterns
-
-Create `my-patterns.txt`:
-```
-# Custom regex patterns (one per line)
-GITHUB_TOKEN.*[a-zA-Z0-9]{40}
-DATABASE_URL.*postgresql://.*
-STRIPE_KEY.*sk_live_[a-zA-Z0-9]+
-```
-
-Run:
-```bash
-oc recon -n prod --log-patterns my-patterns.txt --offline-only
-```
-
-[More examples →](docs/USAGE_EXAMPLES.md)
-
-## Optimizing Full Cluster Scans (-A)
-
-### ⚡ Easiest: Use Smart Defaults
-
-**Just run this - it automatically optimizes based on your cluster size:**
-
-```bash
-oc recon -A -o cluster-scan.md
-```
-
-The tool will:
-- 🔍 Detect your cluster size (pod count)
-- 🤖 Auto-enable all checks
-- 🚀 Auto-enable offline mode for large clusters (100+ pods)
-- ⚡ Auto-enable namespace batching for very large clusters (200+ pods)
-- 🎯 Auto-tune parallel workers (10-20 based on cluster size)
-- 📊 Show you what optimizations were applied
-
-**Example output:**
-```
-🔍 Detected 347 pods in cluster
-💡 Auto-enabling (pod+log scanning) for comprehensive cluster audit
-💡 Auto-enabling --offline-only mode (cluster has 347 pods)
-💡 Auto-enabling --namespace-batch mode for optimal performance (347 pods)
-💡 Auto-tuning parallel workers to 15 (medium cluster)
-```
-
-### 🔧 Manual Optimization (Advanced)
-
-If you want more control over the optimization:
-
-#### Namespace-Batched Mode
-
-Process one namespace at a time for better performance and progress tracking:
-
-```bash
-# Optimized full cluster scan (FASTEST for large clusters)
-oc recon -A --offline-only --namespace-batch -o report.md
-
-# With custom worker count
-oc recon -A --offline-only --namespace-batch --parallel-workers 20
-
-# Sample large namespaces (scan first 100 pods per namespace)
-oc recon -A --offline-only --namespace-batch --max-pods 100
-```
-
-**Benefits:**
-- ⚡ 5-10x faster than standard `-A` mode
-- 📊 Real-time progress (shows current namespace)
-- 💾 Lower memory usage (processes one namespace at a time)
-- 🎯 Better for clusters with 50+ namespaces
-
-### Performance Tuning
-
-Control parallelization and sampling:
-
-```bash
-# Increase parallel workers (faster, more API load)
-oc recon -A --offline-only --parallel-workers 20
-
-# Sample pods for very large clusters (e.g., only scan 200 random pods total)
-oc recon -A --offline-only --max-pods 200
-
-# Combine for maximum speed
-oc recon -A --offline-only --namespace-batch --parallel-workers 15 --max-pods 50
-```
-
-### When to Use Each Option
-
-| Cluster Size | Easiest (Auto-Optimized) | Manual Tuning | Speed | Coverage |
-|--------------|--------------------------|---------------|-------|----------|
-| **Any size** | `oc recon -A` ⭐ | Auto-detected | Auto-tuned | 100% |
-| < 50 pods | `oc recon -A` | `oc recon -A --offline-only` | Fast | 100% |
-| 50-200 pods | `oc recon -A` | `oc recon -A --offline-only --parallel-workers 15` | Faster | 100% |
-| 200-500 pods | `oc recon -A` | `oc recon -A --offline-only --namespace-batch` | Much faster | 100% |
-| 500+ pods | `oc recon -A` | `oc recon -A --offline-only --namespace-batch --max-pods 100` | Fastest | Sampled |
-
-**⭐ Recommended:** Just use `oc recon -A` - the tool automatically applies optimal settings!
-
-**Note:** AI-powered full cluster scans (without `--offline-only`) are not recommended for clusters > 100 pods due to API rate limits. Use namespace-batch + offline mode instead.
-
-## Permissions Required
-
-### Namespace-Level Access (Minimum)
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: kubectl-recon
-rules:
-- apiGroups: [""]
-  resources: ["pods", "pods/log", "events", "secrets", "configmaps", "services"]
-  verbs: ["get", "list"]
-- apiGroups: ["apps"]
-  resources: ["deployments", "statefulsets", "daemonsets"]
-  verbs: ["get", "list"]
-- apiGroups: ["networking.k8s.io"]
-  resources: ["networkpolicies", "ingresses"]
-  verbs: ["get", "list"]
-```
-
-### Cluster-Admin Access (Recommended)
-For comprehensive audits including cluster roles, nodes, and webhooks.
-
-## Output Example
-
-### Offline Mode
-```
-🔒 Running comprehensive pod security scan...
-
---- OFFLINE POD SECURITY SCAN ---
-Scanned 15 of 15 pods. Found 42 potential security issues:
-
-### CRITICAL (3 issues)
-🚨 production/api-gateway[nginx]: PRIVILEGED container - Has full access to host devices
-🚨 production/monitor[prometheus]: Mounts SENSITIVE host path '/var/run/docker.sock'
-🚨 production/admin[admin]: Uses HOST NETWORK - Can access host's network stack
-
-### HIGH (8 issues)
-⚠️  production/api[api]: Running as ROOT (UID 0) - Compromise could lead to escape
-⚠️  production/worker[worker]: Using ':latest' tag - Unpredictable deployments
-...
-
---- CHECKS PERFORMED ---
-✓ Privileged containers and host namespace access
-✓ Running as root (UID 0) and privilege escalation
-✓ Linux capabilities (dangerous capabilities added)
-...
-```
-
-### AI Analysis Mode
-```markdown
-# Executive Summary
-
-The production namespace exhibits **3 CRITICAL** and **8 HIGH** severity security
-issues that require immediate attention...
-
-## Reconnaissance Summary
-
-**Exposed Services:**
-- LoadBalancer: api-gateway (54.123.45.67:443) - Public HTTPS endpoint
-- NodePort: metrics (30090) - Prometheus metrics exposed on all nodes
-
-**Attack Surface:**
-- 3 privileged containers with host access
-- 2 pods mounting Docker socket (container escape vector)
-...
-
-## Detailed Findings
-
-### 1. Privileged Container with Docker Socket Access
-**Severity:** CRITICAL
-**Affected:** production/monitor[prometheus]
-
-**Description:**
-Container runs with privileged: true AND mounts /var/run/docker.sock...
-
-**Attack Scenario:**
-1. Attacker compromises Prometheus container
-2. Uses docker socket to spawn privileged container
-3. Escapes to host system with root access
-4. Pivots to other nodes in cluster
-
-**Remediation:**
-```yaml
-securityContext:
-  privileged: false
-  runAsNonRoot: true
-  runAsUser: 65534
-  capabilities:
-    drop:
-    - ALL
-```
-...
-```
-
-## Limitations
-
-- **Static analysis only**: Checks configurations, not runtime behavior
-- **Snapshot in time**: Results reflect cluster state at scan time
-- **No CVE scanning**: Doesn't scan container images for vulnerabilities (use Trivy, Grype)
-- **No network testing**: Doesn't perform active penetration testing (use kube-hunter)
-
-## Comparison with Other Tools
-
-| Tool | kubectl-recon | kube-bench | kube-hunter | Polaris | Trivy |
-|------|----------------|------------|-------------|---------|-------|
-| Pod security | ✅ | ❌ | ❌ | ✅ | ❌ |
-| RBAC analysis | ✅ | ✅ | ✅ | ❌ | ❌ |
-| Log scanning | ✅ | ❌ | ❌ | ❌ | ❌ |
-| AI insights | ✅ | ❌ | ❌ | ❌ | ❌ |
-| CIS benchmarks | ❌ | ✅ | ❌ | ❌ | ❌ |
-| Active scanning | ❌ | ❌ | ✅ | ❌ | ❌ |
-| CVE scanning | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Offline mode | ✅ | ✅ | ❌ | ✅ | ✅ |
-| No install | ✅ | ❌ | ❌ | ❌ | ❌ |
-
-## FAQ
-
-**Q: Do I need a Gemini API key?**
-A: Only for full AI analysis. Use `--offline-only` flag for local scans without API key.
-
-**Q: Does this send my cluster data to Google?**
-A: Only in full AI mode. Offline mode (`--offline-only`) keeps all data local.
-
-**Q: Is this free?**
-A: Offline scans are 100% free. AI analysis uses Gemini API (see [pricing](https://ai.google.dev/pricing)).
-
-**Q: Can I run this in CI/CD?**
-A: Yes! Use `--offline-only` for fast, free scans in pipelines.
-
-**Q: What about air-gapped clusters?**
-A: Use `--offline-only` mode - works without internet access.
-
-**Q: How is this different from kube-bench?**
-A: kube-bench checks CIS benchmarks (node config). kubectl-recon checks pod/RBAC/secrets with AI insights.
-
-**Q: Does this replace other security tools?**
-A: No, it complements them. Use with Trivy (CVE), kube-bench (CIS), network policies, etc.
-
-## Troubleshooting
-
-See [USAGE_EXAMPLES.md](USAGE_EXAMPLES.md#troubleshooting) for common issues and solutions.
-
-## Contributing
-
-Contributions welcome! Areas for improvement:
-- Additional security checks
-- More log patterns
-- Enhanced AI prompts
-- OpenShift-specific checks
-- Support for other AI models
+**Recommended:** cluster-admin for full RBAC analysis, node enumeration, and operator scanning.
 
 ## Security Notice
 
-This tool is designed for **authorized security assessments only**. Only use on:
-- Clusters you own
-- Clusters you have explicit permission to audit
-- Authorized penetration testing engagements
-- CTF competitions and lab environments
-
-Unauthorized access to computer systems is illegal.
+For authorized security assessments only. Only use on clusters you own or have explicit permission to audit.
 
 ## License
 
-MIT License - see LICENSE file
-
-## Credits
-
-Created for security professionals, DevOps engineers, and SREs managing OpenShift and Kubernetes clusters.
-
-Powered by [Google Gemini AI](https://ai.google.dev/).
+MIT
