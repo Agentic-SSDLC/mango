@@ -1,10 +1,9 @@
 """Verification agent — confirm findings using runtime probes."""
 
-import json
 import re
-import subprocess
 import sys
 
+from kubectl_recon.client import auth_can_i, get_single_json
 from kubectl_recon.constants import OC
 
 ACTIVE_RECON_CONFIRMED_RULES = {
@@ -31,9 +30,8 @@ def _extract_sa_from_finding(finding):
     ns = finding.get("namespace", "default")
     if pod_name:
         try:
-            cmd = [OC, "get", "pod", pod_name, "-n", ns, "-o", "jsonpath={.spec.serviceAccountName}"]
-            output = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=5)
-            sa = output.decode().strip()
+            pod = get_single_json("pod", pod_name, namespace=ns)
+            sa = pod.get("spec", {}).get("serviceAccountName", "").strip()
             if sa:
                 return sa
         except Exception:
@@ -50,15 +48,8 @@ def _verify_rbac_finding(rule_id, namespace, sa_name):
         "K8S-SEC-033": [("bind", "clusterroles"), ("impersonate", "users")],
     }
     for verb, resource in checks.get(rule_id, []):
-        try:
-            cmd = [OC, "auth", "can-i", verb, resource, f"--as=system:serviceaccount:{namespace}:{sa_name}"]
-            output = subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=10)
-            if "yes" in output.decode().lower():
-                return "CONFIRMED", f"{OC} auth can-i {verb} {resource} --as=...:{sa_name} = yes"
-        except subprocess.CalledProcessError:
-            pass
-        except Exception:
-            pass
+        if auth_can_i(verb, resource, sa_namespace=namespace, sa_name=sa_name):
+            return "CONFIRMED", f"{OC} auth can-i {verb} {resource} --as=...:{sa_name} = yes"
     return "POTENTIAL", f"Could not confirm via {OC} auth can-i"
 
 
@@ -66,10 +57,11 @@ def _verify_pod_spec(rule_id, namespace, pod_name):
     """Verify pod security findings by re-reading the running pod spec."""
     if not pod_name:
         return "POTENTIAL", "No pod name to verify"
+    pod = get_single_json("pod", pod_name, namespace=namespace)
+    if not pod:
+        return "POTENTIAL", "Pod not found or inaccessible"
+
     try:
-        cmd = [OC, "get", "pod", pod_name, "-n", namespace, "-o", "json"]
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=10)
-        pod = json.loads(output)
         spec = pod.get("spec", {})
         phase = pod.get("status", {}).get("phase", "")
 
@@ -88,8 +80,6 @@ def _verify_pod_spec(rule_id, namespace, pod_name):
                 return "CONFIRMED", "Pod confirmed hostPID=true at runtime"
 
         return "CONFIRMED", "Running pod spec confirms finding"
-    except subprocess.CalledProcessError:
-        return "POTENTIAL", "Pod not found or inaccessible"
     except Exception as e:
         return "POTENTIAL", f"Verification error: {str(e)[:50]}"
 

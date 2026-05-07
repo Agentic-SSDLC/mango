@@ -1,53 +1,38 @@
 """Operator-aware scanning — discovery, RBAC mapping, blast radius."""
 
-import json
-import subprocess
 import sys
 
-from kubectl_recon.constants import OC
+from kubectl_recon.client import get_json, get_single_json, get_text
 
 
 def get_csv_data(operator_name, namespace=None):
     """Fetch OLM ClusterServiceVersion and Subscription for an operator. Returns None on vanilla K8s."""
     csv_data = None
-    try:
-        cmd = [OC, "get", "csv", "-A", "-o", "json"]
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        csvs = json.loads(output).get("items", [])
-        for csv in csvs:
-            csv_name = csv.get("metadata", {}).get("name", "")
-            deployments = csv.get("spec", {}).get("install", {}).get("spec", {}).get("deployments", [])
-            dep_names = [d.get("name", "") for d in deployments]
-            if operator_name in csv_name or operator_name in dep_names:
-                csv_data = csv
-                break
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        pass
+    csvs = get_json("csv", all_namespaces=True)
+    for csv in csvs:
+        csv_name = csv.get("metadata", {}).get("name", "")
+        deployments = csv.get("spec", {}).get("install", {}).get("spec", {}).get("deployments", [])
+        dep_names = [d.get("name", "") for d in deployments]
+        if operator_name in csv_name or operator_name in dep_names:
+            csv_data = csv
+            break
 
     if csv_data:
-        try:
-            ns = csv_data.get("metadata", {}).get("namespace", "")
-            cmd = [OC, "get", "subscription", "-n", ns, "-o", "json"]
-            output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-            subs = json.loads(output).get("items", [])
-            for sub in subs:
-                if operator_name in sub.get("spec", {}).get("name", ""):
-                    csv_data["_subscription"] = sub
-                    break
-        except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-            pass
+        ns = csv_data.get("metadata", {}).get("namespace", "")
+        subs = get_json("subscription", namespace=ns)
+        for sub in subs:
+            if operator_name in sub.get("spec", {}).get("name", ""):
+                csv_data["_subscription"] = sub
+                break
 
     return csv_data
 
 
 def discover_operator(operator_name):
     """Find an operator's Deployment and ServiceAccount(s)."""
-    try:
-        cmd = [OC, "get", "deployments", "-A", "-o", "json"]
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        deployments = json.loads(output).get("items", [])
-    except Exception as e:
-        print(f"❌ Error listing deployments: {e}", file=sys.stderr)
+    deployments = get_json("deployments", all_namespaces=True)
+    if not deployments:
+        print("❌ Error listing deployments", file=sys.stderr)
         sys.exit(1)
 
     match = None
@@ -96,18 +81,13 @@ def discover_operator(operator_name):
     has_readiness = any(c.get("readinessProbe") for c in containers)
 
     has_pdb = False
-    try:
-        cmd = [OC, "get", "poddisruptionbudgets", "-n", ns, "-o", "json"]
-        pdb_output = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=10)
-        pdbs = json.loads(pdb_output).get("items", [])
-        for pdb in pdbs:
-            selector = pdb.get("spec", {}).get("selector", {}).get("matchLabels", {})
-            dep_labels = match.get("spec", {}).get("selector", {}).get("matchLabels", {})
-            if selector and dep_labels and all(selector.get(k) == v for k, v in dep_labels.items() if k in selector):
-                has_pdb = True
-                break
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        pass
+    pdbs = get_json("poddisruptionbudgets", namespace=ns)
+    for pdb in pdbs:
+        selector = pdb.get("spec", {}).get("selector", {}).get("matchLabels", {})
+        dep_labels = match.get("spec", {}).get("selector", {}).get("matchLabels", {})
+        if selector and dep_labels and all(selector.get(k) == v for k, v in dep_labels.items() if k in selector):
+            has_pdb = True
+            break
 
     return {
         "operator_name": operator_name,
@@ -128,23 +108,10 @@ def discover_operator(operator_name):
 
 def map_operator_rbac(service_accounts, operator_namespace):
     """Trace the full RBAC graph for the operator's service accounts."""
-    try:
-        crb_output = subprocess.check_output([OC, "get", "clusterrolebindings", "-o", "json"], stderr=subprocess.PIPE)
-        all_crbs = json.loads(crb_output).get("items", [])
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        all_crbs = []
-
-    try:
-        rb_output = subprocess.check_output([OC, "get", "rolebindings", "-A", "-o", "json"], stderr=subprocess.PIPE)
-        all_rbs = json.loads(rb_output).get("items", [])
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        all_rbs = []
-
-    try:
-        cr_output = subprocess.check_output([OC, "get", "clusterroles", "-o", "json"], stderr=subprocess.PIPE)
-        all_cluster_roles = {r["metadata"]["name"]: r for r in json.loads(cr_output).get("items", [])}
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        all_cluster_roles = {}
+    all_crbs = get_json("clusterrolebindings")
+    all_rbs = get_json("rolebindings", all_namespaces=True)
+    all_cluster_roles_list = get_json("clusterroles")
+    all_cluster_roles = {r["metadata"]["name"]: r for r in all_cluster_roles_list}
 
     cluster_role_bindings = []
     role_bindings = []
@@ -259,12 +226,7 @@ def discover_operator_crds(operator_name, operator_namespace, csv_data=None):
         if owned:
             return [{"name": c.get("name", ""), "kind": c.get("kind", ""), "scope": "Namespaced"} for c in owned]
 
-    try:
-        cmd = [OC, "get", "crds", "-o", "json"]
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        crds = json.loads(output).get("items", [])
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        return []
+    crds = get_json("crds")
 
     owned = []
     for crd in crds:
@@ -291,22 +253,17 @@ def discover_operator_webhooks(operator_name, operator_namespace, csv_data=None)
 
     validating = []
     mutating = []
-    try:
-        cmd = [OC, "get", "validatingwebhookconfigurations,mutatingwebhookconfigurations", "-o", "json"]
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        items = json.loads(output).get("items", [])
-        for item in items:
-            kind = item.get("kind", "")
-            for wh in item.get("webhooks", []):
-                svc = wh.get("clientConfig", {}).get("service", {})
-                if svc.get("namespace", "") == operator_namespace:
-                    entry = {"name": wh.get("name", ""), "service": f"{svc.get('namespace')}/{svc.get('name')}"}
-                    if "Validating" in kind:
-                        validating.append(entry)
-                    else:
-                        mutating.append(entry)
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        pass
+    items = get_json("validatingwebhookconfigurations,mutatingwebhookconfigurations")
+    for item in items:
+        kind = item.get("kind", "")
+        for wh in item.get("webhooks", []):
+            svc = wh.get("clientConfig", {}).get("service", {})
+            if svc.get("namespace", "") == operator_namespace:
+                entry = {"name": wh.get("name", ""), "service": f"{svc.get('namespace')}/{svc.get('name')}"}
+                if "Validating" in kind:
+                    validating.append(entry)
+                else:
+                    mutating.append(entry)
 
     return {"validating": validating, "mutating": mutating}
 
@@ -315,15 +272,13 @@ def discover_operand_namespaces(crds_owned, operator_namespace):
     """Find namespaces containing CRs managed by the operator."""
     namespaces = {operator_namespace}
     for crd in crds_owned[:20]:
-        try:
-            cmd = [OC, "get", crd["name"], "-A", "--no-headers", "-o", "custom-columns=NS:.metadata.namespace"]
-            output = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=10)
-            for line in output.decode().strip().splitlines():
-                ns = line.strip()
-                if ns and ns != "<none>":
-                    namespaces.add(ns)
-        except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-            continue
+        output = get_text(
+            ["get", crd["name"], "-A", "--no-headers", "-o", "custom-columns=NS:.metadata.namespace"], timeout=10
+        )
+        for line in output.splitlines():
+            ns = line.strip()
+            if ns and ns != "<none>":
+                namespaces.add(ns)
     return sorted(namespaces)
 
 
@@ -342,19 +297,16 @@ def detect_rbac_drift(csv_data, actual_rbac):
                         declared_perms.add((group, resource, verb))
 
     actual_perms = set()
-    try:
-        for crb in actual_rbac.get("cluster_role_bindings", []):
-            cr_name = crb.get("cluster_role", "")
-            cmd = [OC, "get", "clusterrole", cr_name, "-o", "json"]
-            output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-            cr = json.loads(output)
-            for rule in cr.get("rules", []):
-                for group in rule.get("apiGroups", [""]):
-                    for resource in rule.get("resources", []):
-                        for verb in rule.get("verbs", []):
-                            actual_perms.add((group, resource, verb))
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        return []
+    for crb in actual_rbac.get("cluster_role_bindings", []):
+        cr_name = crb.get("cluster_role", "")
+        cr = get_single_json("clusterrole", cr_name)
+        if not cr:
+            continue
+        for rule in cr.get("rules", []):
+            for group in rule.get("apiGroups", [""]):
+                for resource in rule.get("resources", []):
+                    for verb in rule.get("verbs", []):
+                        actual_perms.add((group, resource, verb))
 
     undeclared = actual_perms - declared_perms
     drift = []

@@ -1,11 +1,9 @@
 """Penetration testing reconnaissance and target brief."""
 
-import json
-import subprocess
 import sys
 import time
 
-from kubectl_recon.constants import OC
+from kubectl_recon.client import get_json
 
 
 def gather_recon_data(namespace=None, all_namespaces=False):
@@ -29,209 +27,166 @@ def gather_recon_data(namespace=None, all_namespaces=False):
         "attack_surface": [],
     }
 
-    # Build namespace filter
-    ns_args = []
-    if all_namespaces:
-        ns_args = ["--all-namespaces"]
-    elif namespace:
-        ns_args = ["-n", namespace]
-
     # Get exposed services (LoadBalancer, NodePort)
-    try:
-        cmd = [OC, "get", "services", "-o", "json"] + ns_args
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        if output and output.strip():
-            services = json.loads(output).get("items", [])
-            for svc in services:
-                svc_type = svc.get("spec", {}).get("type")
-                if svc_type in ["LoadBalancer", "NodePort"]:
-                    name = svc.get("metadata", {}).get("name")
-                    ns = svc.get("metadata", {}).get("namespace", namespace or "default")
-                    ports = svc.get("spec", {}).get("ports", [])
+    services = get_json("services", namespace=namespace, all_namespaces=all_namespaces)
+    for svc in services:
+        svc_type = svc.get("spec", {}).get("type")
+        if svc_type in ["LoadBalancer", "NodePort"]:
+            name = svc.get("metadata", {}).get("name")
+            ns = svc.get("metadata", {}).get("namespace", namespace or "default")
+            ports = svc.get("spec", {}).get("ports", [])
 
-                    if svc_type == "LoadBalancer":
-                        ingress_list = svc.get("status", {}).get("loadBalancer", {}).get("ingress", [])
-                        for ing in ingress_list:
-                            ip = ing.get("ip") or ing.get("hostname")
-                            if ip:
-                                for port in ports:
-                                    recon["exposed_services"].append(
-                                        {
-                                            "name": f"{ns}/{name}",
-                                            "type": "LoadBalancer",
-                                            "endpoint": f"{ip}:{port.get('port')}",
-                                            "protocol": port.get("protocol", "TCP"),
-                                            "targetPort": port.get("targetPort"),
-                                        }
-                                    )
-                    else:  # NodePort
+            if svc_type == "LoadBalancer":
+                ingress_list = svc.get("status", {}).get("loadBalancer", {}).get("ingress", [])
+                for ing in ingress_list:
+                    ip = ing.get("ip") or ing.get("hostname")
+                    if ip:
                         for port in ports:
-                            node_port = port.get("nodePort")
-                            if node_port:
-                                recon["exposed_services"].append(
-                                    {
-                                        "name": f"{ns}/{name}",
-                                        "type": "NodePort",
-                                        "endpoint": f"<any-node-ip>:{node_port}",
-                                        "protocol": port.get("protocol", "TCP"),
-                                        "targetPort": port.get("targetPort"),
-                                    }
-                                )
-    except subprocess.CalledProcessError:
-        pass
-
-    # Get Ingresses
-    try:
-        cmd = [OC, "get", "ingresses", "-o", "json"] + ns_args
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        if output and output.strip():
-            ingresses = json.loads(output).get("items", [])
-            for ing in ingresses:
-                name = ing.get("metadata", {}).get("name")
-                ns = ing.get("metadata", {}).get("namespace", namespace or "default")
-                rules = ing.get("spec", {}).get("rules", [])
-                tls = ing.get("spec", {}).get("tls", [])
-
-                for rule in rules:
-                    host = rule.get("host", "*")
-                    paths = rule.get("http", {}).get("paths", [])
-                    for path_obj in paths:
-                        path = path_obj.get("path", "/")
-                        backend = path_obj.get("backend", {}).get("service", {}).get("name", "unknown")
-                        protocol = "https" if tls else "http"
-                        recon["ingresses_routes"].append(
+                            recon["exposed_services"].append(
+                                {
+                                    "name": f"{ns}/{name}",
+                                    "type": "LoadBalancer",
+                                    "endpoint": f"{ip}:{port.get('port')}",
+                                    "protocol": port.get("protocol", "TCP"),
+                                    "targetPort": port.get("targetPort"),
+                                }
+                            )
+            else:  # NodePort
+                for port in ports:
+                    node_port = port.get("nodePort")
+                    if node_port:
+                        recon["exposed_services"].append(
                             {
                                 "name": f"{ns}/{name}",
-                                "type": "Ingress",
-                                "url": f"{protocol}://{host}{path}",
-                                "backend": backend,
-                                "tls": bool(tls),
+                                "type": "NodePort",
+                                "endpoint": f"<any-node-ip>:{node_port}",
+                                "protocol": port.get("protocol", "TCP"),
+                                "targetPort": port.get("targetPort"),
                             }
                         )
-    except subprocess.CalledProcessError:
-        pass
 
-    # Get Routes (OpenShift)
-    try:
-        cmd = [OC, "get", "routes", "-o", "json"] + ns_args
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        if output and output.strip():
-            routes = json.loads(output).get("items", [])
-            for route in routes:
-                name = route.get("metadata", {}).get("name")
-                ns = route.get("metadata", {}).get("namespace", namespace or "default")
-                host = route.get("spec", {}).get("host", "")
-                path = route.get("spec", {}).get("path", "/")
-                tls = route.get("spec", {}).get("tls")
+    # Get Ingresses
+    ingresses = get_json("ingresses", namespace=namespace, all_namespaces=all_namespaces)
+    for ing in ingresses:
+        name = ing.get("metadata", {}).get("name")
+        ns = ing.get("metadata", {}).get("namespace", namespace or "default")
+        rules = ing.get("spec", {}).get("rules", [])
+        tls = ing.get("spec", {}).get("tls", [])
+
+        for rule in rules:
+            host = rule.get("host", "*")
+            paths = rule.get("http", {}).get("paths", [])
+            for path_obj in paths:
+                path = path_obj.get("path", "/")
+                backend = path_obj.get("backend", {}).get("service", {}).get("name", "unknown")
                 protocol = "https" if tls else "http"
-
                 recon["ingresses_routes"].append(
                     {
                         "name": f"{ns}/{name}",
-                        "type": "Route",
+                        "type": "Ingress",
                         "url": f"{protocol}://{host}{path}",
-                        "backend": route.get("spec", {}).get("to", {}).get("name", "unknown"),
+                        "backend": backend,
                         "tls": bool(tls),
                     }
                 )
-    except subprocess.CalledProcessError:
-        pass
+
+    # Get Routes (OpenShift)
+    routes = get_json("routes", namespace=namespace, all_namespaces=all_namespaces)
+    for route in routes:
+        name = route.get("metadata", {}).get("name")
+        ns = route.get("metadata", {}).get("namespace", namespace or "default")
+        host = route.get("spec", {}).get("host", "")
+        path = route.get("spec", {}).get("path", "/")
+        tls = route.get("spec", {}).get("tls")
+        protocol = "https" if tls else "http"
+
+        recon["ingresses_routes"].append(
+            {
+                "name": f"{ns}/{name}",
+                "type": "Route",
+                "url": f"{protocol}://{host}{path}",
+                "backend": route.get("spec", {}).get("to", {}).get("name", "unknown"),
+                "tls": bool(tls),
+            }
+        )
 
     # Get ServiceAccounts
-    try:
-        cmd = [OC, "get", "serviceaccounts", "-o", "json"] + ns_args
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        if output and output.strip():
-            sas = json.loads(output).get("items", [])
-            for sa in sas:
-                name = sa.get("metadata", {}).get("name")
-                ns = sa.get("metadata", {}).get("namespace", namespace or "default")
-                secrets = sa.get("secrets", [])
-                if name != "default":  # Skip default SA unless it has extra secrets
-                    recon["service_accounts"].append(
-                        {
-                            "name": f"{ns}/{name}",
-                            "secrets": len(secrets),
-                        }
-                    )
-    except subprocess.CalledProcessError:
-        pass
+    sas = get_json("serviceaccounts", namespace=namespace, all_namespaces=all_namespaces)
+    for sa in sas:
+        name = sa.get("metadata", {}).get("name")
+        ns = sa.get("metadata", {}).get("namespace", namespace or "default")
+        secrets = sa.get("secrets", [])
+        if name != "default":  # Skip default SA unless it has extra secrets
+            recon["service_accounts"].append(
+                {
+                    "name": f"{ns}/{name}",
+                    "secrets": len(secrets),
+                }
+            )
 
     # Get Secrets (names only, not data)
-    try:
-        cmd = [OC, "get", "secrets", "-o", "json"] + ns_args
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        if output and output.strip():
-            secrets = json.loads(output).get("items", [])
-            for secret in secrets:
-                name = secret.get("metadata", {}).get("name")
-                ns = secret.get("metadata", {}).get("namespace", namespace or "default")
-                secret_type = secret.get("type", "Opaque")
+    secrets = get_json("secrets", namespace=namespace, all_namespaces=all_namespaces)
+    for secret in secrets:
+        name = secret.get("metadata", {}).get("name")
+        ns = secret.get("metadata", {}).get("namespace", namespace or "default")
+        secret_type = secret.get("type", "Opaque")
 
-                # Skip service account tokens
-                if "service-account-token" not in secret_type.lower():
-                    recon["secrets"].append(
-                        {
-                            "name": f"{ns}/{name}",
-                            "type": secret_type,
-                        }
-                    )
-    except subprocess.CalledProcessError:
-        pass
+        # Skip service account tokens
+        if "service-account-token" not in secret_type.lower():
+            recon["secrets"].append(
+                {
+                    "name": f"{ns}/{name}",
+                    "type": secret_type,
+                }
+            )
 
     # Get Pods and detect technologies
-    try:
-        cmd = [OC, "get", "pods", "-o", "json"] + ns_args
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        if output and output.strip():
-            pods = json.loads(output).get("items", [])
-            for pod in pods:
-                name = pod.get("metadata", {}).get("name")
-                ns = pod.get("metadata", {}).get("namespace", namespace or "default")
-                phase = pod.get("status", {}).get("phase")
+    pods = get_json("pods", namespace=namespace, all_namespaces=all_namespaces)
+    for pod in pods:
+        name = pod.get("metadata", {}).get("name")
+        ns = pod.get("metadata", {}).get("namespace", namespace or "default")
+        phase = pod.get("status", {}).get("phase")
 
-                if phase == "Running":
-                    containers = pod.get("spec", {}).get("containers", [])
-                    for container in containers:
-                        image = container.get("image", "")
+        if phase == "Running":
+            containers = pod.get("spec", {}).get("containers", [])
+            for container in containers:
+                image = container.get("image", "")
 
-                        # Detect technologies from images
-                        image_lower = image.lower()
-                        if "nginx" in image_lower:
-                            recon["technologies"].add("Nginx")
-                        if "postgres" in image_lower or "postgresql" in image_lower:
-                            recon["technologies"].add("PostgreSQL")
-                        if "mysql" in image_lower or "mariadb" in image_lower:
-                            recon["technologies"].add("MySQL/MariaDB")
-                        if "redis" in image_lower:
-                            recon["technologies"].add("Redis")
-                        if "mongodb" in image_lower or "mongo:" in image_lower:
-                            recon["technologies"].add("MongoDB")
-                        if "elasticsearch" in image_lower or "elastic" in image_lower:
-                            recon["technologies"].add("Elasticsearch")
-                        if "rabbitmq" in image_lower:
-                            recon["technologies"].add("RabbitMQ")
-                        if "kafka" in image_lower:
-                            recon["technologies"].add("Kafka")
-                        if "node" in image_lower or "nodejs" in image_lower:
-                            recon["technologies"].add("Node.js")
-                        if "python" in image_lower:
-                            recon["technologies"].add("Python")
-                        if "java" in image_lower or "openjdk" in image_lower:
-                            recon["technologies"].add("Java")
-                        if "tomcat" in image_lower:
-                            recon["technologies"].add("Tomcat")
-                        if "apache" in image_lower and "httpd" in image_lower:
-                            recon["technologies"].add("Apache HTTP")
+                # Detect technologies from images
+                image_lower = image.lower()
+                if "nginx" in image_lower:
+                    recon["technologies"].add("Nginx")
+                if "postgres" in image_lower or "postgresql" in image_lower:
+                    recon["technologies"].add("PostgreSQL")
+                if "mysql" in image_lower or "mariadb" in image_lower:
+                    recon["technologies"].add("MySQL/MariaDB")
+                if "redis" in image_lower:
+                    recon["technologies"].add("Redis")
+                if "mongodb" in image_lower or "mongo:" in image_lower:
+                    recon["technologies"].add("MongoDB")
+                if "elasticsearch" in image_lower or "elastic" in image_lower:
+                    recon["technologies"].add("Elasticsearch")
+                if "rabbitmq" in image_lower:
+                    recon["technologies"].add("RabbitMQ")
+                if "kafka" in image_lower:
+                    recon["technologies"].add("Kafka")
+                if "node" in image_lower or "nodejs" in image_lower:
+                    recon["technologies"].add("Node.js")
+                if "python" in image_lower:
+                    recon["technologies"].add("Python")
+                if "java" in image_lower or "openjdk" in image_lower:
+                    recon["technologies"].add("Java")
+                if "tomcat" in image_lower:
+                    recon["technologies"].add("Tomcat")
+                if "apache" in image_lower and "httpd" in image_lower:
+                    recon["technologies"].add("Apache HTTP")
 
-                        recon["pods"].append(
-                            {
-                                "name": f"{ns}/{name}",
-                                "image": image,
-                            }
-                        )
-    except subprocess.CalledProcessError:
-        pass
+                recon["pods"].append(
+                    {
+                        "name": f"{ns}/{name}",
+                        "image": image,
+                    }
+                )
 
     # Generate attack surface summary
     if recon["exposed_services"]:

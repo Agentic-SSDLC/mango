@@ -1,11 +1,9 @@
 """Cluster event monitoring."""
 
-import json
-import subprocess
 import sys
 from collections import Counter
 
-from kubectl_recon.constants import OC
+from kubectl_recon.client import get_json
 
 
 def get_event_summary(namespace=None, all_namespaces=False):
@@ -14,33 +12,10 @@ def get_event_summary(namespace=None, all_namespaces=False):
     Returns: (summary_text, warning_message)
     """
     print("⚡ Running offline analysis on cluster events...", file=sys.stderr)
-    cmd = [OC, "get", "events", "--field-selector", "type=Warning", "-o", "json"]
-    if all_namespaces:
-        cmd.append("--all-namespaces")
-    elif namespace:
-        cmd.extend(["-n", namespace])
 
-    try:
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-
-        # Handle empty output
-        if not output or not output.strip():
-            return "No events data available (empty response).", None
-
-        # Parse JSON with error handling
-        try:
-            items = json.loads(output).get("items", [])
-        except json.JSONDecodeError as json_err:
-            warning = f"⚠️  WARNING: Invalid JSON response when fetching events: {json_err}"
-            print(warning, file=sys.stderr)
-            return "Unable to parse events data.", warning
-    except subprocess.CalledProcessError as e:
-        error_msg = e.stderr.decode("utf-8") if e.stderr else str(e)
-        if "forbidden" in error_msg.lower() or "unauthorized" in error_msg.lower():
-            warning = "⚠️  WARNING: Insufficient permissions to fetch events."
-            print(warning, file=sys.stderr)
-            return "Unable to fetch events (insufficient permissions).", warning
-        return "Unable to fetch events.", None
+    items = get_json(
+        "events", namespace=namespace, all_namespaces=all_namespaces, extra_args=["--field-selector", "type=Warning"]
+    )
 
     if not items:
         return "No active 'Warning' events detected in the cluster.", None

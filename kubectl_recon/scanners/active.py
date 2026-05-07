@@ -2,87 +2,59 @@
 
 import json
 import random
-import subprocess
 import sys
 
-from kubectl_recon.constants import OC
+from kubectl_recon.client import delete_pod as _client_delete_pod
+from kubectl_recon.client import exec_in_pod as _exec_in_pod
+from kubectl_recon.client import get_json, run_pod, wait_for_pod
 
 DEFAULT_RECON_IMAGE = "alpine/curl:latest"
-
-
-def _exec_in_pod(pod_name, namespace, command, timeout=10):
-    """Execute a command in a pod and return (exit_code, stdout)."""
-    try:
-        cmd = [OC, "exec", "-n", namespace, pod_name, "--"] + command
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=timeout)
-        return 0, output.decode("utf-8", errors="ignore").strip()
-    except subprocess.CalledProcessError as e:
-        return e.returncode, e.output.decode("utf-8", errors="ignore").strip() if e.output else ""
-    except subprocess.TimeoutExpired:
-        return -1, "timeout"
-    except Exception as e:
-        return -1, str(e)
 
 
 def _get_services_for_recon(namespace):
     """Get services and their ClusterIPs/ports for targeted probing."""
     services = []
-    try:
-        cmd = [OC, "get", "services", "-n", namespace, "-o", "json"]
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        for svc in json.loads(output).get("items", []):
-            name = svc.get("metadata", {}).get("name", "")
-            ns = svc.get("metadata", {}).get("namespace", namespace)
-            cluster_ip = svc.get("spec", {}).get("clusterIP", "")
-            if cluster_ip and cluster_ip != "None":
-                for port in svc.get("spec", {}).get("ports", []):
-                    services.append(
-                        {
-                            "name": name,
-                            "namespace": ns,
-                            "ip": cluster_ip,
-                            "port": port.get("port"),
-                            "protocol": port.get("protocol", "TCP"),
-                        }
-                    )
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        pass
+    for svc in get_json("services", namespace=namespace):
+        name = svc.get("metadata", {}).get("name", "")
+        ns = svc.get("metadata", {}).get("namespace", namespace)
+        cluster_ip = svc.get("spec", {}).get("clusterIP", "")
+        if cluster_ip and cluster_ip != "None":
+            for port in svc.get("spec", {}).get("ports", []):
+                services.append(
+                    {
+                        "name": name,
+                        "namespace": ns,
+                        "ip": cluster_ip,
+                        "port": port.get("port"),
+                        "protocol": port.get("protocol", "TCP"),
+                    }
+                )
     return services
 
 
 def _get_node_ips():
     """Get node internal IPs for kubelet probing."""
     ips = []
-    try:
-        cmd = [OC, "get", "nodes", "-o", "json"]
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        for node in json.loads(output).get("items", []):
-            for addr in node.get("status", {}).get("addresses", []):
-                if addr.get("type") == "InternalIP":
-                    ips.append(addr["address"])
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        pass
+    for node in get_json("nodes"):
+        for addr in node.get("status", {}).get("addresses", []):
+            if addr.get("type") == "InternalIP":
+                ips.append(addr["address"])
     return ips
 
 
 def _get_pods_for_port_scan(namespace):
     """Get running pods with their IPs and declared container ports."""
     pods = []
-    try:
-        cmd = [OC, "get", "pods", "-n", namespace, "-o", "json", "--field-selector=status.phase=Running"]
-        output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
-        for pod in json.loads(output).get("items", []):
-            name = pod.get("metadata", {}).get("name", "")
-            pod_ip = pod.get("status", {}).get("podIP", "")
-            if not pod_ip:
-                continue
-            declared_ports = set()
-            for container in pod.get("spec", {}).get("containers", []):
-                for port in container.get("ports", []):
-                    declared_ports.add(port.get("containerPort"))
-            pods.append({"name": name, "ip": pod_ip, "declared_ports": declared_ports})
-    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
-        pass
+    for pod in get_json("pods", namespace=namespace, extra_args=["--field-selector=status.phase=Running"]):
+        name = pod.get("metadata", {}).get("name", "")
+        pod_ip = pod.get("status", {}).get("podIP", "")
+        if not pod_ip:
+            continue
+        declared_ports = set()
+        for container in pod.get("spec", {}).get("containers", []):
+            for port in container.get("ports", []):
+                declared_ports.add(port.get("containerPort"))
+        pods.append({"name": name, "ip": pod_ip, "declared_ports": declared_ports})
     return pods
 
 
@@ -155,21 +127,12 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
     print(f"   Timeout: {timeout}s", file=sys.stderr)
 
     try:
-        deploy_cmd = [
-            OC,
-            "run",
-            pod_name,
-            f"--image={image}",
-            "--restart=Never",
-            "-n",
-            ns,
-            f"--overrides={pod_overrides}",
-        ]
-        subprocess.check_output(deploy_cmd, stderr=subprocess.PIPE, timeout=30)
+        if not run_pod(pod_name, ns, image, pod_overrides):
+            return "", findings, "Recon pod deployment failed"
 
         print("   Waiting for pod to be ready...", file=sys.stderr)
-        wait_cmd = [OC, "wait", "--for=condition=Ready", f"pod/{pod_name}", "-n", ns, "--timeout=60s"]
-        subprocess.check_output(wait_cmd, stderr=subprocess.PIPE, timeout=65)
+        if not wait_for_pod(pod_name, ns, timeout=60):
+            return "", findings, "Recon pod did not become ready"
         print("   Pod is running. Executing checks...\n", file=sys.stderr)
 
         # Check 1: Cloud metadata service
@@ -318,21 +281,14 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
                             except (ValueError, IndexError):
                                 pass
 
-    except subprocess.TimeoutExpired:
-        print("   ❌ Pod deployment timed out", file=sys.stderr)
-        return "", findings, "Recon pod deployment timed out"
-    except subprocess.CalledProcessError as e:
-        err_msg = e.stderr.decode("utf-8", errors="ignore") if e.stderr else str(e)
-        print(f"   ❌ Pod deployment failed: {err_msg[:200]}", file=sys.stderr)
-        return "", findings, f"Recon pod deployment failed: {err_msg[:100]}"
+    except Exception as e:
+        print(f"   ❌ Active recon error: {e}", file=sys.stderr)
+        return "", findings, f"Active recon error: {str(e)[:100]}"
     finally:
         print(f"\n   🧹 Cleaning up recon pod '{pod_name}'...", file=sys.stderr)
-        try:
-            subprocess.check_output(
-                [OC, "delete", "pod", pod_name, "-n", ns, "--grace-period=5"], stderr=subprocess.PIPE, timeout=15
-            )
+        if _client_delete_pod(pod_name, ns):
             print("   ✅ Recon pod deleted", file=sys.stderr)
-        except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
+        else:
             print(f"   ⚠️  Could not delete pod '{pod_name}' in '{ns}' — clean up manually", file=sys.stderr)
 
     total = sum(len(v) for v in findings.values())
