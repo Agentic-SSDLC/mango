@@ -621,6 +621,7 @@ Examples:
             all_pod_findings[sev].extend(operator_findings.get(sev, []))
 
         log_summary = "\n".join(all_log_summary_parts)
+        event_summary, _ = get_event_summary(all_namespaces=True)
         namespace_info = f"Operator: {args.operator}"
 
         total = sum(len(v) for v in all_pod_findings.values())
@@ -678,7 +679,7 @@ Examples:
                 all_resources.extend(cluster_items)
             cleaned_data = sanitize_data(all_resources)
 
-            model = config.get("gemini_model", "gemini-2.0-flash")
+            model = args.model or config.get("model") or DEFAULT_MODEL
             checked_patterns_list = list(DEFAULT_LOG_PATTERNS.keys()) if log_summary else []
             pod_security_summary_text = ""
             for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
