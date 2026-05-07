@@ -5,7 +5,8 @@ import re
 import sys
 from datetime import datetime, timezone
 
-from kubectl_recon.constants import COMPLIANCE_MAP, VERSION
+from kubectl_recon.compliance import COMPLIANCE_MAP
+from kubectl_recon.constants import VERSION
 from kubectl_recon.output.classify import classify_finding, parse_finding_location
 
 

@@ -4,7 +4,7 @@ import random
 import sys
 
 from kubectl_recon.client import get_json
-from kubectl_recon.constants import DANGEROUS_CAPABILITIES, SENSITIVE_HOST_PATHS, UNTRUSTED_REGISTRIES
+from kubectl_recon.security import DANGEROUS_CAPABILITIES, SENSITIVE_HOST_PATHS, UNTRUSTED_REGISTRIES
 
 
 def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, max_pods=0, pods_cache=None):

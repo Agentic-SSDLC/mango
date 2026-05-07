@@ -1,7 +1,7 @@
 """Network policy, PSA, and SCC scanning."""
 
 from kubectl_recon.client import get_json, get_single_json
-from kubectl_recon.constants import PERMISSIVE_SCCS
+from kubectl_recon.security import PERMISSIVE_SCCS
 
 
 def scan_network_policies(namespace=None, all_namespaces=False):

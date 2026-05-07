@@ -5,7 +5,7 @@ import sys
 from subprocess import CalledProcessError
 
 from kubectl_recon.client import run
-from kubectl_recon.constants import CLUSTER_RESOURCES
+from kubectl_recon.security import CLUSTER_RESOURCES
 
 IGNORED_RESOURCES = ["events", "endpoints", "endpointslices", "componentstatuses", "apiservices"]
 

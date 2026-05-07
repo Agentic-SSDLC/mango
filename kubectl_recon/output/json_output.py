@@ -6,9 +6,9 @@ import sys
 from datetime import datetime
 
 from kubectl_recon.analysis.attack_paths import build_attack_paths
-from kubectl_recon.analysis.compliance import get_compliance_context
 from kubectl_recon.analysis.verify import verify_findings
-from kubectl_recon.constants import COMPLIANCE_MAP, SARIF_RULE_NAMES
+from kubectl_recon.compliance import COMPLIANCE_MAP, get_compliance_context
+from kubectl_recon.constants import SARIF_RULE_NAMES
 from kubectl_recon.output.classify import classify_finding, parse_finding_location
 
 
