@@ -41,35 +41,18 @@ Every feature on this roadmap serves one or more of these three pillars.
 
 ---
 
-## Phase 2: Hypothesis-Driven Investigation
+## Phase 2: Hypothesis-Driven Investigation -- IMPLEMENTED
 
-**Goal:** Make the AI agent think like a pentester, not a scanner.
+10 hypothesis templates auto-generated from scan findings, ranked by realistic impact:
+- Priority 1: CR privilege escalation, exposed pod -> cluster-admin, container escape, RBAC self-escalation
+- Priority 2: Kubelet API takeover, cloud IAM theft, host network sniffing
+- Priority 3: Config injection, secret exfiltration, supply chain compromise
 
-### Investigation Playbooks
-Provide the agent with operator-specific investigation strategies, not just a generic framework. When the agent sees certain finding patterns, suggest specific follow-up actions:
+Wired into `analyze()` -- Claude receives a ranked investigation plan with exact tool calls. Agent is also instructed to formulate its own hypotheses from the data (technology-specific risks, novel combinations, operator behavior inferred from CRD schemas).
 
-| Pattern Found | Hypothesis | Test Action |
-|---------------|-----------|-------------|
-| Operator has cluster-admin + CRD with image field | Supply chain attack via CR | `prove_cr_exploit` with attacker-controlled image |
-| Exposed pod SA can create CRs + operator has no webhooks | Unvalidated CR injection | Create test CR with dangerous fields |
-| Operator watches ConfigMap + non-operator SA can update it | Config injection -> behavior change | Modify ConfigMap, check operator logs for config reload |
-| Multiple operators share a namespace | Cross-operator privilege confusion | Test if operator A's SA can manipulate operator B's CRDs |
-| Operator has RBAC drift (undeclared permissions) | Shadow privileges beyond CSV declaration | Test the undeclared permissions specifically |
-
-### Adaptive Investigation Flow
-The MCP `analyze()` response should include not just the analysis framework but also a **hypothesis list** specific to the findings. Claude should be able to:
-1. Pick the highest-value hypothesis
-2. Call the appropriate tool to test it
-3. Update the hypothesis based on results
-4. Move to the next hypothesis or drill deeper
-5. Stop when sufficient evidence is gathered
-
-### Investigation Context Passing
-Add a `context` parameter to MCP tools so Claude can carry state:
-- `analyze()` returns findings + hypotheses
-- `test_operator_escalation(context=...)` receives which findings to focus on
-- `prove_cr_exploit(context=...)` receives the specific chain to demonstrate
-- The final report cites the investigation trail
+**Not yet implemented:**
+- Context passing between MCP tool calls (agent carries investigation state)
+- Investigation trail in final report (cite which hypotheses were tested and results)
 
 ---
 

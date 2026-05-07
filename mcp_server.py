@@ -745,6 +745,18 @@ significantly more valuable than one with only POTENTIAL findings.
     if attack_paths:
         data["attack_paths"] = attack_paths
 
+    from kubectl_recon.analysis.hypotheses import format_hypotheses_for_agent, generate_hypotheses
+
+    hypotheses = generate_hypotheses(
+        pod_json["findings"],
+        operator_info=operator_info,
+        log_exposures=all_log_exposures,
+        attack_paths=attack_paths,
+    )
+    if hypotheses:
+        data["investigation_hypotheses"] = hypotheses
+        data["analysis_framework"] += format_hypotheses_for_agent(hypotheses)
+
     return _make_envelope("analyze", data, metadata, warnings)
 
 
