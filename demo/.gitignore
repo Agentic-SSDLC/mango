@@ -1,0 +1,6 @@
+output/
+scenes/
+recordings/*.cast
+recordings/*.gif
+!recordings/00-highlight.gif
+!recordings/.gitkeep

@@ -2,6 +2,8 @@
 
 OpenShift/Kubernetes security scanner for pentesters, security auditors, and DevSecOps teams. AI-powered analysis via Claude (MCP plugin) or Gemini (API).
 
+![kubectl-recon demo](demo/recordings/00-highlight.gif)
+
 ## Quick Start
 
 ### Option 1: Claude Code Plugin (Recommended)
