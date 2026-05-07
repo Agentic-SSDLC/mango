@@ -102,6 +102,31 @@ kubectl_recon/
 - MCP server imports become clean module paths
 - Run `test-features.sh` to verify nothing breaks
 
+## Test Infrastructure: Vulnerable Operator + Mock Fixtures
+
+Build a purpose-built vulnerable operator for integration testing and mock data generation.
+
+**Vulnerable operator manifests** — intentionally misconfigured deployment:
+- Privileged container with host path mounts (`/`, `/etc`, `/var/run/crio/crio.sock`)
+- Root user, no resource limits, no liveness/readiness probes
+- Overpermissioned SA with cluster-wide secret access and RBAC manipulation
+- No NetworkPolicies in the namespace
+- Exposed Route/Service
+- Secrets in environment variables
+- Multiple namespaces (operator + operand) to test cross-namespace detection
+- OLM-managed with CSV for RBAC drift testing
+
+**Mock fixtures** — capture real oc/kubectl JSON responses from the vulnerable operator:
+- `fixtures/pods.json`, `fixtures/services.json`, `fixtures/clusterrolebindings.json`, etc.
+- Use in unit tests via mocked subprocess calls
+- Known findings to assert against (exact rule IDs, severities, counts)
+
+**Benefits:**
+- Unit test coverage jumps from 10% to 60%+ without needing a live cluster
+- Integration tests have a known-good target to deploy and scan
+- CI/CD can deploy the operator, run tests, tear down — fully automated
+- Demo and training use case: show the tool's full capability set
+
 ---
 
 ## Phase 1: Finding Management (Next)
