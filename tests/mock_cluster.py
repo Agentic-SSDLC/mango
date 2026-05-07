@@ -1,0 +1,219 @@
+"""Mock cluster responses for offline unit testing.
+
+Intercepts subprocess.check_output calls to oc/kubectl and returns
+fixture data instead of making real API calls. This allows testing
+all scanner modules without a live cluster.
+
+Usage:
+    from tests.mock_cluster import mock_cluster
+
+    def test_something(mock_cluster):
+        from kubectl_recon.scanners.pods import scan_pod_security
+        summary, findings, warning = scan_pod_security(namespace="vuln-operator")
+        assert "CRITICAL" in findings
+"""
+
+import json
+import os
+import re
+import subprocess
+from unittest.mock import patch
+
+import pytest
+
+FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
+
+
+def _load_fixture(name):
+    path = os.path.join(FIXTURES_DIR, name)
+    if os.path.exists(path):
+        with open(path) as f:
+            return json.dumps(json.load(f)).encode()
+    return json.dumps({"items": []}).encode()
+
+
+def _mock_check_output(cmd, **kwargs):
+    """Route oc/kubectl commands to fixture data."""
+    if not isinstance(cmd, list):
+        raise subprocess.CalledProcessError(1, cmd)
+
+    cmd_str = " ".join(str(c) for c in cmd)
+
+    # oc/kubectl get <resource> ... -o json
+    if "get" in cmd and ("-o" in cmd or "--no-headers" in cmd):
+        resource = None
+        namespace = None
+        all_ns = "-A" in cmd or "--all-namespaces" in cmd
+
+        for i, arg in enumerate(cmd):
+            if arg == "get" and i + 1 < len(cmd) and not cmd[i + 1].startswith("-"):
+                resource = cmd[i + 1]
+            if arg == "-n" and i + 1 < len(cmd):
+                namespace = cmd[i + 1]
+
+        if resource:
+            return _route_get(resource, namespace, all_ns, cmd_str, cmd)
+
+    # oc/kubectl auth can-i
+    if "auth" in cmd and "can-i" in cmd:
+        return b"yes\n"
+
+    # oc/kubectl wait
+    if "wait" in cmd:
+        return b""
+
+    # oc/kubectl version
+    if "version" in cmd:
+        return json.dumps({"serverVersion": {"major": "1", "minor": "34"}}).encode()
+
+    # oc whoami
+    if "whoami" in cmd:
+        return b"cluster-admin\n"
+
+    # oc get nodes
+    if "nodes" in cmd and "--no-headers" in cmd:
+        return b"node1 Ready master 5d v1.34.0\nnode2 Ready worker 5d v1.34.0\n"
+
+    # oc api-resources
+    if "api-resources" in cmd:
+        return b"pods\nservices\ndeployments\nsecrets\nconfigmaps\nserviceaccounts\nnetworkpolicies\n"
+
+    # oc/kubectl logs
+    if "logs" in cmd:
+        if "vuln-operator" in cmd_str:
+            return b"2026-01-01T00:00:00Z Starting operator\n2026-01-01T00:00:01Z API_KEY=AKIA1234567890ABCDEF\n2026-01-01T00:00:02Z password=supersecret123\n"
+        return b"2026-01-01T00:00:00Z Normal startup\n"
+
+    # oc run / exec / delete (for active recon)
+    if "run" in cmd or "delete" in cmd:
+        return b""
+    if "exec" in cmd:
+        if "169.254.169.254" in cmd_str:
+            return b"404 Not Found"
+        if "ifconfig.me" in cmd_str:
+            return b"1.2.3.4"
+        if "kubernetes.default" in cmd_str:
+            return b'{"kind":"Status","code":403}'
+        return b""
+
+    raise subprocess.CalledProcessError(1, cmd, output=b"", stderr=b"mock: unknown command")
+
+
+def _route_get(resource, namespace, all_ns, cmd_str, cmd=None):
+    """Route GET requests to fixtures."""
+    if cmd is None:
+        cmd = cmd_str.split()
+
+    if resource.lower() == "nodes":
+        return b"node1 Ready master 5d v1.34.0\nnode2 Ready worker 5d v1.34.0\n"
+
+    resource = resource.lower().rstrip("s") if resource not in ("nodes",) else resource
+
+    # Namespace-specific
+    if namespace == "vuln-operator":
+        mapping = {
+            "pod": "vuln_operator_pods.json",
+            "deployment": "vuln_operator_deployments.json",
+            "serviceaccount": "vuln_operator_serviceaccounts.json",
+            "service": "vuln_operator_services.json",
+            "secret": "vuln_operator_secrets.json",
+            "networkpolicie": "vuln_operator_networkpolicies.json",
+            "networkpolicy": "vuln_operator_networkpolicies.json",
+            "namespace": "vuln_operator_namespace.json",
+            "event": "vuln_operator_events.json",
+        }
+        for key, fixture in mapping.items():
+            if key in resource:
+                return _load_fixture(fixture)
+
+    elif namespace == "vuln-workloads":
+        mapping = {
+            "pod": "vuln_workloads_pods.json",
+            "serviceaccount": "vuln_workloads_serviceaccounts.json",
+            "service": "vuln_workloads_services.json",
+            "secret": "vuln_workloads_secrets.json",
+            "networkpolicie": "vuln_workloads_networkpolicies.json",
+            "networkpolicy": "vuln_workloads_networkpolicies.json",
+            "namespace": "vuln_workloads_namespace.json",
+            "route": "vuln_workloads_routes.json",
+            "vulnapp": "vuln_workloads_vulnapps.json",
+        }
+        for key, fixture in mapping.items():
+            if key in resource:
+                return _load_fixture(fixture)
+
+    # Single resource by name
+    if "namespace" in resource and "vuln-operator" in cmd_str:
+        return _load_fixture("vuln_operator_namespace.json")
+    if "namespace" in resource and "vuln-workloads" in cmd_str:
+        return _load_fixture("vuln_workloads_namespace.json")
+    if "crd" in resource or "customresourcedefinition" in resource:
+        return _load_fixture("vuln_crd.json")
+
+    # Cluster-scoped (all namespaces or no namespace)
+    if all_ns or namespace is None:
+        if "clusterrolebinding" in resource:
+            return _load_fixture("filtered_clusterrolebindings.json")
+        if "clusterrole" in resource:
+            return _load_fixture("filtered_clusterroles.json")
+        if "rolebinding" in resource:
+            return _load_fixture("filtered_rolebindings.json")
+        if "deployment" in resource:
+            return _load_fixture("filtered_deployments.json")
+        if "namespace" in resource:
+            return json.dumps({"items": [
+                {"metadata": {"name": "vuln-operator", "labels": {}}},
+                {"metadata": {"name": "vuln-workloads", "labels": {}}},
+            ]}).encode()
+        if "csv" in resource:
+            return json.dumps({"items": []}).encode()
+        if "subscription" in resource:
+            return json.dumps({"items": []}).encode()
+        if "pod" in resource:
+            pods_op = json.loads(_load_fixture("vuln_operator_pods.json"))
+            pods_wl = json.loads(_load_fixture("vuln_workloads_pods.json"))
+            return json.dumps({"items": pods_op.get("items", []) + pods_wl.get("items", [])}).encode()
+
+    # Single resource GET (oc get pod POD_NAME -n NS -o json)
+    if resource and not all_ns and namespace:
+        # Check if there's a specific name after the resource type
+        resource_idx = cmd.index("get") + 1 if "get" in cmd else -1
+        if resource_idx > 0 and resource_idx + 1 < len(cmd):
+            potential_name = cmd[resource_idx + 1]
+            if not potential_name.startswith("-"):
+                # Single resource by name — return matching item from fixture
+                if "pod" in resource:
+                    fixture = f"vuln_{namespace.replace('-', '_')}_pods.json"
+                    data = json.loads(_load_fixture(fixture))
+                    for item in data.get("items", []):
+                        if item.get("metadata", {}).get("name", "").startswith(potential_name.split("-")[0]):
+                            return json.dumps(item).encode()
+
+    # Fallback
+    return json.dumps({"items": []}).encode()
+
+
+@pytest.fixture
+def mock_cluster():
+    """Fixture that mocks subprocess.check_output to return fixture data."""
+    with patch("subprocess.check_output", side_effect=_mock_check_output), \
+         patch("subprocess.check_output", side_effect=_mock_check_output):
+        # Patch in all modules that import subprocess directly
+        patches = [
+            patch("kubectl_recon.scanners.pods.subprocess.check_output", side_effect=_mock_check_output),
+            patch("kubectl_recon.scanners.logs.subprocess.check_output", side_effect=_mock_check_output),
+            patch("kubectl_recon.scanners.network.subprocess.check_output", side_effect=_mock_check_output),
+            patch("kubectl_recon.scanners.rbac.subprocess.check_output", side_effect=_mock_check_output),
+            patch("kubectl_recon.scanners.events.subprocess.check_output", side_effect=_mock_check_output),
+            patch("kubectl_recon.scanners.operator.subprocess.check_output", side_effect=_mock_check_output),
+            patch("kubectl_recon.scanners.active.subprocess.check_output", side_effect=_mock_check_output),
+            patch("kubectl_recon.scanners.recon.subprocess.check_output", side_effect=_mock_check_output),
+            patch("kubectl_recon.scanners.resources.subprocess.check_output", side_effect=_mock_check_output),
+            patch("kubectl_recon.analysis.verify.subprocess.check_output", side_effect=_mock_check_output),
+            patch("kubectl_recon.output.metadata.subprocess.check_output", side_effect=_mock_check_output),
+        ]
+        for p in patches:
+            p.start()
+        yield
+        for p in patches:
+            p.stop()
