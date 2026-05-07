@@ -1,0 +1,54 @@
+{
+    "apiVersion": "v1",
+    "items": [
+        {
+            "apiVersion": "route.openshift.io/v1",
+            "kind": "Route",
+            "metadata": {
+                "annotations": {
+                    "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"route.openshift.io/v1\",\"kind\":\"Route\",\"metadata\":{\"annotations\":{},\"name\":\"vuln-app\",\"namespace\":\"vuln-workloads\"},\"spec\":{\"port\":{\"targetPort\":8080},\"to\":{\"kind\":\"Service\",\"name\":\"vuln-app\"}}}\n",
+                    "openshift.io/host.generated": "true"
+                },
+                "creationTimestamp": "2026-05-07T13:23:05Z",
+                "generation": 1,
+                "name": "vuln-app",
+                "namespace": "vuln-workloads",
+                "resourceVersion": "22516",
+                "uid": "19388fca-4efe-4e84-b8c7-2608860ecdc0"
+            },
+            "spec": {
+                "host": "vuln-app-vuln-workloads.apps.rosa.ap366-ha696-sh6.5933.p3.openshiftapps.com",
+                "port": {
+                    "targetPort": 8080
+                },
+                "to": {
+                    "kind": "Service",
+                    "name": "vuln-app",
+                    "weight": 100
+                },
+                "wildcardPolicy": "None"
+            },
+            "status": {
+                "ingress": [
+                    {
+                        "conditions": [
+                            {
+                                "lastTransitionTime": "2026-05-07T13:23:05Z",
+                                "status": "True",
+                                "type": "Admitted"
+                            }
+                        ],
+                        "host": "vuln-app-vuln-workloads.apps.rosa.ap366-ha696-sh6.5933.p3.openshiftapps.com",
+                        "routerCanonicalHostname": "router-default.apps.rosa.ap366-ha696-sh6.5933.p3.openshiftapps.com",
+                        "routerName": "default",
+                        "wildcardPolicy": "None"
+                    }
+                ]
+            }
+        }
+    ],
+    "kind": "List",
+    "metadata": {
+        "resourceVersion": ""
+    }
+}

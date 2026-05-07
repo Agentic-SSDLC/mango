@@ -1,0 +1,26 @@
+# Exposed service — NodePort, plaintext
+apiVersion: v1
+kind: Service
+metadata:
+  name: vuln-app
+  namespace: vuln-workloads
+spec:
+  type: NodePort
+  ports:
+  - port: 8080
+    targetPort: 8080
+  selector:
+    app: vuln-app
+---
+# Route — no TLS (OpenShift only, will fail silently on vanilla K8s)
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: vuln-app
+  namespace: vuln-workloads
+spec:
+  to:
+    kind: Service
+    name: vuln-app
+  port:
+    targetPort: 8080

@@ -1,0 +1,51 @@
+# Vulnerable operator deployment — intentionally misconfigured
+# Triggers: K8S-SEC-001, 002, 003, 004, 005, 006, 007, 008, 009, 014
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vuln-operator
+  namespace: vuln-operator
+  labels:
+    app: vuln-operator
+    app.kubernetes.io/name: vuln-operator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vuln-operator
+  template:
+    metadata:
+      labels:
+        app: vuln-operator
+    spec:
+      serviceAccountName: vuln-operator-sa
+      hostNetwork: true
+      hostPID: true
+      containers:
+      - name: operator
+        image: alpine:latest
+        imagePullPolicy: IfNotPresent
+        command: ["sh", "-c", "echo 'Operator started with API_KEY=AKIA0000VULNTEST1234'; sleep infinity"]
+        env:
+        - name: DB_PASSWORD
+          value: "supersecret123"
+        - name: API_TOKEN
+          value: "tok_live_vuln_operator_abc123"
+        - name: WATCH_NAMESPACE
+          value: "vuln-workloads"
+        securityContext:
+          privileged: true
+          runAsUser: 0
+          allowPrivilegeEscalation: true
+        volumeMounts:
+        - name: host-root
+          mountPath: /host
+        - name: host-etc
+          mountPath: /host-etc
+      volumes:
+      - name: host-root
+        hostPath:
+          path: /
+      - name: host-etc
+        hostPath:
+          path: /etc

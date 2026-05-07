@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vuln-operator-sa
+  namespace: vuln-operator
+---
+# Wildcard ClusterRole — triggers K8S-SEC-032
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vuln-operator-role
+rules:
+- apiGroups: ["*"]
+  resources: ["*"]
+  verbs: ["*"]
+- apiGroups: ["rbac.authorization.k8s.io"]
+  resources: ["clusterroles", "clusterrolebindings"]
+  verbs: ["create", "bind", "escalate", "get", "list", "watch", "update", "delete"]
+---
+# Bind wildcard role — triggers K8S-SEC-015, K8S-SEC-016, K8S-SEC-033
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vuln-operator-wildcard
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: vuln-operator-role
+subjects:
+- kind: ServiceAccount
+  name: vuln-operator-sa
+  namespace: vuln-operator
+---
+# Cluster-admin binding — triggers K8S-SEC-031
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vuln-operator-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+- kind: ServiceAccount
+  name: vuln-operator-sa
+  namespace: vuln-operator
+---
+# RoleBinding in operand namespace for cross-namespace access
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vuln-operator-workloads
+  namespace: vuln-workloads
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: vuln-operator-role
+subjects:
+- kind: ServiceAccount
+  name: vuln-operator-sa
+  namespace: vuln-operator

@@ -1,0 +1,32 @@
+{
+    "apiVersion": "v1",
+    "kind": "Namespace",
+    "metadata": {
+        "annotations": {
+            "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"v1\",\"kind\":\"Namespace\",\"metadata\":{\"annotations\":{},\"name\":\"vuln-workloads\"}}\n",
+            "openshift.io/sa.scc.mcs": "s0:c30,c0",
+            "openshift.io/sa.scc.supplemental-groups": "1000870000/10000",
+            "openshift.io/sa.scc.uid-range": "1000870000/10000",
+            "security.openshift.io/MinimallySufficientPodSecurityStandard": "restricted"
+        },
+        "creationTimestamp": "2026-05-07T13:22:53Z",
+        "labels": {
+            "kubernetes.io/metadata.name": "vuln-workloads",
+            "pod-security.kubernetes.io/audit": "restricted",
+            "pod-security.kubernetes.io/audit-version": "latest",
+            "pod-security.kubernetes.io/warn": "restricted",
+            "pod-security.kubernetes.io/warn-version": "latest"
+        },
+        "name": "vuln-workloads",
+        "resourceVersion": "22380",
+        "uid": "4007f827-fa13-4ec6-8de4-6d757580d6c3"
+    },
+    "spec": {
+        "finalizers": [
+            "kubernetes"
+        ]
+    },
+    "status": {
+        "phase": "Active"
+    }
+}

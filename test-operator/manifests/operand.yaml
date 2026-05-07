@@ -1,0 +1,28 @@
+# Vulnerable operand — plaintext HTTP, logs secrets, no probes
+# Triggers: K8S-SEC-010 (log secrets), K8S-SEC-025 (plaintext)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: vuln-app
+  namespace: vuln-workloads
+  labels:
+    app: vuln-app
+spec:
+  containers:
+  - name: app
+    image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+    command:
+    - sh
+    - -c
+    - |
+      echo "Starting vulnerable app"
+      echo "Connecting with API_KEY=AKIA0000VULNTEST5678"
+      echo "Using password=VulnDatabasePass123!"
+      while true; do echo "heartbeat API_KEY=AKIA0000VULNTEST5678" && sleep 60; done
+    ports:
+    - containerPort: 8080
+    env:
+    - name: SECRET_KEY
+      value: "-----BEGIN RSA PRIVATE KEY-----"
+    - name: DATABASE_PASSWORD
+      value: "VulnDatabasePass123!"
