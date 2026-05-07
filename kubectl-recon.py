@@ -4937,8 +4937,8 @@ Examples:
   # Operator scanning
   %(prog)s --operator cluster-monitoring-operator --offline-only -o report --format all
 
-  # Penetration testing reconnaissance
-  %(prog)s -n my-namespace --recon -o recon-report.txt
+  # Target brief for penetration testing
+  %(prog)s -n my-namespace --target-brief -o brief.md
 
   # Namespace-only access (limited RBAC)
   %(prog)s --no-cluster-scope -n my-namespace --offline-only
@@ -4996,9 +4996,10 @@ Examples:
         help="Run offline scans only (no Gemini API calls). In Claude Code, Claude provides the AI analysis via MCP tools.",
     )
     parser.add_argument(
-        "--recon",
+        "--target-brief",
         action="store_true",
-        help="Generate penetration testing reconnaissance report with attack guidance for junior testers.",
+        dest="recon",
+        help="Generate a target brief with attack surface mapping, ready-to-run testing commands, and step-by-step engagement guidance.",
     )
     parser.add_argument(
         "--verbose",

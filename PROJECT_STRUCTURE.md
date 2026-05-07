@@ -22,7 +22,7 @@ kubectl-recon/
 │   ├── OPERATOR_SCANNING.md       # Operator-aware scanning guide
 │   ├── ACTIVE_RECON.md            # In-cluster active reconnaissance
 │   ├── AGENTIC_TESTING.md         # Verification, attack paths, MCP workflows
-│   ├── RECON_MODE.md              # Penetration testing recon guide
+│   ├── TARGET_BRIEF.md              # Penetration testing recon guide
 │   ├── SARIF_OUTPUT.md            # CI/CD integration with SARIF
 │   └── PERFORMANCE_OPTIMIZATION.md # Large cluster tuning
 │
@@ -53,7 +53,7 @@ Detailed documentation organized by feature and use case. Each file focuses on a
 - **README.md** - Documentation navigation and index
 - **USAGE_EXAMPLES.md** - Real-world usage patterns and workflows
 - **POD_SECURITY_SCAN.md** - Complete reference of 40+ pod security checks
-- **RECON_MODE.md** - Penetration testing reconnaissance guide
+- **TARGET_BRIEF.md** - Penetration testing reconnaissance guide
 - **SARIF_OUTPUT.md** - SARIF format and CI/CD platform integration
 
 ### examples/
@@ -116,7 +116,7 @@ Focus on:
 ### For Penetration Testers
 
 Go to:
-1. [docs/RECON_MODE.md](docs/RECON_MODE.md) - Recon guide with attack techniques
+1. [docs/TARGET_BRIEF.md](docs/TARGET_BRIEF.md) - Recon guide with attack techniques
 2. [docs/USAGE_EXAMPLES.md](docs/USAGE_EXAMPLES.md) - Practical workflows
 
 ## Updating Documentation

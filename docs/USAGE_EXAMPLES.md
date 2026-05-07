@@ -33,7 +33,7 @@ oc recon --list-operators -n openshift-monitoring
 oc recon --operator cluster-monitoring-operator --offline-only -o report --format all
 
 # Operator recon — attack surface across all operator namespaces
-oc recon --operator cluster-monitoring-operator --recon -o recon.md
+oc recon --operator cluster-monitoring-operator --target-brief -o recon.md
 ```
 
 ## Active Recon
@@ -69,10 +69,10 @@ oc recon -n production --offline-only --verify --attack-paths --format all -o re
 
 ```bash
 # Recon report with testing commands and attack guidance
-oc recon -n production --recon -o recon.md
+oc recon -n production --target-brief -o recon.md
 
 # Cluster-wide recon
-oc recon -A --recon -o recon.txt
+oc recon -A --target-brief -o recon.txt
 
 # Full pentest workflow
 oc recon --operator target-operator --offline-only --verify --attack-paths --active-recon --format all -o pentest

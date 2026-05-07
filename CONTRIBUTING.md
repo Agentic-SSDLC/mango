@@ -108,7 +108,7 @@ Before submitting a PR, test:
 - [ ] Basic scan works: `--offline-only`
 - [ ] Log scan works: `--offline-only`
 - [ ] SARIF output valid: `--format sarif -o test.sarif`
-- [ ] Recon mode works: `--recon`
+- [ ] Recon mode works: `--target-brief`
 - [ ] Verbose mode works: `--verbose`
 - [ ] Full output works: `--full-output`
 - [ ] Works with limited permissions

@@ -7,7 +7,7 @@ The project has been renamed from `kubectl-gemini` to `kubectl-recon` to better 
 - **Pentester-friendly**: "recon" is immediately recognizable to security professionals
 - **Tool-agnostic**: Not tied to a specific AI provider
 - **Clear purpose**: Reflects reconnaissance and security scanning mission
-- **Better alignment**: Works perfectly with the existing `--recon` mode
+- **Better alignment**: Works perfectly with the existing `--target-brief` mode
 
 ## What Changed
 
@@ -25,13 +25,13 @@ All commands are the same, just replace `kubectl-gemini` or `kubectl gemini` wit
 **Before:**
 ```bash
 kubectl gemini -n production -o audit.md
-kubectl gemini -A --recon
+kubectl gemini -A --target-brief
 ```
 
 **After:**
 ```bash
 oc recon -n production -o audit.md
-oc recon -A --recon
+oc recon -A --target-brief
 ```
 
 ### Configuration File

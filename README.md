@@ -100,7 +100,7 @@ Discovers the operator's full blast radius:
 - Availability (replicas, PDB, resource limits, probes)
 - Blast radius score (CRITICAL/HIGH/MEDIUM/LOW)
 
-Then scans all discovered namespaces with every check. Works with `--recon` for operator-scoped attack surface mapping.
+Then scans all discovered namespaces with every check. Works with `--target-brief` for operator-scoped attack surface mapping.
 
 ### Verification (`--verify`)
 
@@ -192,7 +192,7 @@ Analysis:
   --verify                 Confirm findings via oc auth can-i and pod spec checks
   --attack-paths           Correlate findings into exploitation sequences
   --offline-only           Force offline mode (no AI API calls)
-  --recon                  Penetration testing reconnaissance report
+  --target-brief                  Penetration testing reconnaissance report
   --verbose                Detailed explanations with compliance references
   --full-output            No truncation
 

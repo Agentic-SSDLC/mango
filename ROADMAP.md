@@ -29,7 +29,7 @@ OpenShift/Kubernetes security scanner with:
 
 ### Operator-Aware Scanning (was Phase 1) ✅
 
-`--operator <name>` discovers the operator's Deployment, ServiceAccount, RBAC graph, CRDs, webhooks, operand namespaces, RBAC drift (CSV vs actual), supply chain assessment, and blast radius. Scans all discovered namespaces. Works with `--recon` for operator-scoped attack surface mapping.
+`--operator <name>` discovers the operator's Deployment, ServiceAccount, RBAC graph, CRDs, webhooks, operand namespaces, RBAC drift (CSV vs actual), supply chain assessment, and blast radius. Scans all discovered namespaces. Works with `--target-brief` for operator-scoped attack surface mapping.
 
 **Not yet implemented from original plan:**
 - `--map-access` as standalone flag (access mapping is always included with `--operator`)

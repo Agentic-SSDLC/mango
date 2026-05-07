@@ -13,7 +13,7 @@ oc recon --list-operators -n openshift-monitoring
 oc recon --operator cluster-monitoring-operator -o report --format all
 
 # Operator recon — attack surface across all namespaces
-oc recon --operator cluster-monitoring-operator --recon -o recon.md
+oc recon --operator cluster-monitoring-operator --target-brief -o recon.md
 
 # With verification and attack paths
 oc recon --operator cluster-monitoring-operator --verify --attack-paths --format json
