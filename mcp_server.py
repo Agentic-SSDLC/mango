@@ -1,8 +1,6 @@
 """MCP server for kubectl-recon — exposes OpenShift/Kubernetes security scanning as Claude tools."""
 
-import importlib.util
 import json
-import os
 import re
 import subprocess
 from collections import Counter
@@ -10,14 +8,27 @@ from datetime import datetime
 
 from mcp.server.fastmcp import FastMCP
 
-# Dynamically import kubectl-recon.py (hyphenated filename can't use normal import)
-_here = os.path.dirname(os.path.abspath(__file__))
-_spec = importlib.util.spec_from_file_location(
-    "kubectl_recon",
-    os.path.join(_here, "kubectl-recon.py"),
+# Import from the package
+from kubectl_recon.constants import VERSION, OC
+from kubectl_recon.scanners.pods import scan_pod_security as _scan_pod_security
+from kubectl_recon.scanners.logs import scan_logs as _scan_logs
+from kubectl_recon.scanners.network import scan_network_policies as _scan_network_policies, scan_psa_labels as _scan_psa_labels, scan_scc_usage as _scan_scc_usage
+from kubectl_recon.scanners.rbac import scan_rbac as _scan_rbac
+from kubectl_recon.scanners.events import get_event_summary as _get_event_summary
+from kubectl_recon.scanners.active import run_active_recon as _run_active_recon
+from kubectl_recon.scanners.recon import gather_recon_data as _gather_recon_data
+from kubectl_recon.scanners.operator import (
+    get_csv_data, discover_operator, map_operator_rbac,
+    discover_operator_crds, discover_operator_webhooks,
+    discover_operand_namespaces, detect_rbac_drift,
+    assess_blast_radius, generate_operator_findings, format_operator_report,
 )
-kr = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(kr)
+from kubectl_recon.output.json_output import convert_to_json
+from kubectl_recon.output.sarif import convert_to_sarif
+from kubectl_recon.analysis.compliance import build_compliance_context
+from kubectl_recon.analysis.verify import verify_findings
+from kubectl_recon.analysis.attack_paths import build_attack_paths
+from kubectl_recon.analysis.enhance import check_fail_on_policy
 
 mcp = FastMCP(
     name="kubectl-recon",
@@ -44,13 +55,13 @@ def _namespace_info(namespace: str | None, all_namespaces: bool) -> str:
 def _collect_metadata(namespace: str | None, all_namespaces: bool) -> dict:
     meta = {
         "scanner": "kubectl-recon",
-        "scanner_version": kr.VERSION,
+        "scanner_version": VERSION,
         "scan_start": datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
         "scope": _namespace_info(namespace, all_namespaces),
     }
     try:
         out = subprocess.check_output(
-            ["kubectl", "version", "-o", "json"], stderr=subprocess.DEVNULL
+            [OC, "version", "-o", "json"], stderr=subprocess.DEVNULL
         )
         sv = json.loads(out).get("serverVersion", {})
         meta["cluster_version"] = f"{sv.get('major', '?')}.{sv.get('minor', '?')}"
@@ -58,7 +69,7 @@ def _collect_metadata(namespace: str | None, all_namespaces: bool) -> dict:
         meta["cluster_version"] = "unknown"
     try:
         out = subprocess.check_output(
-            ["kubectl", "get", "nodes", "--no-headers"], stderr=subprocess.DEVNULL
+            [OC, "get", "nodes", "--no-headers"], stderr=subprocess.DEVNULL
         )
         meta["node_count"] = len([l for l in out.decode().strip().splitlines() if l.strip()])
     except Exception:
@@ -119,7 +130,7 @@ def scan_pods(
     ns_info = _namespace_info(namespace, all_namespaces)
     warnings = []
 
-    summary, findings, warning = kr.scan_pod_security(
+    summary, findings, warning = _scan_pod_security(
         namespace=namespace,
         all_namespaces=all_namespaces,
         full_output=True,
@@ -128,7 +139,7 @@ def scan_pods(
     if warning:
         warnings.append(warning)
 
-    json_result = kr.convert_to_json(findings, "", ns_info)
+    json_result = convert_to_json(findings, "", ns_info)
 
     data = {
         "summary": summary,
@@ -156,7 +167,7 @@ def scan_logs(
     metadata = _collect_metadata(namespace, all_namespaces)
     warnings = []
 
-    summary, checked_patterns, warning = kr.scan_logs(
+    summary, checked_patterns, warning = _scan_logs(
         namespace=namespace,
         all_namespaces=all_namespaces,
         log_tail=log_tail,
@@ -191,7 +202,7 @@ def check_events(
     metadata = _collect_metadata(namespace, all_namespaces)
     warnings = []
 
-    summary, warning = kr.get_event_summary(
+    summary, warning = _get_event_summary(
         namespace=namespace,
         all_namespaces=all_namespaces,
     )
@@ -222,19 +233,19 @@ def scan_network_policies(
     metadata = _collect_metadata(namespace, all_namespaces)
     warnings = []
 
-    netpol_summary, netpol_findings, netpol_warning = kr.scan_network_policies(
+    netpol_summary, netpol_findings, netpol_warning = _scan_network_policies(
         namespace=namespace, all_namespaces=all_namespaces,
     )
     if netpol_warning:
         warnings.append(netpol_warning)
 
-    psa_summary, psa_findings, psa_warning = kr.scan_psa_labels(
+    psa_summary, psa_findings, psa_warning = _scan_psa_labels(
         namespace=namespace, all_namespaces=all_namespaces,
     )
     if psa_warning:
         warnings.append(psa_warning)
 
-    scc_summary, scc_findings, scc_warning = kr.scan_scc_usage(
+    scc_summary, scc_findings, scc_warning = _scan_scc_usage(
         namespace=namespace, all_namespaces=all_namespaces,
     )
     if scc_warning:
@@ -246,7 +257,7 @@ def scan_network_policies(
             all_findings[sev].extend(extra.get(sev, []))
 
     ns_info = _namespace_info(namespace, all_namespaces)
-    json_result = kr.convert_to_json(all_findings, "", ns_info)
+    json_result = convert_to_json(all_findings, "", ns_info)
 
     data = {
         "network_policies": netpol_summary,
@@ -274,14 +285,14 @@ def scan_rbac(
     metadata = _collect_metadata(namespace, all_namespaces)
     warnings = []
 
-    rbac_summary, rbac_findings, rbac_warning = kr.scan_rbac(
+    rbac_summary, rbac_findings, rbac_warning = _scan_rbac(
         namespace=namespace, all_namespaces=all_namespaces,
     )
     if rbac_warning:
         warnings.append(rbac_warning)
 
     ns_info = _namespace_info(namespace, all_namespaces)
-    json_result = kr.convert_to_json(rbac_findings, "", ns_info)
+    json_result = convert_to_json(rbac_findings, "", ns_info)
 
     data = {
         "summary": rbac_summary,
@@ -306,7 +317,7 @@ def recon(
     """
     metadata = _collect_metadata(namespace, all_namespaces)
 
-    recon_data = kr.gather_recon_data(
+    recon_data = _gather_recon_data(
         namespace=namespace,
         all_namespaces=all_namespaces,
     )
@@ -332,7 +343,7 @@ def get_cluster_info(
     metadata = _collect_metadata(namespace, all_namespaces)
     warnings = []
 
-    ns_items, ns_skipped = kr.get_namespaced_resources(
+    ns_items, ns_skipped = get_namespaced_resources(
         namespace=namespace,
         all_namespaces=all_namespaces,
     )
@@ -344,7 +355,7 @@ def get_cluster_info(
     cluster_resource_count = 0
     cluster_skipped = {}
     if include_cluster_resources:
-        cl_items, cluster_skipped = kr.get_cluster_resources(
+        cl_items, cluster_skipped = get_cluster_resources(
             related_namespace=namespace if not all_namespaces else None,
         )
         cluster_resource_count = len(cl_items)
@@ -386,7 +397,7 @@ def full_scan(
     warnings = []
 
     # Pod security
-    pod_summary, pod_findings, pod_warning = kr.scan_pod_security(
+    pod_summary, pod_findings, pod_warning = _scan_pod_security(
         namespace=namespace,
         all_namespaces=all_namespaces,
         full_output=True,
@@ -395,10 +406,10 @@ def full_scan(
     if pod_warning:
         warnings.append(pod_warning)
 
-    pod_json = kr.convert_to_json(pod_findings, "", ns_info)
+    pod_json = convert_to_json(pod_findings, "", ns_info)
 
     # Log scanning
-    log_summary, checked_patterns, log_warning = kr.scan_logs(
+    log_summary, checked_patterns, log_warning = _scan_logs(
         namespace=namespace,
         all_namespaces=all_namespaces,
         log_tail=log_tail,
@@ -411,7 +422,7 @@ def full_scan(
     log_exposures = _parse_log_exposures(log_summary)
 
     # Events
-    event_summary, event_warning = kr.get_event_summary(
+    event_summary, event_warning = _get_event_summary(
         namespace=namespace,
         all_namespaces=all_namespaces,
     )
@@ -419,8 +430,8 @@ def full_scan(
         warnings.append(event_warning)
 
     # Policy checks
-    critical_fail, critical_msg = kr.check_fail_on_policy("CRITICAL", pod_findings, log_summary)
-    high_fail, high_msg = kr.check_fail_on_policy("HIGH", pod_findings, log_summary)
+    critical_fail, critical_msg = check_fail_on_policy("CRITICAL", pod_findings, log_summary)
+    high_fail, high_msg = check_fail_on_policy("HIGH", pod_findings, log_summary)
 
     data = {
         "pod_security": {
@@ -449,7 +460,7 @@ def full_scan(
 
     # Optional recon
     if include_recon:
-        recon_data = kr.gather_recon_data(
+        recon_data = _gather_recon_data(
             namespace=namespace,
             all_namespaces=all_namespaces,
         )
@@ -488,15 +499,15 @@ def analyze(
 
     # Determine namespaces to scan
     if operator_name:
-        csv_data = kr.get_csv_data(operator_name, None)
-        operator_info = kr.discover_operator(operator_name)
-        rbac = kr.map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
+        csv_data = get_csv_data(operator_name, None)
+        operator_info = discover_operator(operator_name)
+        rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
         operator_info["rbac"] = rbac
-        operator_info["crds_owned"] = kr.discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
-        operator_info["webhooks"] = kr.discover_operator_webhooks(operator_name, operator_info["namespace"], csv_data)
-        operator_info["operand_namespaces"] = kr.discover_operand_namespaces(operator_info["crds_owned"], operator_info["namespace"])
+        operator_info["crds_owned"] = discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
+        operator_info["webhooks"] = discover_operator_webhooks(operator_name, operator_info["namespace"], csv_data)
+        operator_info["operand_namespaces"] = discover_operand_namespaces(operator_info["crds_owned"], operator_info["namespace"])
         if csv_data:
-            operator_info["rbac_drift"] = kr.detect_rbac_drift(csv_data, rbac)
+            operator_info["rbac_drift"] = detect_rbac_drift(csv_data, rbac)
             operator_info["csv_name"] = csv_data.get("metadata", {}).get("name")
             sub = csv_data.get("_subscription", {}).get("spec", {})
             operator_info["supply_chain"] = {
@@ -508,7 +519,7 @@ def analyze(
         else:
             operator_info["rbac_drift"] = []
             operator_info["supply_chain"] = {"image": operator_info.get("image", "unknown")}
-        operator_info["blast_radius"] = kr.assess_blast_radius(
+        operator_info["blast_radius"] = assess_blast_radius(
             rbac, operator_info["crds_owned"], operator_info["webhooks"], operator_info["operand_namespaces"]
         )
         all_ns = set([operator_info["namespace"]])
@@ -529,30 +540,30 @@ def analyze(
     event_summary = ""
 
     for ns in scan_namespaces:
-        _, findings, warning = kr.scan_pod_security(namespace=ns, max_pods=max_pods)
+        _, findings, warning = _scan_pod_security(namespace=ns, max_pods=max_pods)
         if warning:
             warnings.append(f"{ns}: {warning}")
         for sev in all_pod_findings:
             all_pod_findings[sev].extend(findings.get(sev, []))
 
-        for scan_fn in [kr.scan_network_policies, kr.scan_psa_labels, kr.scan_scc_usage, kr.scan_rbac]:
+        for scan_fn in [_scan_network_policies, _scan_psa_labels, _scan_scc_usage, _scan_rbac]:
             _, extra_findings, _ = scan_fn(namespace=ns)
             for sev in all_pod_findings:
                 all_pod_findings[sev].extend(extra_findings.get(sev, []))
 
-        summary, _, warning = kr.scan_logs(namespace=ns, log_tail=log_tail)
+        summary, _, warning = _scan_logs(namespace=ns, log_tail=log_tail)
         if warning:
             warnings.append(f"{ns}: {warning}")
         all_log_exposures.extend(_parse_log_exposures(summary))
 
-    ev_summary, _ = kr.get_event_summary(
+    ev_summary, _ = _get_event_summary(
         namespace=namespace if not operator_name else None,
         all_namespaces=all_namespaces or bool(operator_name),
     )
 
     # Add operator-specific findings
     if operator_info:
-        op_findings = kr.generate_operator_findings(operator_info)
+        op_findings = generate_operator_findings(operator_info)
         for sev in all_pod_findings:
             all_pod_findings[sev].extend(op_findings.get(sev, []))
 
@@ -562,14 +573,14 @@ def analyze(
         "secrets": [], "technologies": set(), "attack_surface": [],
     }
     for ns in scan_namespaces:
-        ns_recon = kr.gather_recon_data(namespace=ns)
+        ns_recon = _gather_recon_data(namespace=ns)
         for key in ["exposed_services", "ingresses_routes", "service_accounts", "secrets", "attack_surface"]:
             combined_recon[key].extend(ns_recon.get(key, []))
         combined_recon["technologies"].update(ns_recon.get("technologies", set()))
     combined_recon["technologies"] = sorted(list(combined_recon["technologies"]))
 
-    pod_json = kr.convert_to_json(all_pod_findings, "", ns_info)
-    compliance_context = kr.build_compliance_context(all_pod_findings)
+    pod_json = convert_to_json(all_pod_findings, "", ns_info)
+    compliance_context = build_compliance_context(all_pod_findings)
 
     # Build analysis framework — same structure Gemini gets
     analysis_framework = """
@@ -689,10 +700,10 @@ Simple config findings (missing resource limits, no probes) don't need verificat
             "all_namespaces": operator_info["all_namespaces"],
             "dangerous_permissions_count": len(operator_info["rbac"].get("dangerous_permissions", [])),
             "rbac_drift_count": len(operator_info.get("rbac_drift", [])),
-            "access_report": kr.format_operator_report(operator_info),
+            "access_report": format_operator_report(operator_info),
         }
 
-    attack_paths = kr.build_attack_paths(pod_json["findings"])
+    attack_paths = build_attack_paths(pod_json["findings"])
     if attack_paths:
         data["attack_paths"] = attack_paths
 
@@ -718,17 +729,17 @@ def scan_operator(
     metadata = _collect_metadata(None, False)
     warnings = []
 
-    csv_data = kr.get_csv_data(operator_name, None)
-    operator_info = kr.discover_operator(operator_name)
+    csv_data = get_csv_data(operator_name, None)
+    operator_info = discover_operator(operator_name)
 
-    rbac = kr.map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
+    rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
     operator_info["rbac"] = rbac
-    operator_info["crds_owned"] = kr.discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
-    operator_info["webhooks"] = kr.discover_operator_webhooks(operator_name, operator_info["namespace"], csv_data)
-    operator_info["operand_namespaces"] = kr.discover_operand_namespaces(operator_info["crds_owned"], operator_info["namespace"])
+    operator_info["crds_owned"] = discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
+    operator_info["webhooks"] = discover_operator_webhooks(operator_name, operator_info["namespace"], csv_data)
+    operator_info["operand_namespaces"] = discover_operand_namespaces(operator_info["crds_owned"], operator_info["namespace"])
 
     if csv_data:
-        operator_info["rbac_drift"] = kr.detect_rbac_drift(csv_data, rbac)
+        operator_info["rbac_drift"] = detect_rbac_drift(csv_data, rbac)
         operator_info["csv_name"] = csv_data.get("metadata", {}).get("name")
         sub = csv_data.get("_subscription", {}).get("spec", {})
         operator_info["supply_chain"] = {
@@ -741,7 +752,7 @@ def scan_operator(
         operator_info["rbac_drift"] = []
         operator_info["supply_chain"] = {"image": operator_info.get("image", "unknown")}
 
-    operator_info["blast_radius"] = kr.assess_blast_radius(
+    operator_info["blast_radius"] = assess_blast_radius(
         rbac, operator_info["crds_owned"], operator_info["webhooks"], operator_info["operand_namespaces"]
     )
 
@@ -759,24 +770,24 @@ def scan_operator(
 
     for ns in operator_info["all_namespaces"]:
         if scan_pods:
-            _, findings, warning = kr.scan_pod_security(namespace=ns, max_pods=max_pods)
+            _, findings, warning = _scan_pod_security(namespace=ns, max_pods=max_pods)
             if warning:
                 warnings.append(f"{ns}: {warning}")
             for sev in all_pod_findings:
                 all_pod_findings[sev].extend(findings.get(sev, []))
 
         if scan_logs:
-            summary, _, warning = kr.scan_logs(namespace=ns, log_tail=log_tail)
+            summary, _, warning = _scan_logs(namespace=ns, log_tail=log_tail)
             if warning:
                 warnings.append(f"{ns}: {warning}")
             all_log_exposures.extend(_parse_log_exposures(summary))
 
-    operator_findings = kr.generate_operator_findings(operator_info)
+    operator_findings = generate_operator_findings(operator_info)
     for sev in all_pod_findings:
         all_pod_findings[sev].extend(operator_findings.get(sev, []))
 
     ns_info = f"Operator: {operator_name}"
-    pod_json = kr.convert_to_json(all_pod_findings, "", ns_info)
+    pod_json = convert_to_json(all_pod_findings, "", ns_info)
 
     data = {
         "operator": {
@@ -826,7 +837,7 @@ def active_recon(
     metadata = _collect_metadata(namespace, False)
     warnings = []
 
-    summary, findings, warning = kr.run_active_recon(
+    summary, findings, warning = _run_active_recon(
         namespace=namespace or "default",
         image=image,
         timeout=timeout,
@@ -836,7 +847,7 @@ def active_recon(
         warnings.append(warning)
 
     ns_info = _namespace_info(namespace, False)
-    json_result = kr.convert_to_json(findings, "", ns_info)
+    json_result = convert_to_json(findings, "", ns_info)
 
     data = {
         "summary": summary,
@@ -871,7 +882,7 @@ def verify(
     except (json.JSONDecodeError, TypeError):
         return _make_envelope("verify", {"error": "Invalid JSON input"}, metadata, ["Could not parse findings JSON"])
 
-    verified = kr.verify_findings(findings, namespace)
+    verified = verify_findings(findings, namespace)
 
     confirmed = sum(1 for f in verified if f.get("verification_status") == "CONFIRMED")
     potential = sum(1 for f in verified if f.get("verification_status") == "POTENTIAL")

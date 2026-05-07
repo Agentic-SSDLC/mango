@@ -1,0 +1,144 @@
+"""Finding classification and location parsing."""
+
+import re
+
+
+def classify_finding(message):
+    """Classify a finding message into a rule ID."""
+    msg_upper = message.upper()
+    if "POD SECURITY ADMISSION" in msg_upper or "PSA " in msg_upper:
+        return "K8S-SEC-013"
+    elif " SCC " in msg_upper or "SCC '" in msg_upper:
+        return "K8S-SEC-012"
+    elif "PRIVILEGED" in msg_upper:
+        return "K8S-SEC-001"
+    elif "HOST NETWORK" in msg_upper:
+        return "K8S-SEC-002"
+    elif "HOST PID" in msg_upper:
+        return "K8S-SEC-003"
+    elif "ROOT (UID 0)" in message:
+        return "K8S-SEC-004"
+    elif "PRIVILEGE ESCALATION" in msg_upper:
+        return "K8S-SEC-005"
+    elif "SENSITIVE HOST PATH" in msg_upper or "DOCKER.SOCK" in msg_upper:
+        return "K8S-SEC-006"
+    elif "LATEST" in msg_upper or "UNTAGGED" in msg_upper:
+        return "K8S-SEC-007"
+    elif "RESOURCE LIMIT" in msg_upper:
+        return "K8S-SEC-008"
+    elif "SECRET" in msg_upper and "ENV" in msg_upper:
+        return "K8S-SEC-009"
+    elif "NETWORKPOLIC" in msg_upper or "NETWORK POLIC" in msg_upper:
+        return "K8S-SEC-011"
+    elif "PULLPOLICY" in msg_upper or "PULL POLICY" in msg_upper:
+        return "K8S-SEC-014"
+    elif "OPERATOR SA" in msg_upper and "SECRET" in msg_upper:
+        return "K8S-SEC-015"
+    elif "OPERATOR SA" in msg_upper and ("CLUSTERROLE" in msg_upper or "RBAC MANIPULATION" in msg_upper):
+        return "K8S-SEC-016"
+    elif "CLUSTER-SCOPED CRD" in msg_upper:
+        return "K8S-SEC-017"
+    elif "RBAC DRIFT" in msg_upper or "UNDECLARED PERMISSION" in msg_upper:
+        return "K8S-SEC-018"
+    elif "INSTALLPLAN" in msg_upper and "AUTOMATIC" in msg_upper:
+        return "K8S-SEC-019"
+    elif "CLUSTER-ADMIN" in msg_upper and ("BINDING" in msg_upper or "BOUND" in msg_upper):
+        return "K8S-SEC-031"
+    elif "WILDCARD" in msg_upper and ("ROLE" in msg_upper or "RBAC" in msg_upper):
+        return "K8S-SEC-032"
+    elif ("BIND " in msg_upper or "IMPERSONATE" in msg_upper or "ESCALATE" in msg_upper) and "RBAC" in msg_upper:
+        return "K8S-SEC-033"
+    elif "OVERPERMISSION" in msg_upper or ("SA " in msg_upper and "DANGEROUS" in msg_upper) or ("SA " in msg_upper and "SECRET" in msg_upper and "ACCESS" in msg_upper) or ("SA " in msg_upper and "EXEC" in msg_upper) or ("SA " in msg_upper and "WILDCARD" in msg_upper):
+        return "K8S-SEC-030"
+    elif "METADATA SERVICE" in msg_upper or "169.254.169.254" in message:
+        return "K8S-SEC-020"
+    elif "WEAK TLS" in msg_upper or "EXPIRED CERT" in msg_upper or "WEAK CIPHER" in msg_upper:
+        return "K8S-SEC-021"
+    elif "NETWORKPOLICY BYPASS" in msg_upper or "POLICY BYPASS" in msg_upper:
+        return "K8S-SEC-022"
+    elif "SA TOKEN" in msg_upper and "PERMISSION" in msg_upper:
+        return "K8S-SEC-023"
+    elif "CROSS-NAMESPACE" in msg_upper and ("ACCESS" in msg_upper or "REACHABLE" in msg_upper):
+        return "K8S-SEC-024"
+    elif "PLAINTEXT" in msg_upper or ("HTTP " in msg_upper and "NO TLS" in msg_upper):
+        return "K8S-SEC-025"
+    elif "KUBELET" in msg_upper and ("API" in msg_upper or "10250" in message or "10255" in message):
+        return "K8S-SEC-026"
+    elif "EGRESS" in msg_upper and ("UNRESTRICTED" in msg_upper or "INTERNET" in msg_upper):
+        return "K8S-SEC-027"
+    elif "SIDECAR BYPASS" in msg_upper or "MESH BYPASS" in msg_upper:
+        return "K8S-SEC-028"
+    elif "CRD EXPOSURE" in msg_upper or "CRD ACCESS" in msg_upper:
+        return "K8S-SEC-029"
+    return "K8S-SEC-999"
+
+
+def parse_finding_location(finding):
+    """Parse a finding string into (namespace, pod, container, message) or None."""
+    match = re.match(r"^[🚨⚠️ℹ️️]+\s*([^:]+):\s*(.+)$", finding)
+    if not match:
+        return None
+
+    location_str = match.group(1).strip()
+    message = match.group(2).strip()
+
+    namespace = "unknown"
+    pod = "unknown"
+    container = None
+
+    if "/" in location_str:
+        parts = location_str.split("/", 1)
+        namespace = parts[0]
+        remainder = parts[1]
+
+        if "[" in remainder:
+            pod_match = re.match(r"([^\[]+)\[([^\]]+)\]", remainder)
+            if pod_match:
+                pod = pod_match.group(1)
+                container = pod_match.group(2)
+        else:
+            pod = remainder
+    else:
+        namespace = location_str
+        pod = ""
+
+    return namespace, pod, container, message
+
+
+SARIF_RULE_NAMES = {
+    "K8S-SEC-001": "PrivilegedContainer",
+    "K8S-SEC-002": "HostNetworkAccess",
+    "K8S-SEC-003": "HostPIDAccess",
+    "K8S-SEC-004": "RunningAsRoot",
+    "K8S-SEC-005": "PrivilegeEscalation",
+    "K8S-SEC-006": "SensitiveHostPath",
+    "K8S-SEC-007": "LatestTag",
+    "K8S-SEC-008": "NoResourceLimits",
+    "K8S-SEC-009": "SecretInEnvVar",
+    "K8S-SEC-010": "LogSecretExposure",
+    "K8S-SEC-011": "MissingNetworkPolicy",
+    "K8S-SEC-012": "PermissiveSCC",
+    "K8S-SEC-013": "WeakPodSecurityAdmission",
+    "K8S-SEC-014": "InsecurePullPolicy",
+    "K8S-SEC-015": "OverpermissionedOperatorSA",
+    "K8S-SEC-016": "OperatorRBACManipulation",
+    "K8S-SEC-017": "ClusterScopedCRD",
+    "K8S-SEC-018": "OperatorRBACDrift",
+    "K8S-SEC-019": "AutomaticInstallPlan",
+    "K8S-SEC-030": "OverpermissionedServiceAccount",
+    "K8S-SEC-031": "ClusterAdminBinding",
+    "K8S-SEC-032": "WildcardRBACRole",
+    "K8S-SEC-033": "EscalationPermissions",
+    "K8S-SEC-020": "MetadataServiceAccessible",
+    "K8S-SEC-021": "WeakInternalTLS",
+    "K8S-SEC-022": "NetworkPolicyBypass",
+    "K8S-SEC-023": "ExcessiveServiceAccountPermissions",
+    "K8S-SEC-024": "CrossNamespaceAccess",
+    "K8S-SEC-025": "PlaintextInternalService",
+    "K8S-SEC-026": "KubeletAPIAccessible",
+    "K8S-SEC-027": "UnrestrictedEgress",
+    "K8S-SEC-028": "SidecarBypass",
+    "K8S-SEC-029": "OperatorCRDExposure",
+}
+
+
