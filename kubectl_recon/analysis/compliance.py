@@ -1,19 +1,8 @@
 """Compliance framework mapping and context builder."""
 
-from kubectl_recon.constants import COMPLIANCE_MAP, COMPLIANCE_REFERENCE, SARIF_RULE_NAMES
+from kubectl_recon.compliance import COMPLIANCE_MAP, get_compliance_context
+from kubectl_recon.constants import SARIF_RULE_NAMES
 from kubectl_recon.output.classify import classify_finding
-
-
-def get_compliance_context(control_id):
-    """Look up a compliance control and return its reference info, or None."""
-    ref = COMPLIANCE_REFERENCE.get(control_id)
-    if ref:
-        return ref
-    base_id = control_id.split("(")[0] if "(" in control_id else control_id
-    return COMPLIANCE_REFERENCE.get(base_id)
-
-
-SEVERITY_ORDER = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 
 
 def build_compliance_context(findings=None):

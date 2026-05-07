@@ -67,30 +67,13 @@ OpenShift/Kubernetes security scanner with:
 
 ---
 
-## Refactor: Package Split ✅ / CLI Cleanup (Next)
+## Refactor ✅
 
-Package split is complete — 26 modules across `kubectl_recon/scanners/`, `kubectl_recon/analysis/`, `kubectl_recon/output/`. `kubectl-recon.py` is the CLI entry point.
-
-**Remaining cleanup:**
-
-### Break Up `main()` (1,100+ lines)
-The `main()` function in `kubectl-recon.py` has 8+ distinct control flows (operator mode, offline mode, AI mode, namespace-batch, etc.) in one function. Extract into orchestrator functions:
-- `_run_operator_scan(args, api_key, model, scan_metadata)`
-- `_run_offline_scan(args, scan_metadata)`
-- `_run_ai_scan(args, api_key, model, scan_metadata)`
-- Keep `main()` as a thin dispatcher
-
-### Migrate Scanners to `client.py`
-`kubectl_recon/client.py` provides `get_json()`, `auth_can_i()`, `exec_in_pod()` wrappers but no scanner module uses them — all 40+ subprocess calls use raw `subprocess.check_output([OC, ...])` directly. Migrating would:
-- Centralize error handling and retry logic
-- Simplify mock setup in tests (one patch point instead of 11)
-- Enable future features like caching, dry-run mode, and audit logging
-
-### Split `constants.py` (870 lines)
-`constants.py` is bloated with data that belongs in separate files:
-- `kubectl_recon/constants/findings.py` — `FINDING_DETAILS` (232 lines) + `FINDING_EXPLANATIONS`
-- `kubectl_recon/constants/compliance.py` — `COMPLIANCE_MAP` + `COMPLIANCE_REFERENCE` (448 lines)
-- `kubectl_recon/constants/security.py` — capabilities, paths, registries, SCCs
+- **Package split** — 30+ modules across `kubectl_recon/scanners/`, `kubectl_recon/analysis/`, `kubectl_recon/output/`
+- **`main()` breakup** — extracted into `_parse_args()`, `_run_list_operators()`, `_run_operator_scan()`, `_run_offline_scan()`, `_run_ai_scan()`, `scan_namespace_batched()`. `main()` is now a ~250-line dispatcher.
+- **Scanner → `client.py` migration** — all 45 subprocess calls centralized. Single mock patch point for tests.
+- **`constants.py` split** — split into `constants.py` (50 lines), `findings.py` (296), `compliance.py` (542), `security.py` (66)
+- **Code quality** — ruff linting/formatting enforced in CI. 230 tests, 75% coverage.
 
 ## Test Infrastructure: Vulnerable Operator + Mock Fixtures
 

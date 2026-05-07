@@ -3,12 +3,9 @@
 import re
 from collections import defaultdict
 
-from kubectl_recon.constants import (
-    COMPLIANCE_MAP,
-    FINDING_DETAILS,
-    SARIF_RULE_NAMES,
-    SEVERITY_ORDER,
-)
+from kubectl_recon.compliance import COMPLIANCE_MAP
+from kubectl_recon.constants import SARIF_RULE_NAMES, SEVERITY_ORDER
+from kubectl_recon.findings import FINDING_DETAILS
 from kubectl_recon.output.classify import classify_finding, parse_finding_location
 from kubectl_recon.output.metadata import format_metadata_header
 

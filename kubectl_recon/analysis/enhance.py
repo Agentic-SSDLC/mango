@@ -1,7 +1,8 @@
 """Finding enhancement and policy checking."""
 
-from kubectl_recon.analysis.compliance import get_compliance_context
-from kubectl_recon.constants import COMPLIANCE_MAP, FINDING_EXPLANATIONS, SEVERITY_ORDER
+from kubectl_recon.compliance import COMPLIANCE_MAP, get_compliance_context
+from kubectl_recon.constants import SEVERITY_ORDER
+from kubectl_recon.findings import FINDING_EXPLANATIONS
 from kubectl_recon.output.classify import classify_finding
 
 

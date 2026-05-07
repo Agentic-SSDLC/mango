@@ -7,7 +7,7 @@ import sys
 
 from kubectl_recon.client import get_json, get_logs
 from kubectl_recon.config import load_custom_patterns
-from kubectl_recon.constants import DEFAULT_LOG_PATTERNS
+from kubectl_recon.security import DEFAULT_LOG_PATTERNS
 
 
 def _scan_single_pod_logs(pod, compiled_patterns, log_tail):

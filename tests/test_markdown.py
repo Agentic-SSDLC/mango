@@ -174,6 +174,237 @@ class TestReconMarkdown:
         assert "PENETRATION TESTING" in report
 
 
+class TestFormatWithVerificationResults:
+    def test_verified_findings_section_present(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        verified = [
+            {
+                "rule_id": "K8S-SEC-001",
+                "message": "PRIVILEGED container detected in vuln-operator/vuln-pod",
+                "verification_status": "CONFIRMED",
+                "verification_evidence": "Container spec has privileged: true",
+            },
+            {
+                "rule_id": "K8S-SEC-004",
+                "message": "Running as ROOT (UID 0)",
+                "verification_status": "POTENTIAL",
+                "verification_evidence": "No runAsUser set",
+            },
+        ]
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=findings,
+            verified_findings=verified,
+        )
+        assert "## Verification Results" in report
+        assert "1 CONFIRMED" in report
+        assert "1 POTENTIAL" in report
+        assert "K8S-SEC-001" in report
+        assert "### Confirmed Findings" in report
+
+    def test_no_verification_section_when_none(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=findings,
+            verified_findings=None,
+        )
+        assert "## Verification Results" not in report
+
+
+class TestFormatWithAttackPaths:
+    def test_attack_paths_section_present(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        paths = [
+            {
+                "title": "Container Escape via Privileged Pod",
+                "risk": "Critical",
+                "impact": "Full host compromise",
+                "steps": [
+                    "Exploit application vulnerability to get shell",
+                    "Use privileged container to mount host filesystem",
+                    "Escape to host node",
+                ],
+                "evidence": ["privileged: true", "hostPID: true"],
+            },
+            {
+                "title": "Lateral Movement via SA Token",
+                "risk": "High",
+                "impact": "Cross-namespace access",
+                "steps": ["Read mounted SA token", "Use token to access API"],
+            },
+        ]
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=findings,
+            attack_paths=paths,
+        )
+        assert "## Attack Paths" in report
+        assert "Container Escape via Privileged Pod" in report
+        assert "**Risk:** Critical" in report
+        assert "**Impact:** Full host compromise" in report
+        assert "1. Exploit application vulnerability" in report
+        assert "privileged: true" in report
+        assert "Lateral Movement via SA Token" in report
+
+    def test_no_attack_paths_when_none(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=findings,
+            attack_paths=None,
+        )
+        assert "## Attack Paths" not in report
+
+
+class TestFormatLogSection:
+    def test_log_section_with_sensitive_patterns(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        log_summary = (
+            "Sensitive pattern matches found:\n"
+            "- Pod 'vuln-operator/vuln-pod': Matches [AWS Access Key, Generic Password/Token]\n"
+            "- Pod 'vuln-operator/api-pod': Matches [Private Key Header]\n"
+        )
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=findings,
+            log_summary=log_summary,
+        )
+        assert "## Log Scan Results" in report
+        assert "vuln-operator/vuln-pod" in report
+        assert "AWS Access Key" in report
+        assert "Private Key Header" in report
+        assert "| Pod | Matched Patterns |" in report
+
+    def test_log_section_alerts_in_executive_summary(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        log_summary = "Sensitive pattern matches found:\n- Pod 'ns/pod': Matches [password]\n"
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=findings,
+            log_summary=log_summary,
+        )
+        assert "Log Scan Alert" in report
+
+    def test_no_log_section_when_empty(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=findings,
+            log_summary="",
+        )
+        assert "## Log Scan Results" not in report
+
+
+class TestFormatEventSection:
+    def test_event_section_with_warnings(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        event_summary = (
+            "The following Warning events were detected in the cluster:\n"
+            "---\n"
+            "- [Warning] Pod/vuln-pod: BackOff restarting failed container\n"
+            "- [Warning] Pod/scheduler-pod: FailedScheduling no nodes available\n"
+            "---\n"
+            "Recent Sample Events:\n"
+            "- Back-off pulling image\n"
+        )
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=findings,
+            event_summary=event_summary,
+        )
+        assert "## Cluster Event Analysis" in report
+        assert "BackOff" in report
+        assert "FailedScheduling" in report
+
+    def test_event_backoff_in_executive_summary(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        event_summary = "---\nBackOff detected\n---"
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=findings,
+            event_summary=event_summary,
+        )
+        assert "Cluster Events" in report
+
+    def test_no_event_section_when_empty(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=findings,
+            event_summary="",
+        )
+        assert "## Cluster Event Analysis" not in report
+
+
+class TestFormatEmptyEverything:
+    def test_completely_empty_scan(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=findings,
+            log_summary="",
+            event_summary="",
+            operator_info=None,
+            target_brief_recon=None,
+            namespace_info="",
+            verified_findings=None,
+            attack_paths=None,
+        )
+        assert "# Security Audit Report" in report
+        assert "## Executive Summary" in report
+        assert "**0 findings**" in report
+        assert "Low" in report  # risk level should be low
+        assert "## Appendix" in report
+        assert "## Verification Results" not in report
+        assert "## Attack Paths" not in report
+        assert "## Log Scan Results" not in report
+        assert "## Cluster Event Analysis" not in report
+
+    def test_empty_scan_has_methodology(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=findings,
+        )
+        assert "### Methodology" in report
+        assert "No checks were performed" in report
+
+    def test_none_findings_handled(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        report = format_full_report(
+            scan_metadata={},
+            pod_security_findings=None,
+        )
+        assert "# Security Audit Report" in report
+        assert "## Executive Summary" in report
+
+
 class TestFullReportWithOperator:
     def test_operator_in_full_report(self, mock_cluster):
         from kubectl_recon.output.markdown import format_full_report
