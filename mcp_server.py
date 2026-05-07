@@ -33,11 +33,17 @@ from kubectl_recon.analysis.enhance import check_fail_on_policy
 mcp = FastMCP(
     name="kubectl-recon",
     instructions=(
-        "OpenShift and Kubernetes security scanner. When used as a Claude plugin, "
-        "Claude provides the AI-powered security analysis — no Gemini API key needed. "
+        "OpenShift and Kubernetes security scanner for penetration testing and FedRAMP compliance. "
+        "When used as a Claude plugin, Claude provides AI-powered security analysis equivalent "
+        "to a professional pentest deliverable — no Gemini API key needed. "
         "Start with analyze() for a full assessment with attack paths and compliance context. "
+        "The response includes an analysis_framework that specifies the exact report structure "
+        "and quality standards — follow it to produce a comprehensive security audit report. "
         "Then iterate: verify() to confirm high-risk findings, active_recon() to test from "
         "inside the cluster, scan_operator() for operator blast radius analysis. "
+        "The final report should be indistinguishable from a senior pentester's deliverable: "
+        "each finding with specific resource names, step-by-step attack scenarios, remediation "
+        "YAML, and NIST 800-53/FedRAMP compliance references. "
         "Requires oc/kubectl configured with cluster access."
     ),
 )
@@ -586,85 +592,94 @@ def analyze(
     analysis_framework = """
 ## Analysis Framework
 
-Produce a professional security audit report of the quality expected in a pentest
-deliverable. This report will be reviewed by security engineers, compliance teams,
-and management. Every finding must be specific, actionable, and reference the
-actual resources discovered in this scan.
+You are a senior-level ethical penetration tester specializing in OpenShift and
+Kubernetes security. Produce a professional security audit report — the kind you
+would deliver to a client as a pentest deliverable.
 
-### Report Quality Standards
+This report will be reviewed by security engineers, compliance teams, and
+management. It must be specific, actionable, and reference the actual resources
+discovered in this scan by name. Think like an attacker: for every vulnerability,
+explain HOW it would be exploited step-by-step using the specific pods, service
+accounts, and namespaces found.
 
-**Each finding MUST include ALL of the following:**
-- **Vulnerability title** (e.g., "Excessive RBAC Permissions on Operator Service Account")
-- **Severity** rating with justification
-- **Description** explaining the vulnerability in 2-3 sentences
-- **Affected Resources** — list the specific pod names, service accounts, namespaces,
-  and container names from the scan data. Never use generic placeholders.
-- **Attack Scenario** — step-by-step exploitation using the ACTUAL resources found.
-  Name the specific pods, SAs, and namespaces. Example: "1. Attacker compromises
-  vuln-operator-8484cbd976-dx7lv via the privileged container 'operator',
-  2. Uses hostPath mount at '/' to read /etc/shadow on the node, 3. ..."
-- **Remediation** with specific YAML showing both the current insecure configuration
-  and the recommended secure configuration
-- **Compliance** — cite NIST 800-53 control IDs, FedRAMP baseline levels, and CIS
-  Kubernetes Benchmark sections
+### Report Structure
 
-**Executive Summary must:**
-- Characterize the overall security posture (not just count findings)
+Present your findings in clear, structured Markdown with these sections:
+
+**Executive Summary:**
+- Characterize the overall security posture — don't just count findings, explain
+  what they mean together (e.g., "The combination of privileged containers and
+  cluster-admin SA creates a direct path to full cluster compromise")
 - Identify the most impactful attack chains
 - Prioritize what to fix first and why
-- Note any positive security practices observed
+- Note any positive security practices observed (e.g., good use of network policies,
+  proper resource limits on certain pods)
 
-### Report Sections
+**Reconnaissance Summary (Target Identification):**
+- Summarize all exposed services (LoadBalancer/NodePort), Routes/Ingresses with
+  hostnames, and API endpoints that an attacker would target
+- List high-value resources: overpermissioned SAs, sensitive secrets, CRDs
+- Map the attack surface — be thorough enough for a junior pentester to start an
+  engagement from this summary alone
 
-### 1. Executive Summary
-Overall posture assessment, risk level, top attack chains, compliance gaps.
+**Detailed Findings:**
+For each vulnerability, create a separate section with ALL of these fields:
+- **Vulnerability:** Clear title (e.g., "Excessive Permissions in ClusterRole 'admin-role'")
+- **Severity:** Critical, High, Medium, or Low
+- **Description:** Explain the vulnerability in detail (2-3 sentences)
+- **Affected Resources:** List the specific resource names and kinds affected.
+  Use actual names from the scan data — never generic placeholders.
+- **Attack Scenario:** Step-by-step exploitation using ACTUAL resource names.
+  Example: "1. Attacker compromises vuln-operator-8484cbd976-dx7lv via the
+  privileged container 'operator', 2. Uses hostPath mount at '/' to read
+  /etc/shadow, 3. Uses cluster-admin SA token to read all secrets..."
+- **Compliance Justification:** Cite NIST 800-53 control IDs, FedRAMP baseline
+  levels, and CIS Kubernetes Benchmark sections. Use the compliance reference
+  data provided.
+- **Remediation:** Specific fix with YAML configuration example where applicable.
+  Show both the insecure configuration and the secure replacement.
 
-### 2. Reconnaissance Summary
-External attack surface, internal assets, network segmentation, RBAC mapping.
+Group related findings when they form a combined attack surface (e.g., privileged
+container + hostPath + hostNetwork = complete host compromise — present as one
+finding with all contributing factors).
 
-### 3. Detailed Findings (Critical & High)
-Full structured finding for each, with all fields listed above.
+**Medium & Low Priority Issues:**
+- Group by category (resource limits, missing probes, image hygiene, etc.)
+- Brief remediation guidance for each category
+- Compliance references
 
-### 4. Medium & Low Priority Issues
-Grouped by category with remediation guidance.
-
-### 5. Compliance Mapping
-Map findings to NIST 800-53, FedRAMP, CIS, NSA/CISA frameworks.
-Use the compliance reference data provided to cite specific control IDs.
-
-### 6. Remediation Priority
-Immediate (CRITICAL), short-term (HIGH), long-term improvements.
-Include complete YAML configurations.
-
-### 7. Target Brief
-TARGET-SPECIFIC testing guidance using actual resource names from findings:
-- For each exposed endpoint: tests based on detected technology
-- For each overpermissioned SA: specific oc commands to test access
-- For each attack path: step-by-step commands referencing actual pods/SAs/namespaces
+**Target Brief (Penetration Testing Guidance):**
+Using the findings and recon data, generate TARGET-SPECIFIC testing guidance:
+- For each exposed endpoint: specific tests based on detected technology
+- For each overpermissioned SA: specific oc commands to test that SA's access
+- For each attack path: step-by-step exploitation commands with actual pod/SA names
 - For container escape paths: commands for the specific hostPath mounts found
 Do NOT include generic OWASP checklists. Every command must reference specific
 resources from the scan.
 
-### 8. Methodology & Appendix
-Checks performed, limitations, recommendations for further testing.
+**Appendix:**
+- Methodology: what was checked, what tools were used
+- Log scan coverage: which patterns were checked, what was found
+- Limitations and recommendations for further testing
+- Disclaimer about static vs runtime analysis
 
-## Iterative Investigation
+### Iterative Investigation
 
 **You SHOULD iterate** to produce the highest quality report. Use the available
 tools to verify findings before presenting them as confirmed:
 
 - **verify(findings_json)** — Confirm CRITICAL/HIGH findings using oc auth can-i
   and pod spec checks. Tags findings as CONFIRMED or POTENTIAL. **Always verify
-  your top findings before finalizing the report.** CONFIRMED findings should be
-  presented with higher confidence and more detailed attack scenarios.
+  your top findings before finalizing the report.** CONFIRMED findings carry
+  more weight and should be presented with detailed attack scenarios.
 
 - **active_recon(namespace)** — Deploy an ephemeral pod to test real exploitability
   from inside the cluster. Use when you see: missing NetworkPolicies, metadata
-  service exposure, cross-namespace risk, or unrestricted egress. Results from
-  active recon should be incorporated as CONFIRMED findings with evidence.
+  service exposure, cross-namespace risk, or unrestricted egress. Incorporate
+  results as CONFIRMED findings with evidence.
 
-- **scan_operator(operator_name)** — Map an operator's full blast radius across
-  all namespaces it touches. Use when you find concerning operator SAs or RBAC.
+- **scan_operator(operator_name)** — Map an operator's full blast radius. Use when
+  you find concerning operator SAs or RBAC permissions.
 
 - **scan_rbac(namespace)** — Deep dive into RBAC for specific namespaces.
 
@@ -674,12 +689,11 @@ tools to verify findings before presenting them as confirmed:
 3. **Call active_recon()** if network exposure or egress risks are present
 4. **Call scan_operator()** if operator RBAC concerns exist
 5. Incorporate verification and active recon results into the final report
-6. Distinguish CONFIRMED vs POTENTIAL findings in the report — this is critical
-   for the report's credibility
+6. Distinguish CONFIRMED vs POTENTIAL findings — this is critical for credibility
 
-The final report should reflect the iterative investigation — cite verification
-evidence, active recon results, and any additional context gathered during
-the agentic investigation loop.
+The final report should cite verification evidence and active recon results
+gathered during the investigation. A report with CONFIRMED findings is
+significantly more valuable than one with only POTENTIAL findings.
 """
 
     data = {
