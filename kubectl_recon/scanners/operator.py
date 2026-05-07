@@ -20,7 +20,7 @@ def get_csv_data(operator_name, namespace=None):
             if operator_name in csv_name or operator_name in dep_names:
                 csv_data = csv
                 break
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         pass
 
     if csv_data:
@@ -33,7 +33,7 @@ def get_csv_data(operator_name, namespace=None):
                 if operator_name in sub.get("spec", {}).get("name", ""):
                     csv_data["_subscription"] = sub
                     break
-        except Exception:
+        except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
             pass
 
     return csv_data
@@ -105,7 +105,7 @@ def discover_operator(operator_name):
             if selector and dep_labels and all(selector.get(k) == v for k, v in dep_labels.items() if k in selector):
                 has_pdb = True
                 break
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         pass
 
     return {
@@ -130,19 +130,19 @@ def map_operator_rbac(service_accounts, operator_namespace):
     try:
         crb_output = subprocess.check_output([OC, "get", "clusterrolebindings", "-o", "json"], stderr=subprocess.PIPE)
         all_crbs = json.loads(crb_output).get("items", [])
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         all_crbs = []
 
     try:
         rb_output = subprocess.check_output([OC, "get", "rolebindings", "-A", "-o", "json"], stderr=subprocess.PIPE)
         all_rbs = json.loads(rb_output).get("items", [])
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         all_rbs = []
 
     try:
         cr_output = subprocess.check_output([OC, "get", "clusterroles", "-o", "json"], stderr=subprocess.PIPE)
         all_cluster_roles = {r["metadata"]["name"]: r for r in json.loads(cr_output).get("items", [])}
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         all_cluster_roles = {}
 
     cluster_role_bindings = []
@@ -232,7 +232,7 @@ def discover_operator_crds(operator_name, operator_namespace, csv_data=None):
         cmd = [OC, "get", "crds", "-o", "json"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         crds = json.loads(output).get("items", [])
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         return []
 
     owned = []
@@ -274,7 +274,7 @@ def discover_operator_webhooks(operator_name, operator_namespace, csv_data=None)
                         validating.append(entry)
                     else:
                         mutating.append(entry)
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         pass
 
     return {"validating": validating, "mutating": mutating}
@@ -291,7 +291,7 @@ def discover_operand_namespaces(crds_owned, operator_namespace):
                 ns = line.strip()
                 if ns and ns != "<none>":
                     namespaces.add(ns)
-        except Exception:
+        except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
             continue
     return sorted(namespaces)
 
@@ -322,7 +322,7 @@ def detect_rbac_drift(csv_data, actual_rbac):
                     for resource in rule.get("resources", []):
                         for verb in rule.get("verbs", []):
                             actual_perms.add((group, resource, verb))
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         return []
 
     undeclared = actual_perms - declared_perms

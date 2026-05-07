@@ -41,7 +41,7 @@ def _get_services_for_recon(namespace):
                         "ip": cluster_ip, "port": port.get("port"),
                         "protocol": port.get("protocol", "TCP"),
                     })
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         pass
     return services
 
@@ -56,7 +56,7 @@ def _get_node_ips():
             for addr in node.get("status", {}).get("addresses", []):
                 if addr.get("type") == "InternalIP":
                     ips.append(addr["address"])
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         pass
     return ips
 
@@ -77,7 +77,7 @@ def _get_pods_for_port_scan(namespace):
                 for port in container.get("ports", []):
                     declared_ports.add(port.get("containerPort"))
             pods.append({"name": name, "ip": pod_ip, "declared_ports": declared_ports})
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         pass
     return pods
 
@@ -282,7 +282,7 @@ def run_active_recon(namespace, image=None, timeout=120, dry_run=False, cross_ns
                 stderr=subprocess.PIPE, timeout=15
             )
             print(f"   ✅ Recon pod deleted", file=sys.stderr)
-        except Exception:
+        except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
             print(f"   ⚠️  Could not delete pod '{pod_name}' in '{ns}' — clean up manually", file=sys.stderr)
 
     total = sum(len(v) for v in findings.values())

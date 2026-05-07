@@ -15,7 +15,7 @@ def scan_rbac(namespace=None, all_namespaces=False):
         cmd = [OC, "get", "clusterrolebindings", "-o", "json"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         all_crbs = json.loads(output).get("items", [])
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         all_crbs = []
 
     try:
@@ -26,14 +26,14 @@ def scan_rbac(namespace=None, all_namespaces=False):
             cmd.extend(["-n", target_ns])
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         all_rbs = json.loads(output).get("items", [])
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         all_rbs = []
 
     try:
         cmd = [OC, "get", "clusterroles", "-o", "json"]
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE)
         cluster_roles = {r["metadata"]["name"]: r for r in json.loads(output).get("items", [])}
-    except Exception:
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
         cluster_roles = {}
 
     try:

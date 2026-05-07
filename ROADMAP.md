@@ -67,40 +67,30 @@ OpenShift/Kubernetes security scanner with:
 
 ---
 
-## Refactor: Split into Package (Before Next Feature Phase)
+## Refactor: Package Split ✅ / CLI Cleanup (Next)
 
-The single-file `kubectl-recon.py` is 5,700+ lines with 52 functions. Split into a Python package before adding more features — every feature added to the monolith makes the eventual split harder.
+Package split is complete — 26 modules across `kubectl_recon/scanners/`, `kubectl_recon/analysis/`, `kubectl_recon/output/`. `kubectl-recon.py` is the CLI entry point.
 
-**Target structure:**
-```
-kubectl_recon/
-├── cli.py              # argparse, main(), output handling
-├── scanners/
-│   ├── pods.py         # scan_pod_security()
-│   ├── logs.py         # scan_logs()
-│   ├── rbac.py         # scan_rbac(), map_operator_rbac()
-│   ├── network.py      # scan_network_policies(), scan_psa_labels(), scan_scc_usage()
-│   ├── events.py       # get_event_summary()
-│   ├── recon.py        # gather_recon_data(), format_recon_report()
-│   ├── operator.py     # discover_operator(), all operator functions
-│   └── active.py       # run_active_recon()
-├── analysis/
-│   ├── verify.py       # verify_findings()
-│   ├── attack_paths.py # build_attack_paths()
-│   └── compliance.py   # COMPLIANCE_MAP, COMPLIANCE_REFERENCE
-├── output/
-│   ├── sarif.py        # convert_to_sarif()
-│   └── json_output.py  # convert_to_json()
-├── gemini.py           # query_gemini()
-├── client.py           # ClusterClient wrapper for oc/kubectl subprocess calls
-└── constants.py        # VERSION, DANGEROUS_CAPABILITIES, etc.
-```
+**Remaining cleanup:**
 
-**Also:**
-- Extract repeated `subprocess.check_output([OC, ...])` into a `ClusterClient` class
-- Keep `kubectl-recon.py` as a thin entry point: `from kubectl_recon.cli import main`
-- MCP server imports become clean module paths
-- Run `test-features.sh` to verify nothing breaks
+### Break Up `main()` (1,100+ lines)
+The `main()` function in `kubectl-recon.py` has 8+ distinct control flows (operator mode, offline mode, AI mode, namespace-batch, etc.) in one function. Extract into orchestrator functions:
+- `_run_operator_scan(args, api_key, model, scan_metadata)`
+- `_run_offline_scan(args, scan_metadata)`
+- `_run_ai_scan(args, api_key, model, scan_metadata)`
+- Keep `main()` as a thin dispatcher
+
+### Migrate Scanners to `client.py`
+`kubectl_recon/client.py` provides `get_json()`, `auth_can_i()`, `exec_in_pod()` wrappers but no scanner module uses them — all 40+ subprocess calls use raw `subprocess.check_output([OC, ...])` directly. Migrating would:
+- Centralize error handling and retry logic
+- Simplify mock setup in tests (one patch point instead of 11)
+- Enable future features like caching, dry-run mode, and audit logging
+
+### Split `constants.py` (870 lines)
+`constants.py` is bloated with data that belongs in separate files:
+- `kubectl_recon/constants/findings.py` — `FINDING_DETAILS` (232 lines) + `FINDING_EXPLANATIONS`
+- `kubectl_recon/constants/compliance.py` — `COMPLIANCE_MAP` + `COMPLIANCE_REFERENCE` (448 lines)
+- `kubectl_recon/constants/security.py` — capabilities, paths, registries, SCCs
 
 ## Test Infrastructure: Vulnerable Operator + Mock Fixtures
 
