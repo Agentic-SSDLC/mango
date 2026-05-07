@@ -1829,20 +1829,22 @@ Start your testing here for external penetration tests.
             if include_guidance:
                 report += "\n   Testing Guidance:\n"
                 url = ing['url']
-                report += f"   • Browse: {url}\n"
-                report += f"   • Directory brute force: gobuster dir -u {url} -w /usr/share/wordlists/dirbuster/directory-list-2.3-medium.txt\n"
-                report += f"   • Subdomain enum: ffuf -u {url.split('/')[0]}/FUZZ -w subdomains.txt\n"
-                report += f"   • Web scan: nikto -h {url}\n"
+                report += f"   • Check auth: curl -sk {url} -v (look for OAuth proxy 403 vs unauthenticated 200)\n"
+                report += f"   • Test API: curl -sk {url}/api/v1/status/config\n"
+                report += f"   • Test metrics: curl -sk {url.rsplit('/', 1)[0]}/metrics\n"
                 report += f"   • Vulnerability scan: nuclei -u {url}\n"
                 if not ing['tls']:
                     report += f"   • ⚠️  No TLS - traffic is unencrypted and sniffable\n"
-                report += f"   • Check for:\n"
-                report += f"     - Authentication bypass\n"
-                report += f"     - SQL injection\n"
-                report += f"     - XSS, CSRF\n"
-                report += f"     - API endpoints (/api, /v1, /graphql)\n"
-                report += f"     - Admin panels (/admin, /dashboard)\n"
-                report += f"     - Exposed secrets in JS/HTML\n"
+                backend = ing.get('backend', '').lower()
+                if 'prometheus' in backend:
+                    report += f"   • Prometheus-specific: curl -sk {url}/v1/query?query=up\n"
+                    report += f"   • Federation: curl -sk {url.rsplit('/', 1)[0]}/federate?match[]={{__name__=~\".+\"}}\n"
+                elif 'alertmanager' in backend:
+                    report += f"   • Alertmanager-specific: curl -sk {url}/v2/alerts\n"
+                    report += f"   • Silence creation: test if unauthenticated POST to /api/v2/silences works\n"
+                elif 'thanos' in backend or 'querier' in backend:
+                    report += f"   • Thanos-specific: curl -sk {url}/v1/query?query=up\n"
+                    report += f"   • Store info: curl -sk {url.rsplit('/', 1)[0]}/api/v1/stores\n"
             report += "\n"
     else:
         report += "No Ingress or Route endpoints found.\n\n"
@@ -1876,8 +1878,8 @@ Information about internal cluster resources. Useful after initial foothold.
 
         if include_guidance:
             report += "\nTesting Guidance:\n"
-            report += "  • Check which SA your pod uses: kubectl get pod <name> -o yaml | grep serviceAccount\n"
-            report += "  • List SA permissions: kubectl auth can-i --list --as=system:serviceaccount:<ns>:<sa>\n"
+            report += "  • Check which SA your pod uses: oc get pod <name> -o yaml | grep serviceAccount\n"
+            report += "  • List SA permissions: oc auth can-i --list --as=system:serviceaccount:<ns>:<sa>\n"
             report += "  • SA token location: /var/run/secrets/kubernetes.io/serviceaccount/token\n"
             report += "  • Test API access: curl -k -H \"Authorization: Bearer $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)\" https://kubernetes.default.svc/api/v1/namespaces\n"
         report += "\n"
@@ -1904,7 +1906,7 @@ Information about internal cluster resources. Useful after initial foothold.
             report += "  • If you compromise a pod, check mounted secrets: ls /var/run/secrets/\n"
             report += "  • Check environment variables: env | grep -i secret\n"
             report += "  • Attempt to read secrets via API (requires permissions):\n"
-            report += "    kubectl get secret <name> -o jsonpath='{.data}'\n"
+            report += "    oc get secret <name> -o jsonpath='{.data}'\n"
             report += "  • Decode base64: echo '<value>' | base64 -d\n"
         report += "\n"
 
@@ -1930,170 +1932,87 @@ Information about internal cluster resources. Useful after initial foothold.
     if include_guidance:
         report += f"""
 {'=' * 80}
-3. SUGGESTED TESTING WORKFLOW
+3. OPERATOR & CLUSTER TESTING WORKFLOW
 {'=' * 80}
 
-This workflow is designed for junior penetration testers.
+Phase 1: External Attack Surface
+---------------------------------
+1. Route/Ingress Testing
+   • Browse all exposed routes for authentication requirements
+   • Check OAuth proxy configuration: curl -sk <url> -v (look for 403 vs 200)
+   • Test API endpoints: /api, /metrics, /healthz, /federate, /graph
+   • Check for unauthenticated access to monitoring data (Prometheus, Alertmanager)
+   • Verify TLS certificates: echo | openssl s_client -connect <host>:443
 
-Phase 1: External Reconnaissance (No Access Required)
-------------------------------------------------------
-1. Port Scanning
-   • Scan all exposed services with nmap
-   • Identify service versions
-   • Search for CVEs in identified versions
+2. Service Exposure
+   • Scan exposed LoadBalancer/NodePort services: nmap -sV -p <port> <ip>
+   • Check for management interfaces on non-standard ports
 
-2. Web Application Testing
-   • Browse all HTTP/HTTPS endpoints
-   • Run automated scanners (Nikto, Burp Suite)
-   • Manual testing for OWASP Top 10
-   • Check for exposed:
-     - .git directories (tool: git-dumper)
-     - .env files
-     - Backup files (.bak, .old, ~)
-     - API documentation (/swagger, /api-docs)
+Phase 2: Post-Foothold (After Getting Pod Access)
+--------------------------------------------------
+3. Situational Awareness
+   • Identify your context: hostname, id, cat /proc/self/cgroup
+   • Read SA token: cat /var/run/secrets/kubernetes.io/serviceaccount/token
+   • Read namespace: cat /var/run/secrets/kubernetes.io/serviceaccount/namespace
+   • Check SCC: oc get pod $HOSTNAME -o jsonpath='{{.metadata.annotations.openshift\\.io/scc}}'
+   • Check capabilities: cat /proc/self/status | grep CapEff
 
-3. Subdomain Enumeration
-   • Use tools: amass, subfinder, assetfinder
-   • Check for forgotten/staging subdomains
+4. Service Account Exploitation
+   • List permissions: oc auth can-i --list
+   • Test secret access: oc get secrets -o yaml
+   • Test cross-namespace: oc get pods -n <other-namespace>
+   • Test RBAC escalation: oc auth can-i create clusterrolebindings
 
-Phase 2: Initial Access
------------------------
-4. Exploit Web Vulnerabilities
-   • SQL injection → database access
-   • RCE vulnerabilities → shell access
-   • File upload → webshell
-   • SSRF → internal network access
+5. Container Escape
+   • Privileged + hostPath: chroot /host /bin/bash
+   • CRI-O socket: if /var/run/crio/crio.sock is mounted
+   • Host PID: inspect /proc/*/environ for credentials
+   • Check capabilities: capsh --print
 
-5. Brute Force Attacks (if applicable)
-   • SSH/RDP/VNC credentials
-   • Web application login forms
-   • Use rockyou.txt or company-specific wordlists
+6. Operator-Specific Attacks
+   • Check which operator manages this namespace: oc get csv
+   • Test CR creation: can you create CRs that trigger the operator to act with its elevated SA?
+   • Check operator config: oc get configmaps (operator reads config from these)
+   • Test webhook bypass: check if admission webhooks can be circumvented
+   • Check OLM subscription: oc get subscription -o yaml (Automatic approval = supply chain risk)
 
-6. Phishing (if in scope)
-   • Target developers/admins with access
+7. Lateral Movement
+   • Internal service discovery: oc get services -A
+   • Cross-namespace network access: curl -s http://<svc>.<ns>.svc:port
+   • Cloud metadata: curl -s http://169.254.169.254/latest/meta-data/
+   • Kubelet API: curl -sk https://<node-ip>:10250/pods
 
-Phase 3: Post-Exploitation (After Getting Pod Access)
------------------------------------------------------
-7. Situational Awareness
-   • Check where you are: hostname, whoami, id
-   • Check if in Kubernetes: ls /var/run/secrets/kubernetes.io/
-   • Get service account token: cat /var/run/secrets/kubernetes.io/serviceaccount/token
-   • Get namespace: cat /var/run/secrets/kubernetes.io/serviceaccount/namespace
-
-8. Container Escape Attempts
-   • Check if privileged: cat /proc/self/status | grep CapEff
-   • Check for Docker socket: ls -la /var/run/docker.sock
-   • Try mounting host filesystem
-   • Search for kernel exploits: uname -a
-
-9. Lateral Movement
-   • Test service account permissions: kubectl auth can-i --list
-   • Try to access other pods: kubectl get pods
-   • Try to exec into other pods: kubectl exec -it <pod> -- /bin/sh
-   • Scan internal network: nmap 10.0.0.0/8 (if nmap available)
-
-10. Privilege Escalation
-    • Check RBAC: kubectl get clusterrolebindings
-    • Look for overly permissive roles
-    • Check for service accounts with cluster-admin
-
-11. Data Exfiltration
-    • Read secrets: kubectl get secrets -o yaml
-    • Extract configmaps with credentials
-    • Dump database contents (if accessible)
-
-Phase 4: Persistence
---------------------
-12. Establish Persistence
-    • Create new service account with high privileges
-    • Add SSH keys to accessible nodes
-    • Deploy backdoor container
-    • Modify existing deployments
+8. Data Exfiltration
+   • Extract secrets: oc get secrets -o jsonpath='{{.data}}' | base64 -d
+   • Test egress: curl -s https://ifconfig.me (can you reach the internet?)
+   • Extract ConfigMaps with credentials: oc get configmaps -o yaml
 
 {'=' * 80}
-4. KUBERNETES-SPECIFIC ATTACK TECHNIQUES
+4. OPENSHIFT/KUBERNETES TOOLS
 {'=' * 80}
 
-Container Escape Methods:
--------------------------
-1. Privileged Container + Host Path Mount
-   • If privileged: true and hostPath: / is mounted
-   • Simply chroot /host to access host filesystem
-   • Command: chroot /host /bin/bash
-
-2. Docker Socket Mount
-   • If /var/run/docker.sock is mounted
-   • Spawn new privileged container:
-     docker -H unix:///var/run/docker.sock run -it --privileged --pid=host alpine chroot /proc/1/root
-
-3. Host PID Namespace
-   • If hostPID: true
-   • Can see and kill host processes
-   • Can inspect process memory for credentials
-
-4. CAP_SYS_ADMIN Capability
-   • Can mount filesystems
-   • Can load kernel modules
-   • Research: "CAP_SYS_ADMIN container escape"
-
-Kubernetes API Exploitation:
-----------------------------
-1. Check Current Permissions
-   kubectl auth can-i --list
-
-2. Common Privilege Escalation Paths
-   • create pods → create privileged pod → escape
-   • exec pods → execute commands in other pods
-   • get secrets → extract credentials
-   • patch deployments → modify existing workloads
-   • create clusterrolebindings → grant yourself admin
-
-3. Service Account Token Abuse
-   • Token location: /var/run/secrets/kubernetes.io/serviceaccount/token
-   • Use with kubectl: kubectl --token=<token> get pods
-   • Use with curl:
-     curl -k -H "Authorization: Bearer <token>" https://kubernetes.default.svc/api/v1/namespaces
-
-4. Metadata Service (Cloud)
-   • AWS: curl http://169.254.169.254/latest/meta-data/
-   • GCP: curl -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/
-   • Azure: curl -H "Metadata:true" http://169.254.169.254/metadata/instance
-
-{'=' * 80}
-5. RECOMMENDED TOOLS
-{'=' * 80}
-
-Reconnaissance:
-  • nmap - Port scanning
-  • masscan - Fast port scanning
-  • amass / subfinder - Subdomain enumeration
-  • gobuster / ffuf - Directory brute forcing
-
-Web Testing:
-  • Burp Suite - Web proxy and scanner
-  • nikto - Web server scanner
-  • nuclei - Vulnerability scanner
-  • sqlmap - SQL injection
-  • wfuzz - Web fuzzing
-
-Kubernetes:
-  • kubectl - Kubernetes CLI
-  • kubeletctl - Kubelet exploitation
-  • kube-hunter - Automated K8s pentesting
+Cluster Testing:
+  • oc / kubectl - CLI (oc preferred on OpenShift)
   • peirates - Kubernetes pentesting framework
+  • kubeletctl - Kubelet API exploitation
+  • kube-hunter - Automated cluster pentesting
 
 Container Escape:
-  • deepce - Container enumeration
-  • CDK (Container Duck) - Container escape toolkit
+  • deepce - Container enumeration and escape
+  • CDK - Container escape toolkit
   • botb - Break out the box
 
+Reconnaissance:
+  • nmap - Port/service scanning
+  • nuclei - Vulnerability scanner
+  • gobuster / ffuf - Directory brute forcing
+
 Post-Exploitation:
-  • LinPEAS - Linux privilege escalation
+  • LinPEAS - Privilege escalation enumeration
   • pspy - Process monitoring without root
-  • mimikatz - Credential dumping (Windows)
 
 {'=' * 80}
-6. REPORTING GUIDELINES
+5. REPORTING GUIDELINES
 {'=' * 80}
 
 For each vulnerability found, document:
@@ -4018,6 +3937,14 @@ These files represent the current state of the cluster's configuration."
   * **Affected Resources:** List the specific resource(s) (with name and kind) that are affected.
   * **Attack Scenario:** Describe a potential attack scenario that could exploit this vulnerability.
   * **Remediation:** Provide specific, actionable steps to mitigate the vulnerability. Include a secure YAML configuration example where applicable."
+
+**Target Brief (Penetration Testing Guidance)**
+* Using the findings and cluster data, generate TARGET-SPECIFIC testing guidance:
+  * For each exposed endpoint: specific tests based on the detected technology (e.g., PromQL injection for Prometheus, not generic SQL injection)
+  * For each overpermissioned service account: specific kubectl/oc commands to test that SA's actual access
+  * For each attack path: step-by-step exploitation commands referencing the specific pods, SAs, and namespaces found
+  * For container escape paths: commands tailored to the specific hostPath mounts and capabilities detected
+  * Do NOT include generic OWASP checklists. Every command should reference specific resources from the scan.
 
 **Appendix**
 * **Methodology:** Provide a thorough summary of what was checked in your analysis.

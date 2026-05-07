@@ -617,7 +617,22 @@ Use the compliance reference data provided below.
 - Long-term: MEDIUM/LOW improvements
 - Include specific YAML configuration examples
 
-### 7. Methodology
+### 7. Target Brief (Penetration Testing Guidance)
+Using the recon data and findings, generate a TARGET-SPECIFIC testing guide:
+- For each exposed endpoint (routes, ingresses, services): what specific tests
+  to run based on the technology detected (e.g., PromQL injection for Prometheus,
+  not generic SQL injection)
+- For each overpermissioned SA: specific kubectl commands to test that SA's access
+- For each attack path identified: step-by-step exploitation commands specific to
+  the pods, SAs, and namespaces in the findings
+- For container escape paths: commands tailored to the specific hostPath mounts
+  and capabilities found (e.g., "chroot /host" if "/" is mounted)
+- Prioritize by what's most likely to succeed based on the CONFIRMED vs POTENTIAL
+  verification status
+Do NOT include generic OWASP checklists or boilerplate. Every command and test
+should reference specific resources from the scan results.
+
+### 8. Methodology
 - What was scanned, what was skipped
 - Scan metadata (cluster version, node count, timestamps)
 - Limitations and recommendations for further testing
