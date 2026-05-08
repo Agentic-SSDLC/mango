@@ -24,7 +24,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **Multi-session engagement state** with auto-save on crash, multi-cluster tracking, and investigation trail
 - **Structured reports** with executive summary, evidence trail, compliance refs (NIST 800-53, FedRAMP, CIS)
 - **AI analysis** via Claude (MCP, 15 tools) or Gemini (API, 2.5 Pro)
-- **376 tests**, 80% coverage, ruff-enforced code quality
+- **393 tests**, 80% coverage, ruff-enforced code quality
 
 ---
 
@@ -53,30 +53,22 @@ Package split, `main()` breakup, client.py migration, constants split, ruff enfo
 
 ---
 
-## Phase 3: Operator Behavior Observation
+## Phase 3: Operator Behavior Observation -- IMPLEMENTED
 
 **Goal:** Watch what the operator actually does, not just check static configuration.
 
-**Impact: CRITICAL -- this is the difference between "this field exists" and "here's what the operator did with it"**
+**IMPLEMENTED**
 
-### Reconciliation Monitoring
-When `prove_exploit` creates a test CR:
-- Capture operator pod logs before, during, and after CR creation
-- Watch for new pods, deployments, services, or secrets created by the operator
-- Record the sequence of API calls the operator makes (via audit log or event watching)
-- Report: "Operator received CR -> created Deployment -> created Pod with privileged: true -> pod scheduled on node-1"
+When `prove_exploit --no-dry-run` creates a test CR, the tool now captures the full reconciliation chain:
+- Operator log analysis: classifies new log lines into reconciliation triggers, credential access, errors, API references
+- Full security context extraction for operator-created pods (privileged, hostNetwork, hostPID, runAsUser, capabilities, nodeName, image, ownerReferences)
+- Reconciliation narrative: "Operator received VulnApp CR -> operator logged 'Reconciling' -> created Deployment -> Pod with privileged=true, hostPath=/ -> scheduled on node -> CONFIRMED"
+- Webhook effectiveness testing integrated into exploit flow — batch tests all exploitable fields before per-field demonstrations
+- Reports show numbered reconciliation chain, webhook validation table, and pod security context YAML block
 
-### Webhook Effectiveness Testing
-We list webhooks but never test if they actually block anything:
-- Create a test CR with dangerous fields and check if the admission webhook rejects it
-- If rejected: "Webhook `validate-vulnapp` correctly blocks privileged=true -- MITIGATED"
-- If accepted: "Webhook exists but does not validate security-critical fields -- VULNERABLE"
-- Test with multiple field combinations to find what's validated vs what's not
-
-### Operator Log Analysis During Exploitation
-- Capture operator logs during `prove_exploit` to understand internal behavior
-- Look for: credential access, API calls to other namespaces, secret reads, RBAC checks
-- Correlate log entries with the created resources to build the full reconciliation trace
+**Not yet implemented:**
+- Audit log correlation (requires cluster audit logging enabled)
+- Multi-CR reconciliation observation (watching operator behavior across related CRs)
 
 ---
 

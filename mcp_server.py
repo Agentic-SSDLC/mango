@@ -1085,6 +1085,9 @@ def prove_exploit(
 
     confirmed = [r for r in demo_results if r["success"]]
 
+    all_webhook_results = [wr for r in demo_results for wr in r.get("webhook_results", [])]
+    webhook_blocked = sum(1 for wr in all_webhook_results if wr.get("blocked"))
+
     data = {
         "operator": operator_name,
         "dry_run": dry_run,
@@ -1099,10 +1102,18 @@ def prove_exploit(
                 "chain": r["chain"],
                 "evidence": r["evidence"],
                 "cleanup": r["cleanup_status"],
+                "webhook_results": r.get("webhook_results", []),
+                "reconciliation_narrative": r.get("behavior", {}).get("reconciliation_narrative", ""),
+                "security_context": r.get("security_context", {}),
             }
             for r in demo_results
         ],
         "sa_capability_evidence": sa_evidence,
+        "webhook_summary": {
+            "total_fields_tested": len(all_webhook_results),
+            "blocked": webhook_blocked,
+            "not_blocked": len(all_webhook_results) - webhook_blocked,
+        },
     }
 
     if confirmed:

@@ -319,6 +319,120 @@ class TestFormatExploitResults:
         assert "## Exploit Demonstration Results" not in report
 
 
+class TestFormatReconciliationTrace:
+    def test_narrative_renders_as_numbered_steps(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": ["finding"], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        exploit_results = [
+            {
+                "success": True,
+                "test_cr_name": "recon-test-privileged",
+                "field_tested": "privileged",
+                "field_value": True,
+                "crd_kind": "VulnApp",
+                "namespace": "vuln-workloads",
+                "operator_sa": "vuln-operator-sa",
+                "evidence": ["CONFIRMED: Pod is PRIVILEGED"],
+                "chain": "old chain",
+                "cleanup_status": "cleaned",
+                "behavior": {
+                    "reconciliation_narrative": (
+                        "Operator received VulnApp CR 'recon-test-privileged' -> "
+                        "operator created Deployment 'recon-test-privileged' -> "
+                        "Deployment created Pod with privileged=true -> "
+                        "CONFIRMED: Operator creates privileged workloads"
+                    )
+                },
+            }
+        ]
+        report = format_full_report(scan_metadata={}, pod_security_findings=findings, exploit_results=exploit_results)
+        assert "Reconciliation Chain" in report
+        assert "1. Operator received VulnApp" in report
+        assert "2. operator created Deployment" in report
+
+    def test_webhook_results_render_as_table(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        exploit_results = [
+            {
+                "success": False,
+                "test_cr_name": "recon-test",
+                "field_tested": "privileged",
+                "field_value": True,
+                "crd_kind": "VulnApp",
+                "namespace": "ns",
+                "operator_sa": "sa",
+                "evidence": [],
+                "chain": "chain",
+                "cleanup_status": "cleaned",
+                "webhook_results": [
+                    {"field": "privileged", "value": True, "blocked": False, "message": "webhook did NOT block"},
+                ],
+            }
+        ]
+        report = format_full_report(scan_metadata={}, pod_security_findings=findings, exploit_results=exploit_results)
+        assert "Webhook Validation" in report
+        assert "NOT BLOCKED" in report
+
+    def test_security_context_renders_as_yaml(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        exploit_results = [
+            {
+                "success": True,
+                "test_cr_name": "recon-test",
+                "field_tested": "privileged",
+                "field_value": True,
+                "crd_kind": "VulnApp",
+                "namespace": "ns",
+                "operator_sa": "sa",
+                "evidence": ["CONFIRMED"],
+                "chain": "chain",
+                "cleanup_status": "cleaned",
+                "security_context": {
+                    "privileged": True,
+                    "host_network": True,
+                    "host_pid": False,
+                    "host_paths": ["/"],
+                    "service_account": "vuln-operator-sa",
+                    "image": "alpine:latest",
+                    "node_name": "node-1",
+                },
+            }
+        ]
+        report = format_full_report(scan_metadata={}, pod_security_findings=findings, exploit_results=exploit_results)
+        assert "Created Pod Security Context" in report
+        assert "privileged: true" in report
+        assert "hostNetwork: true" in report
+        assert "node: node-1" in report
+
+    def test_backward_compatible_without_new_fields(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        exploit_results = [
+            {
+                "success": False,
+                "test_cr_name": "recon-test",
+                "field_tested": "image",
+                "field_value": "alpine:latest",
+                "crd_kind": "VulnApp",
+                "namespace": "ns",
+                "operator_sa": "sa",
+                "evidence": ["DRY RUN: test"],
+                "chain": "[DRY RUN] chain",
+                "cleanup_status": "not started",
+            }
+        ]
+        report = format_full_report(scan_metadata={}, pod_security_findings=findings, exploit_results=exploit_results)
+        assert "DRY RUN" in report
+        assert "Webhook Validation" not in report
+        assert "Created Pod Security Context" not in report
+
+
 class TestFormatHypothesesInReport:
     def test_hypotheses_in_report(self):
         from kubectl_recon.output.markdown import format_full_report

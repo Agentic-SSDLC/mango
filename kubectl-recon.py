@@ -486,6 +486,11 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
         confirmed_exploits = sum(1 for r in exploit_results if r["success"])
         if confirmed_exploits:
             print(f"   🔴 {confirmed_exploits} exploit(s) CONFIRMED", file=sys.stderr)
+        webhook_bypasses = sum(
+            1 for r in exploit_results for wr in r.get("webhook_results", []) if not wr.get("blocked")
+        )
+        if webhook_bypasses:
+            print(f"   ⚠️  {webhook_bypasses} webhook bypass(es) -- fields not blocked", file=sys.stderr)
 
     # Generate hypotheses for the report
     hypotheses = None

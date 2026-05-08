@@ -398,8 +398,51 @@ def _format_exploit_results_section(exploit_results):
         lines.append(f"**Operator SA:** {r.get('operator_sa', '?')}  ")
         lines.append(f"**Namespace:** {r.get('namespace', '?')}\n")
 
-        if r.get("chain"):
+        # Reconciliation chain as numbered steps
+        narrative = r.get("behavior", {}).get("reconciliation_narrative", "") or r.get("chain", "")
+        if narrative and " -> " in narrative:
+            lines.append("**Reconciliation Chain:**\n")
+            for i, step in enumerate(narrative.split(" -> "), 1):
+                lines.append(f"{i}. {step.strip()}")
+            lines.append("")
+        elif r.get("chain"):
             lines.append(f"**Chain:** {r['chain']}\n")
+
+        # Webhook validation results
+        webhook_results = r.get("webhook_results", [])
+        if webhook_results:
+            lines.append("**Webhook Validation:**\n")
+            lines.append("| Field | Value | Blocked | Result |")
+            lines.append("|-------|-------|---------|--------|")
+            for wr in webhook_results:
+                blocked_str = "BLOCKED" if wr.get("blocked") else "NOT BLOCKED"
+                lines.append(f"| {wr['field']} | {wr['value']} | {blocked_str} | {wr.get('message', '')} |")
+            lines.append("")
+
+        # Pod security context
+        sec_ctx = r.get("security_context", {})
+        if sec_ctx and any(sec_ctx.get(k) for k in ["privileged", "host_network", "host_pid", "host_paths"]):
+            lines.append("**Created Pod Security Context:**\n")
+            lines.append("```yaml")
+            if sec_ctx.get("privileged"):
+                lines.append("privileged: true")
+            if sec_ctx.get("host_network"):
+                lines.append("hostNetwork: true")
+            if sec_ctx.get("host_pid"):
+                lines.append("hostPID: true")
+            if sec_ctx.get("run_as_user") is not None:
+                lines.append(f"runAsUser: {sec_ctx['run_as_user']}")
+            if sec_ctx.get("capabilities_add"):
+                lines.append(f"capabilities.add: {sec_ctx['capabilities_add']}")
+            if sec_ctx.get("host_paths"):
+                lines.append(f"hostPaths: {sec_ctx['host_paths']}")
+            if sec_ctx.get("service_account"):
+                lines.append(f"serviceAccount: {sec_ctx['service_account']}")
+            if sec_ctx.get("image"):
+                lines.append(f"image: {sec_ctx['image']}")
+            if sec_ctx.get("node_name"):
+                lines.append(f"node: {sec_ctx['node_name']}")
+            lines.append("```\n")
 
         if r.get("evidence"):
             lines.append("**Evidence:**\n")
@@ -539,12 +582,14 @@ def _build_methodology(
     if exploit_results:
         confirmed = sum(1 for r in exploit_results if r.get("success"))
         dry_runs = sum(1 for r in exploit_results if any("DRY RUN" in e for e in r.get("evidence", [])))
+        has_webhooks = any(r.get("webhook_results") for r in exploit_results)
         if dry_runs:
             checks.append(f"Exploit demonstration dry-run ({len(exploit_results)} tests previewed)")
         else:
-            checks.append(
-                f"Exploit demonstration ({confirmed} confirmed, {len(exploit_results) - confirmed} unconfirmed)"
-            )
+            desc = f"Exploit demonstration ({confirmed} confirmed, {len(exploit_results) - confirmed} unconfirmed)"
+            if has_webhooks:
+                desc += " with webhook effectiveness testing"
+            checks.append(desc)
 
     if not checks:
         checks.append("No checks were performed")
