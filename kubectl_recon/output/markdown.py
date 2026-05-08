@@ -852,7 +852,7 @@ def _format_appendix(checked_patterns=None, methodology=None, full_output=False,
 
     lines.append("### Disclaimer\n")
     lines.append(
-        "*This analysis is based on pod configuration data and cluster state. It may not represent the full security posture of the live environment. Runtime behavior analysis and CVE scanning require additional tools (Falco, Trivy, etc.). It is recommended to perform a comprehensive security audit on the live environment.*\n"
+        "*This assessment covers Kubernetes/OpenShift configuration, RBAC, network policies, pod security, operator exploitation, and persistence mechanisms. Exposed credentials and cloud service connections are identified but not validated against external services. Container image CVE scanning and runtime behavior monitoring require additional tools (Trivy, Falco).*\n"
     )
 
     return "\n".join(lines)
