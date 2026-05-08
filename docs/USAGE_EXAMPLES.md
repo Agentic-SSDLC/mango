@@ -82,6 +82,12 @@ oc recon -A --target-brief -o recon.txt
 
 # Full pentest workflow
 oc recon --operator target-operator --offline-only --verify --attack-paths --active-recon --format all -o pentest
+
+# Demonstrate operator exploitation (dry-run preview)
+oc recon --operator target-operator --prove-exploit --offline-only -o exploit-report --format all
+
+# Live exploit demonstration (creates and cleans up test CRs)
+oc recon --operator target-operator --prove-exploit --no-dry-run --offline-only -o exploit-report --format all
 ```
 
 ## CI/CD Integration

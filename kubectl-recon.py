@@ -138,6 +138,16 @@ Examples:
         help="Port scan scope for active recon: top1000 (default), full (all 65535, slow), none (skip).",
     )
     parser.add_argument(
+        "--prove-exploit",
+        action="store_true",
+        help="Safely demonstrate operator exploitation by creating test CRs. Requires --operator. Dry-run by default unless --no-dry-run is set.",
+    )
+    parser.add_argument(
+        "--no-dry-run",
+        action="store_true",
+        help="Run exploit demonstrations live (creates and cleans up test resources). Use with --prove-exploit.",
+    )
+    parser.add_argument(
         "--verify",
         action="store_true",
         help="Verify findings using safe runtime probes (oc auth can-i, pod spec checks). Tags each finding as CONFIRMED, POTENTIAL, or FALSE_POSITIVE.",
@@ -437,6 +447,31 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             if paths:
                 print(f"   🎯 {len(paths)} attack path(s) identified", file=sys.stderr)
 
+    # Exploit demonstration if requested
+    exploit_results = None
+    if hasattr(args, "prove_exploit") and args.prove_exploit:
+        from kubectl_recon.scanners.exploit_demo import run_exploit_demonstrations
+
+        dry_run = not getattr(args, "no_dry_run", False)
+        exploit_results = run_exploit_demonstrations(operator_info, dry_run=dry_run)
+        confirmed_exploits = sum(1 for r in exploit_results if r["success"])
+        if confirmed_exploits:
+            print(f"   🔴 {confirmed_exploits} exploit(s) CONFIRMED", file=sys.stderr)
+
+    # Generate hypotheses for the report
+    hypotheses = None
+    if any(all_pod_findings.values()):
+        from kubectl_recon.analysis.hypotheses import generate_hypotheses
+
+        json_data_for_hyp = (
+            json_data if (verified or paths) else convert_to_json(all_pod_findings, log_summary or "", namespace_info)
+        )
+        hypotheses = generate_hypotheses(
+            json_data_for_hyp.get("findings", []),
+            operator_info=operator_info,
+            attack_paths=paths,
+        )
+
     # AI-enhanced report if API key is available
     if api_key and not args.offline_only:
         print("\n🤖 Sending operator scan results to AI for enhanced analysis...", file=sys.stderr)
@@ -497,6 +532,8 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
                     full_output=args.full_output,
                     verified_findings=verified,
                     attack_paths=paths,
+                    exploit_results=exploit_results,
+                    hypotheses=hypotheses,
                 )
                 with open(args.output, "w") as f:
                     f.write(report)
@@ -615,6 +652,14 @@ def _run_offline_scan(
             print(target_brief_text)
             print("\n" + "-" * 70 + "\n")
 
+    # Generate hypotheses for the report
+    hypotheses = None
+    if pod_security_findings and any(pod_security_findings.values()):
+        from kubectl_recon.analysis.hypotheses import generate_hypotheses
+
+        json_data = convert_to_json(pod_security_findings, log_summary or "", ns_info)
+        hypotheses = generate_hypotheses(json_data.get("findings", []))
+
     # Save to file if requested
     if args.output:
         try:
@@ -627,6 +672,7 @@ def _run_offline_scan(
                 namespace_info=ns_info,
                 checked_patterns=checked_patterns if args.scan_logs else None,
                 full_output=args.full_output,
+                hypotheses=hypotheses,
             )
             with open(args.output, "w") as f:
                 f.write(report)

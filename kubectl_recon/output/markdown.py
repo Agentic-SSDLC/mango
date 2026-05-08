@@ -24,6 +24,8 @@ def format_full_report(
     full_output=False,
     checks_performed=None,
     active_recon_run=False,
+    exploit_results=None,
+    hypotheses=None,
 ):
     """Assemble a complete structured markdown report from scan results."""
     sections = []
@@ -55,6 +57,12 @@ def format_full_report(
     if attack_paths:
         sections.append(_format_attack_paths_section(attack_paths))
 
+    if exploit_results:
+        sections.append(_format_exploit_results_section(exploit_results))
+
+    if hypotheses:
+        sections.append(_format_hypotheses_section(hypotheses))
+
     if log_summary and "sensitive" in log_summary.lower():
         sections.append(_format_log_section(log_summary))
 
@@ -83,6 +91,7 @@ def format_full_report(
         verified_findings=verified_findings,
         attack_paths=attack_paths,
         active_recon_run=active_recon_run,
+        exploit_results=exploit_results,
     )
     sections.append(_format_appendix(checked_patterns, methodology))
 
@@ -310,6 +319,66 @@ def _format_attack_paths_section(attack_paths):
     return "\n".join(lines)
 
 
+def _format_exploit_results_section(exploit_results):
+    """Render exploit demonstration results."""
+    lines = []
+    lines.append("## Exploit Demonstration Results\n")
+
+    confirmed = [r for r in exploit_results if r["success"]]
+    unconfirmed = [r for r in exploit_results if not r["success"]]
+    dry_runs = [r for r in exploit_results if any("DRY RUN" in e for e in r.get("evidence", []))]
+
+    if dry_runs:
+        lines.append(f"*Dry-run mode: {len(dry_runs)} demonstration(s) previewed without creating resources.*\n")
+    if confirmed:
+        lines.append(f"**{len(confirmed)} CONFIRMED EXPLOITABLE** | {len(unconfirmed)} unconfirmed\n")
+    else:
+        lines.append(f"{len(exploit_results)} demonstration(s) run, {len(confirmed)} confirmed.\n")
+
+    for r in exploit_results:
+        status = (
+            "CONFIRMED"
+            if r["success"]
+            else "DRY RUN"
+            if any("DRY RUN" in e for e in r.get("evidence", []))
+            else "UNCONFIRMED"
+        )
+        lines.append(f"### {r.get('crd_kind', '?')}: {r['field_tested']}={r['field_value']}")
+        lines.append(f"**Status:** {status}  ")
+        lines.append(f"**Operator SA:** {r.get('operator_sa', '?')}  ")
+        lines.append(f"**Namespace:** {r.get('namespace', '?')}\n")
+
+        if r.get("chain"):
+            lines.append(f"**Chain:** {r['chain']}\n")
+
+        if r.get("evidence"):
+            lines.append("**Evidence:**\n")
+            for e in r["evidence"]:
+                lines.append(f"- {e}")
+            lines.append("")
+
+    return "\n".join(lines)
+
+
+def _format_hypotheses_section(hypotheses):
+    """Render investigation hypotheses for the report."""
+    lines = []
+    lines.append("## Investigation Hypotheses\n")
+    lines.append("The following attack scenarios were identified from scan findings, ranked by realistic impact.\n")
+
+    for h in hypotheses:
+        priority_label = {1: "INVESTIGATE FIRST", 2: "HIGH VALUE", 3: "WORTH TESTING"}.get(h["priority"], "REVIEW")
+        lines.append(f"### [{priority_label}] {h['name']}")
+        lines.append(f"**Impact:** {h['realistic_impact']}  ")
+        lines.append(f"**Why:** {h['description']}\n")
+        lines.append("**Recommended actions:**\n")
+        for i, action in enumerate(h["test_actions"], 1):
+            lines.append(f"{i}. {action}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
 def _format_log_section(log_summary):
     """Parse raw log summary into markdown."""
     lines = []
@@ -371,6 +440,7 @@ def _build_methodology(
     verified_findings=None,
     attack_paths=None,
     active_recon_run=False,
+    exploit_results=None,
 ):
     """Build a list of checks that were actually performed."""
     checks = []
@@ -415,6 +485,16 @@ def _build_methodology(
         checks.append(
             "Active reconnaissance (ephemeral pod deployment: metadata service probe, SA token test, egress test, kubelet API probe, cross-namespace access, TLS validation, plaintext service detection, undeclared port scan)"
         )
+
+    if exploit_results:
+        confirmed = sum(1 for r in exploit_results if r.get("success"))
+        dry_runs = sum(1 for r in exploit_results if any("DRY RUN" in e for e in r.get("evidence", [])))
+        if dry_runs:
+            checks.append(f"Exploit demonstration dry-run ({len(exploit_results)} tests previewed)")
+        else:
+            checks.append(
+                f"Exploit demonstration ({confirmed} confirmed, {len(exploit_results) - confirmed} unconfirmed)"
+            )
 
     if not checks:
         checks.append("No checks were performed")

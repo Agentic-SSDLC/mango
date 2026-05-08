@@ -265,6 +265,89 @@ class TestFormatWithAttackPaths:
         assert "## Attack Paths" not in report
 
 
+class TestFormatExploitResults:
+    def test_exploit_results_in_report(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": ["🚨 ns/pod: PRIVILEGED container"], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        exploit_results = [
+            {
+                "success": True,
+                "test_cr_name": "recon-test-privileged",
+                "field_tested": "privileged",
+                "field_value": True,
+                "crd_kind": "VulnApp",
+                "namespace": "vuln-workloads",
+                "operator_sa": "vuln-operator-sa",
+                "evidence": ["CREATED: VulnApp/recon-test-privileged", "CONFIRMED: Pod is PRIVILEGED"],
+                "chain": "Created VulnApp -> operator created privileged pod -> CONFIRMED",
+                "cleanup_status": "cleaned",
+            }
+        ]
+        report = format_full_report(scan_metadata={}, pod_security_findings=findings, exploit_results=exploit_results)
+        assert "## Exploit Demonstration Results" in report
+        assert "CONFIRMED" in report
+        assert "VulnApp" in report
+        assert "privileged" in report
+
+    def test_dry_run_exploit_results(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        exploit_results = [
+            {
+                "success": False,
+                "test_cr_name": "recon-test-image",
+                "field_tested": "image",
+                "field_value": "alpine:latest",
+                "crd_kind": "VulnApp",
+                "namespace": "vuln-workloads",
+                "operator_sa": "vuln-operator-sa",
+                "evidence": ["DRY RUN: Would create VulnApp"],
+                "chain": "[DRY RUN] Create VulnApp with image=alpine:latest",
+                "cleanup_status": "not started",
+            }
+        ]
+        report = format_full_report(scan_metadata={}, pod_security_findings=findings, exploit_results=exploit_results)
+        assert "DRY RUN" in report
+
+    def test_no_exploit_results_when_none(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        report = format_full_report(scan_metadata={}, pod_security_findings=findings, exploit_results=None)
+        assert "## Exploit Demonstration Results" not in report
+
+
+class TestFormatHypothesesInReport:
+    def test_hypotheses_in_report(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": ["🚨 ns/pod: PRIVILEGED container"], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        hypotheses = [
+            {
+                "id": "H-003",
+                "name": "Container Escape to Node",
+                "description": "A privileged container can escape to the node.",
+                "realistic_impact": "CRITICAL -- full node compromise",
+                "test_actions": ["Call verify()", "Check if pod is exposed"],
+                "priority": 1,
+                "triggered_by": ["K8S-SEC-001", "K8S-SEC-006"],
+            }
+        ]
+        report = format_full_report(scan_metadata={}, pod_security_findings=findings, hypotheses=hypotheses)
+        assert "## Investigation Hypotheses" in report
+        assert "Container Escape to Node" in report
+        assert "INVESTIGATE FIRST" in report
+
+    def test_no_hypotheses_when_none(self):
+        from kubectl_recon.output.markdown import format_full_report
+
+        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        report = format_full_report(scan_metadata={}, pod_security_findings=findings, hypotheses=None)
+        assert "## Investigation Hypotheses" not in report
+
+
 class TestFormatLogSection:
     def test_log_section_with_sensitive_patterns(self):
         from kubectl_recon.output.markdown import format_full_report
