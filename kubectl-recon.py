@@ -160,6 +160,11 @@ Examples:
         help="Test whether compromised operator SAs can establish persistent access (RBAC backdoors, webhook injection, subscription tampering, hostPath persistence).",
     )
     parser.add_argument(
+        "--auto-engage",
+        action="store_true",
+        help="Run the full pentest workflow autonomously: scan, verify, attack-paths, prove-exploit, test-persistence, report. Requires --operator.",
+    )
+    parser.add_argument(
         "--baseline",
         metavar="PREVIOUS.json",
         help="Compare current scan against a previous JSON scan result. Shows fixed, new, and unchanged findings.",
@@ -663,7 +668,9 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
 
         eng = args._engagement
         eng.add_findings(all_pod_findings)
-        eng.add_evidence(get_collector().to_list())
+        new_evidence = get_collector().to_list()
+        eng.track_evidence_transitions(new_evidence)
+        eng.add_evidence(new_evidence)
         if paths:
             eng.add_attack_paths(paths)
         if hypotheses:
@@ -1287,6 +1294,24 @@ def main():
     # Set scan flags from enabled checks for downstream compatibility
     args.scan_pods = "pods" in args._enabled_checks
     args.scan_logs = "logs" in args._enabled_checks
+
+    if getattr(args, "auto_engage", False):
+        if not args.operator:
+            print("❌ Error: --auto-engage requires --operator", file=sys.stderr)
+            sys.exit(1)
+        args.verify = True
+        args.attack_paths = True
+        args.prove_exploit = True
+        args.test_persistence = True
+        args.save_engagement = True
+        if not args.output:
+            args.output = f"engagement-{args.operator}"
+        if not args.format:
+            args.format = "all"
+        print(
+            "🤖 Auto-engage mode: scan → verify → attack-paths → prove-exploit → test-persistence → report",
+            file=sys.stderr,
+        )
 
     config = load_config(args.config)
     model = args.model or config.get("model") or DEFAULT_MODEL
