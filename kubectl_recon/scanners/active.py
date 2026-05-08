@@ -477,15 +477,23 @@ def run_active_recon(
             [
                 "sh",
                 "-c",
-                'for d in /etc/cron.d /etc/cron.daily /etc/sudoers.d /root/.ssh /var/spool/cron /etc/systemd/system; do test -w "$d" 2>/dev/null && echo "WRITABLE:$d"; done',
+                'for f in /etc/passwd /etc/shadow /etc/group /etc/sudoers; do test -w "$f" 2>/dev/null && echo "WRITABLE:$f"; done; for d in /etc/cron.d /etc/cron.daily /etc/sudoers.d /root/.ssh /var/spool/cron /etc/systemd/system; do test -w "$d" 2>/dev/null && echo "WRITABLE:$d"; done',
             ],
             timeout=5,
         )
         if rc == 0 and out and "WRITABLE:" in out:
             writable = [line.split("WRITABLE:")[1] for line in out.strip().splitlines() if "WRITABLE:" in line]
-            if writable:
+            privesc_files = [w for w in writable if w in ("/etc/passwd", "/etc/shadow", "/etc/group", "/etc/sudoers")]
+            persist_dirs = [w for w in writable if w not in privesc_files]
+            if privesc_files:
+                findings["CRITICAL"].append(
+                    f"🚨 {ns}/{pod_name}: Writable auth files: {', '.join(privesc_files)} "
+                    f"-- add root user without password [K8S-SEC-062]"
+                )
+            if persist_dirs:
                 findings["HIGH"].append(
-                    f"⚠️  {ns}/{pod_name}: Writable sensitive paths: {', '.join(writable)} -- persistence possible [K8S-SEC-062]"
+                    f"⚠️  {ns}/{pod_name}: Writable sensitive paths: {', '.join(persist_dirs)} "
+                    f"-- persistence possible [K8S-SEC-062]"
                 )
 
         print("   [15/23] Checking for container runtime sockets...", file=sys.stderr)

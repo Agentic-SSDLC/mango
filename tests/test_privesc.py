@@ -166,6 +166,24 @@ class TestPrivescEdgeCases:
         high = " ".join(findings.get("HIGH", []))
         assert "SUID" in high and "find" in high
 
+    def test_writable_passwd_critical(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "WRITABLE:" in cmd_str:
+                return 0, "WRITABLE:/etc/passwd\nWRITABLE:/etc/shadow\n"
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        crit = " ".join(findings.get("CRITICAL", []))
+        assert "/etc/passwd" in crit and "root user" in crit.lower()
+
     def test_writable_cron_detected(self, mock_cluster):
         from unittest.mock import patch
 
