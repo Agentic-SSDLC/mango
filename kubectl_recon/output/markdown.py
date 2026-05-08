@@ -30,7 +30,20 @@ def format_full_report(
     persistence_results=None,
     remediation_results=None,
 ):
-    """Assemble a complete structured markdown report from scan results."""
+    """Assemble a complete structured markdown report from scan results.
+
+    Report structure follows PTES (Penetration Testing Execution Standard):
+    1. Metadata
+    2. Scope & Methodology (up front, not in appendix)
+    3. Executive Summary (leadership-readable)
+    4. Operator Profile (if operator scan)
+    5. Detailed Findings (engineering-level)
+    6. Remediation Roadmap (prioritized fixes)
+    7. Attack Paths / Exploit Results / Persistence Results
+    8. Hypotheses / Target Brief
+    9. Evidence Trail / Investigation Trail
+    10. Appendix
+    """
     sections = []
 
     sections.append("# Security Audit Report\n")
@@ -45,14 +58,33 @@ def format_full_report(
         scan_metadata.setdefault("args", "")
         sections.append(format_metadata_header(scan_metadata))
 
+    # Scope & Methodology up front (PTES standard)
+    methodology = _build_methodology(
+        pod_security_findings=pod_security_findings,
+        log_summary=log_summary,
+        event_summary=event_summary,
+        operator_info=operator_info,
+        target_brief_recon=target_brief_recon,
+        verified_findings=verified_findings,
+        attack_paths=attack_paths,
+        active_recon_run=active_recon_run,
+        exploit_results=exploit_results,
+        persistence_results=persistence_results,
+        remediation_results=remediation_results,
+    )
+    sections.append(_format_scope_and_methodology(scan_metadata or {}, methodology))
+
     if operator_info:
         from kubectl_recon.scanners.operator import format_operator_report
 
         sections.append(format_operator_report(operator_info, full_output=full_output, markdown=True))
 
     structured = _structure_findings(pod_security_findings, log_summary)
-    sections.append(_format_executive_summary(structured, log_summary, event_summary))
+    sections.append(_format_executive_summary(structured, log_summary, event_summary, operator_info=operator_info))
     sections.append(_format_findings_section(structured, full_output))
+
+    # Remediation roadmap (prioritized fixes for engineering)
+    sections.append(_format_remediation_roadmap(structured))
 
     if verified_findings:
         sections.append(_format_verification_section(verified_findings))
@@ -62,6 +94,9 @@ def format_full_report(
 
     if exploit_results:
         sections.append(_format_exploit_results_section(exploit_results))
+
+    if persistence_results:
+        sections.append(_format_persistence_section(persistence_results))
 
     if hypotheses:
         sections.append(_format_hypotheses_section(hypotheses))
@@ -85,9 +120,6 @@ def format_full_report(
             )
         )
 
-    if persistence_results:
-        sections.append(_format_persistence_section(persistence_results))
-
     if remediation_results:
         sections.append(_format_remediation_section(remediation_results))
 
@@ -101,20 +133,7 @@ def format_full_report(
     if engagement:
         sections.append(engagement.format_investigation_trail())
 
-    methodology = _build_methodology(
-        pod_security_findings=pod_security_findings,
-        log_summary=log_summary,
-        event_summary=event_summary,
-        operator_info=operator_info,
-        target_brief_recon=target_brief_recon,
-        verified_findings=verified_findings,
-        attack_paths=attack_paths,
-        active_recon_run=active_recon_run,
-        exploit_results=exploit_results,
-        persistence_results=persistence_results,
-        remediation_results=remediation_results,
-    )
-    sections.append(_format_appendix(checked_patterns, methodology))
+    sections.append(_format_appendix(checked_patterns, methodology, full_output=full_output, structured=structured))
 
     return "\n".join(sections)
 
@@ -155,7 +174,94 @@ def _structure_findings(pod_security_findings, log_summary=""):
     return dict(grouped)
 
 
-def _format_executive_summary(structured, log_summary="", event_summary=""):
+def _format_scope_and_methodology(scan_metadata, methodology):
+    """Render scope and methodology section (PTES Section 2 — up front, not appendix)."""
+    lines = []
+    lines.append("## Scope & Methodology\n")
+
+    scope = scan_metadata.get("scope", "unknown")
+    platform = scan_metadata.get("platform", "Kubernetes")
+    platform_version = scan_metadata.get("platform_version", scan_metadata.get("k8s_version", "unknown"))
+    managed_note = scan_metadata.get("managed_platform_note", "")
+
+    lines.append("### Scope\n")
+    lines.append(f"**Target:** {scope}  ")
+    lines.append(f"**Platform:** {platform} {platform_version}  ")
+    lines.append(f"**Nodes:** {scan_metadata.get('node_count', 'unknown')}  ")
+    if managed_note:
+        lines.append(f"**Note:** {managed_note}  ")
+    lines.append("")
+
+    lines.append("### Checks Performed\n")
+    if methodology:
+        for check in methodology:
+            lines.append(f"- {check}")
+    lines.append("")
+
+    not_tested = [
+        "Container image CVE scanning (requires Trivy/Grype)",
+        "Runtime behavior monitoring (requires Falco/auditd)",
+        "Service mesh sidecar bypass testing",
+        "mTLS enforcement verification",
+    ]
+    lines.append("### Not Tested\n")
+    lines.append("The following areas require external tools or manual testing:\n")
+    for item in not_tested:
+        lines.append(f"- {item}")
+    lines.append("")
+
+    return "\n".join(lines)
+
+
+def _format_remediation_roadmap(structured):
+    """Group findings into a prioritized remediation roadmap for engineering."""
+    lines = []
+    lines.append("## Remediation Roadmap\n")
+
+    immediate = []
+    short_term = []
+    medium_term = []
+
+    for rule_id, group in structured.items():
+        details = FINDING_DETAILS.get(rule_id, {})
+        title = details.get("title", SARIF_RULE_NAMES.get(rule_id, rule_id))
+        remediation = details.get("remediation", "")
+        count = len(group["resources"])
+        entry = f"**{title}** — {remediation[:120]} [{rule_id}] ({count} resource(s))"
+
+        if group["severity"] == "CRITICAL":
+            immediate.append(entry)
+        elif group["severity"] == "HIGH":
+            short_term.append(entry)
+        elif group["severity"] in ("MEDIUM", "LOW"):
+            medium_term.append(entry)
+
+    if not immediate and not short_term and not medium_term:
+        lines.append("No findings requiring remediation.\n")
+        return "\n".join(lines)
+
+    if immediate:
+        lines.append("### Immediate (Critical Risk)\n")
+        for i, entry in enumerate(immediate, 1):
+            lines.append(f"{i}. {entry}")
+        lines.append("")
+
+    if short_term:
+        lines.append("### Short-Term (High Risk)\n")
+        for i, entry in enumerate(short_term, 1):
+            lines.append(f"{i}. {entry}")
+        lines.append("")
+
+    if medium_term:
+        lines.append("### Medium-Term (Hardening)\n")
+        for i, entry in enumerate(medium_term, 1):
+            lines.append(f"{i}. {entry}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+def _format_executive_summary(structured, log_summary="", event_summary="", operator_info=None):
     """Generate a narrative executive summary from structured findings."""
     lines = []
     lines.append("## Executive Summary\n")
@@ -167,19 +273,23 @@ def _format_executive_summary(structured, log_summary="", event_summary=""):
     total = sum(severity_counts.values())
     critical = severity_counts.get("CRITICAL", 0)
     high = severity_counts.get("HIGH", 0)
-    medium = severity_counts.get("MEDIUM", 0)
-    low = severity_counts.get("LOW", 0)
 
     if critical > 0:
         risk_level = "Critical"
     elif high > 0:
         risk_level = "High"
-    elif medium > 0:
+    elif severity_counts.get("MEDIUM", 0) > 0:
         risk_level = "Moderate"
     else:
         risk_level = "Low"
 
     lines.append(f"**Overall Risk Level: {risk_level}**\n")
+
+    # Business risk context from operator profile
+    profile = (operator_info or {}).get("operator_profile", {})
+    if profile.get("business_impact"):
+        lines.append(f"**Business Impact:** {profile['business_impact']}\n")
+
     lines.append(f"The security scan identified **{total} findings** across the target environment:\n")
     lines.append("| Severity | Count |")
     lines.append("|----------|-------|")
@@ -711,19 +821,27 @@ def _build_methodology(
     return checks
 
 
-def _format_appendix(checked_patterns=None, methodology=None):
-    """Render appendix with methodology and checks performed."""
+def _format_appendix(checked_patterns=None, methodology=None, full_output=False, structured=None):
+    """Render appendix with optional posture summary and log scan coverage."""
     lines = []
     lines.append("## Appendix\n")
-    lines.append("### Methodology\n")
-    lines.append(
-        "This analysis was performed using kubectl-recon, an automated OpenShift/Kubernetes security scanner. The following checks were performed:\n"
-    )
 
-    if methodology:
-        for check in methodology:
-            lines.append(f"- {check}")
-    lines.append("")
+    if full_output and structured is not None:
+        lines.append("### Security Posture Summary\n")
+        lines.append("| Check Category | Result |")
+        lines.append("|----------------|--------|")
+        sev_by_category = defaultdict(lambda: {"total": 0, "detail": ""})
+        for rule_id, group in structured.items():
+            cat = SARIF_RULE_NAMES.get(rule_id, rule_id)
+            count = len(group["resources"])
+            sev_by_category[cat]["total"] += count
+            sev_by_category[cat]["detail"] = group["severity"]
+        if sev_by_category:
+            for cat, info in sorted(sev_by_category.items()):
+                lines.append(f"| {cat} | {info['total']} finding(s) ({info['detail']}) |")
+        else:
+            lines.append("| All checks | No findings |")
+        lines.append("")
 
     if checked_patterns:
         lines.append("### Log Scan Coverage\n")

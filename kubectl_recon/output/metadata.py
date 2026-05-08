@@ -31,6 +31,7 @@ def collect_scan_metadata(args, scan_start):
 
     metadata["platform"] = "Kubernetes"
     metadata["platform_version"] = metadata["k8s_version"]
+    metadata["managed_platform_note"] = ""
     try:
         from kubectl_recon.client import get_single_json
 
@@ -39,6 +40,32 @@ def collect_scan_metadata(args, scan_start):
         if ocp_version:
             metadata["platform"] = "OpenShift"
             metadata["platform_version"] = ocp_version
+
+            infra = get_single_json("infrastructure", "cluster")
+            infra_status = infra.get("status", {})
+            platform_type = infra_status.get("platformStatus", {}).get("type", "")
+            control_plane = infra_status.get("controlPlaneTopology", "")
+            etcd_domain = infra_status.get("etcdDiscoveryDomain", "")
+
+            is_rosa = platform_type == "AWS" and ("rosa" in etcd_domain.lower() or control_plane == "External")
+            is_aro = platform_type == "Azure" and control_plane == "External"
+
+            if is_rosa:
+                metadata["platform"] = "OpenShift (ROSA)"
+                metadata["managed_platform_note"] = "Managed control plane (AWS) — API server and etcd are not in scope"
+            elif is_aro:
+                metadata["platform"] = "OpenShift (ARO)"
+                metadata["managed_platform_note"] = (
+                    "Managed control plane (Azure) — API server and etcd are not in scope"
+                )
+            elif platform_type == "AWS":
+                metadata["platform"] = "OpenShift on AWS"
+            elif platform_type == "Azure":
+                metadata["platform"] = "OpenShift on Azure"
+            elif platform_type == "GCP":
+                metadata["platform"] = "OpenShift on GCP"
+            elif platform_type:
+                metadata["platform"] = f"OpenShift on {platform_type}"
     except Exception:
         pass
 

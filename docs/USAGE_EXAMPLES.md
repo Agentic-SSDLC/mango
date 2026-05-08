@@ -95,6 +95,15 @@ oc recon --operator target-operator --test-persistence --offline-only -o persist
 # Compare against a previous scan (what got fixed?)
 oc recon -n production --offline-only --baseline previous-scan.json -o delta-report --format all
 
+# Quick recon — just show me the attack surface (seconds, not minutes)
+oc recon --operator target-operator --quick
+
+# Full passive assessment — everything except active/exploit testing
+oc recon --operator target-operator --full -o report
+
+# Exploitation testing — prove it's exploitable and persistent
+oc recon --operator target-operator --exploit --offline-only -o exploit-report --format all
+
 # Full autonomous pentest workflow (scan + verify + exploit + persistence + report)
 oc recon --operator target-operator --auto-engage -o engagement --format all
 ```

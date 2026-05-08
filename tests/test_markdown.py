@@ -96,7 +96,7 @@ class TestFormatFullReport:
             pod_security_findings=findings,
         )
         assert "## Appendix" in report
-        assert "### Methodology" in report
+        assert "### Checks Performed" in report
         assert "### Disclaimer" in report
 
     def test_includes_metadata_table(self, mock_cluster):
@@ -588,7 +588,7 @@ class TestFormatEmptyEverything:
             scan_metadata={},
             pod_security_findings=findings,
         )
-        assert "### Methodology" in report
+        assert "### Checks Performed" in report
         assert "No checks were performed" in report
 
     def test_none_findings_handled(self):

@@ -160,9 +160,24 @@ Examples:
         help="Test whether compromised operator SAs can establish persistent access (RBAC backdoors, webhook injection, subscription tampering, hostPath persistence).",
     )
     parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="Quick recon mode: fast attack surface enumeration with testing guidance. Equivalent to --checks recon --offline-only --target-brief.",
+    )
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="Full passive assessment: verify, attack-paths, target-brief, all formats. Equivalent to --verify --attack-paths --target-brief --format all.",
+    )
+    parser.add_argument(
+        "--exploit",
+        action="store_true",
+        help="Exploitation testing: prove-exploit and test-persistence. Requires --operator.",
+    )
+    parser.add_argument(
         "--auto-engage",
         action="store_true",
-        help="Run the full pentest workflow autonomously: scan, verify, attack-paths, prove-exploit, test-persistence, report. Requires --operator.",
+        help="Full autonomous pentest workflow: scan, verify, attack-paths, prove-exploit, test-persistence, target-brief, report. Requires --operator.",
     )
     parser.add_argument(
         "--baseline",
@@ -1295,6 +1310,28 @@ def main():
     args.scan_pods = "pods" in args._enabled_checks
     args.scan_logs = "logs" in args._enabled_checks
 
+    if getattr(args, "quick", False):
+        args.checks = "recon"
+        args.offline_only = True
+        args.target_brief = True
+        print("⚡ Quick recon mode: attack surface enumeration with testing guidance", file=sys.stderr)
+
+    if getattr(args, "full", False):
+        args.verify = True
+        args.attack_paths = True
+        args.target_brief = True
+        if not args.format:
+            args.format = "all"
+        print("📋 Full assessment mode: verify + attack-paths + target-brief", file=sys.stderr)
+
+    if getattr(args, "exploit", False):
+        if not args.operator:
+            print("❌ Error: --exploit requires --operator", file=sys.stderr)
+            sys.exit(1)
+        args.prove_exploit = True
+        args.test_persistence = True
+        print("💥 Exploit mode: prove-exploit + test-persistence", file=sys.stderr)
+
     if getattr(args, "auto_engage", False):
         if not args.operator:
             print("❌ Error: --auto-engage requires --operator", file=sys.stderr)
@@ -1303,6 +1340,7 @@ def main():
         args.attack_paths = True
         args.prove_exploit = True
         args.test_persistence = True
+        args.target_brief = True
         args.save_engagement = True
         if not args.output:
             args.output = f"engagement-{args.operator}"
