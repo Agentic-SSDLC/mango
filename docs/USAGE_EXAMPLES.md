@@ -88,6 +88,12 @@ oc recon --operator target-operator --prove-exploit --offline-only -o exploit-re
 
 # Live exploit demonstration (creates and cleans up test CRs)
 oc recon --operator target-operator --prove-exploit --no-dry-run --offline-only -o exploit-report --format all
+
+# Test persistence mechanisms (can the attacker stay?)
+oc recon --operator target-operator --test-persistence --offline-only -o persist-report --format all
+
+# Compare against a previous scan (what got fixed?)
+oc recon -n production --offline-only --baseline previous-scan.json -o delta-report --format all
 ```
 
 ## Multi-Session Engagements

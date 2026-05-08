@@ -155,6 +155,16 @@ Examples:
         help="Run exploit demonstrations live (creates and cleans up test resources). Use with --prove-exploit.",
     )
     parser.add_argument(
+        "--test-persistence",
+        action="store_true",
+        help="Test whether compromised operator SAs can establish persistent access (RBAC backdoors, webhook injection, subscription tampering, hostPath persistence).",
+    )
+    parser.add_argument(
+        "--baseline",
+        metavar="PREVIOUS.json",
+        help="Compare current scan against a previous JSON scan result. Shows fixed, new, and unchanged findings.",
+    )
+    parser.add_argument(
         "--save-engagement",
         action="store_true",
         help="Save scan results, evidence, and investigation state to .recon-engagement/ for multi-session pentesting.",
@@ -500,6 +510,15 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
         if webhook_bypasses:
             print(f"   ⚠️  {webhook_bypasses} webhook bypass(es) -- fields not blocked", file=sys.stderr)
 
+    # Persistence mechanism testing if requested
+    persistence_results = None
+    if hasattr(args, "test_persistence") and args.test_persistence and operator_info:
+        from kubectl_recon.scanners.persistence import test_persistence_mechanisms
+
+        persistence_results = test_persistence_mechanisms(operator_info, dry_run=not getattr(args, "no_dry_run", False))
+        for sev in all_pod_findings:
+            all_pod_findings[sev].extend(persistence_results.get("findings", {}).get(sev, []))
+
     # Generate hypotheses for the report
     hypotheses = None
     if any(all_pod_findings.values()):
@@ -599,6 +618,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
                     attack_paths=paths,
                     exploit_results=exploit_results,
                     hypotheses=hypotheses,
+                    persistence_results=persistence_results,
                 )
                 with open(args.output, "w") as f:
                     f.write(report)

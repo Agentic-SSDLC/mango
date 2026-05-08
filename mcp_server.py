@@ -1299,5 +1299,45 @@ def verify(
     return _make_envelope("verify", data, metadata, warnings)
 
 
+@mcp.tool()
+def test_persistence(
+    operator_name: str,
+    dry_run: bool = True,
+) -> str:
+    """Test whether compromised operator SAs can establish persistent cluster access.
+
+    Checks four persistence mechanisms: RBAC backdoors (ClusterRoleBinding creation),
+    webhook injection (ValidatingWebhook/MutatingWebhook creation), OLM subscription
+    tampering, and hostPath persistence (writable host mounts).
+
+    All checks use auth-can-i (safe, read-only) by default. Use after prove_exploit()
+    to answer "can the attacker STAY?" after initial exploitation.
+    """
+    metadata = _collect_metadata(None, False)
+    warnings = []
+
+    operator_info = discover_operator(operator_name)
+    rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
+    operator_info["rbac"] = rbac
+    csv_data = get_csv_data(operator_name, None)
+    operator_info["crds_owned"] = discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
+    operator_info["all_namespaces"] = [operator_info["namespace"]]
+    operand_ns = discover_operand_namespaces(operator_info["crds_owned"], operator_info["namespace"])
+    operator_info["all_namespaces"].extend(operand_ns)
+
+    from kubectl_recon.scanners.persistence import test_persistence_mechanisms
+
+    results = test_persistence_mechanisms(operator_info, dry_run=dry_run)
+
+    s = results["summary"]
+    if s["persistence_possible"]:
+        warnings.append(
+            f"{s['persistence_possible']} persistence mechanism(s) available — attacker can maintain access"
+        )
+
+    metadata["scope"] = f"operator: {operator_name}"
+    return _make_envelope("test_persistence", results, metadata, warnings)
+
+
 if __name__ == "__main__":
     mcp.run(transport="stdio")

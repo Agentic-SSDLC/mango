@@ -351,6 +351,30 @@ FINDING_DETAILS = {
         "attack": "1. Pod references 'db:5432' by short name\n2. Service 'db' exists in the namespace currently\n3. Attacker with service create/delete permissions replaces the service with one pointing to attacker-controlled endpoint\n4. Traffic is redirected to attacker's database proxy",
         "remediation": "Use FQDN for all service references to ensure traffic always reaches the intended service regardless of namespace context.",
     },
+    "K8S-SEC-056": {
+        "title": "RBAC Persistence",
+        "description": "Service account can create ClusterRoleBindings, enabling persistent cluster-admin access that survives pod restart, operator uninstall, and namespace cleanup.",
+        "attack": "1. Compromise operator pod or extract SA token\n2. Create ClusterRoleBinding granting cluster-admin to attacker-controlled SA\n3. Access persists independently of compromised operator\n4. Survives pod deletion, operator reinstall, and RBAC policy changes",
+        "remediation": "Remove 'create' and 'bind' verbs on ClusterRoleBindings and ClusterRoles from the operator SA's role. Use namespace-scoped RoleBindings where possible.",
+    },
+    "K8S-SEC-057": {
+        "title": "Webhook Injection",
+        "description": "Service account can create ValidatingWebhookConfigurations or MutatingWebhookConfigurations. An attacker can register webhooks to intercept or modify all future resource creation cluster-wide.",
+        "attack": "1. Compromise SA with webhook creation permissions\n2. Register MutatingWebhookConfiguration targeting all pod creation\n3. Webhook injects sidecar container into every new pod cluster-wide\n4. All workloads compromised on next deployment — persistent supply chain attack",
+        "remediation": "Remove 'create' and 'update' verbs on validatingwebhookconfigurations and mutatingwebhookconfigurations from the SA's role.",
+    },
+    "K8S-SEC-058": {
+        "title": "Subscription Tampering",
+        "description": "Service account can modify OLM Subscriptions. An attacker can change the operator's subscription to point to a malicious catalog source, auto-deploying a backdoored operator version on next update.",
+        "attack": "1. Compromise SA with subscription update permissions\n2. Modify operator Subscription to use attacker-controlled catalog source\n3. On next operator update cycle, OLM installs backdoored operator version\n4. Backdoor persists through legitimate operator update channels",
+        "remediation": "Restrict subscription modification to OLM service accounts only. Remove 'update' and 'patch' verbs on subscriptions.operators.coreos.com from operator SAs.",
+    },
+    "K8S-SEC-059": {
+        "title": "HostPath Persistence",
+        "description": "Operator creates pods with writable hostPath mounts to sensitive directories (/, /etc, /root, /var). An attacker can write persistent backdoors to the node filesystem that survive container restart.",
+        "attack": "1. Gain access to pod with writable hostPath mount to /\n2. Write cron job to /etc/cron.d/ for periodic reverse shell\n3. Add SSH authorized key to /root/.ssh/authorized_keys\n4. Install systemd service for persistent access\n5. Backdoor persists across container restarts and node reboots",
+        "remediation": "Remove writable hostPath mounts or set readOnly: true. Use emptyDir or PersistentVolumeClaim instead of hostPath for data storage.",
+    },
     "K8S-SEC-999": {
         "title": "Unclassified Finding",
         "description": "This finding does not match a known rule pattern. Review the finding message for details.",
