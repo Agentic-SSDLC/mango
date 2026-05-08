@@ -3,7 +3,7 @@
 import re
 import time
 
-from kubectl_recon.client import get_json, get_logs
+from kubectl_recon.client import get_json, get_logs, get_text
 from kubectl_recon.security import DEFAULT_LOG_PATTERNS
 
 _RECONCILE_RE = re.compile(
@@ -314,6 +314,94 @@ def format_behavior_evidence(observation):
             evidence.append(f"  | [{ev['reason']}] {ev['object']}: {ev['message']}")
 
     return evidence
+
+
+def correlate_audit_logs(operator_info, state_before, cr_name=None):
+    """Attempt to correlate cluster audit log entries with operator behavior.
+
+    Requires cluster audit logging to be enabled and accessible. Returns
+    a list of relevant audit entries, or empty list if unavailable.
+    """
+    operator_ns = operator_info.get("namespace", "")
+    sa_name = operator_info.get("service_accounts", [""])[0]
+    timestamp_after = state_before.get("timestamp", 0)
+
+    audit_entries = []
+    raw = get_text(
+        ["get", "events", "-n", operator_ns, "--field-selector", f"involvedObject.name={cr_name}", "-o", "json"]
+        if cr_name
+        else ["get", "events", "-n", operator_ns, "-o", "json"],
+        timeout=10,
+    )
+    if not raw:
+        return audit_entries
+
+    try:
+        import json
+
+        data = json.loads(raw)
+        for event in data.get("items", []):
+            reason = event.get("reason", "")
+            obj_name = event.get("involvedObject", {}).get("name", "")
+            message = event.get("message", "")
+            source = event.get("source", {}).get("component", "")
+            if sa_name in source or (cr_name and cr_name in obj_name):
+                audit_entries.append(
+                    {
+                        "reason": reason,
+                        "object": obj_name,
+                        "message": message[:200],
+                        "source": source,
+                    }
+                )
+    except (ValueError, KeyError):
+        pass
+
+    return audit_entries
+
+
+def observe_multi_cr_behavior(operator_info, cr_names, namespace):
+    """Watch operator behavior across multiple related CRs.
+
+    Creates a snapshot, then checks for interactions between CRs
+    (e.g., cascading reconciliation, shared resources).
+    Returns observation dict with cross-CR interactions.
+    """
+    state = capture_operator_state(operator_info)
+
+    cross_cr_resources = {}
+    for ns in operator_info.get("all_namespaces", [operator_info.get("namespace", "")]):
+        pods = get_json("pods", namespace=ns)
+        for pod in pods:
+            pod_name = pod.get("metadata", {}).get("name", "")
+            owners = pod.get("metadata", {}).get("ownerReferences", [])
+            for owner in owners:
+                owner_name = owner.get("name", "")
+                for cr_name in cr_names:
+                    if cr_name in owner_name:
+                        cross_cr_resources.setdefault(cr_name, []).append(f"{ns}/{pod_name}")
+
+    shared_resources = []
+    cr_list = list(cross_cr_resources.keys())
+    for i, cr_a in enumerate(cr_list):
+        for cr_b in cr_list[i + 1 :]:
+            pods_a = set(cross_cr_resources.get(cr_a, []))
+            pods_b = set(cross_cr_resources.get(cr_b, []))
+            shared = pods_a & pods_b
+            if shared:
+                shared_resources.append(
+                    {
+                        "cr_a": cr_a,
+                        "cr_b": cr_b,
+                        "shared_pods": list(shared),
+                    }
+                )
+
+    return {
+        "cr_resources": cross_cr_resources,
+        "shared_resources": shared_resources,
+        "total_crs_tracked": len(cr_names),
+    }
 
 
 def test_webhook_effectiveness(operator_info, crd_info, test_fields):

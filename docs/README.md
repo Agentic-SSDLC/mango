@@ -22,6 +22,7 @@ oc recon -n production --active-recon                # active recon
 oc recon -n production --verify --attack-paths       # agentic analysis
 oc recon -n production --save-engagement --resume    # multi-session engagement
 oc recon --operator NAME --test-persistence          # persistence testing
+oc recon --operator NAME --auto-engage               # full autonomous pentest
 oc recon -n production --target-brief -o recon.md           # pentest recon
 oc recon -n production --fail-on CRITICAL            # pipeline gate
 oc recon -n production --format json | jq .summary   # JSON to stdout

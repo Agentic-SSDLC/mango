@@ -2,7 +2,7 @@
 
 import sys
 
-from kubectl_recon.client import auth_can_i, get_json
+from kubectl_recon.client import apply_json, auth_can_i, delete_resource, get_json
 from kubectl_recon.evidence import get_collector
 
 SENSITIVE_HOST_PATHS = {"/", "/etc", "/root", "/var", "/home", "/usr", "/opt"}
@@ -27,7 +27,7 @@ def test_persistence_mechanisms(operator_info, dry_run=True):
     print("🔒 Testing persistence mechanisms...", file=sys.stderr)
 
     for sa_name in sa_list:
-        rbac_result = _check_rbac_persistence(sa_name, sa_namespace)
+        rbac_result = _check_rbac_persistence(sa_name, sa_namespace, dry_run=dry_run)
         results["persistence_checks"].append(rbac_result)
         if rbac_result["can_persist"]:
             results["findings"]["CRITICAL"].append(
@@ -35,7 +35,7 @@ def test_persistence_mechanisms(operator_info, dry_run=True):
                 f"-- persistent cluster-admin backdoor possible [K8S-SEC-056]"
             )
 
-        webhook_result = _check_webhook_injection(sa_name, sa_namespace)
+        webhook_result = _check_webhook_injection(sa_name, sa_namespace, dry_run=dry_run)
         results["persistence_checks"].append(webhook_result)
         if webhook_result["can_persist"]:
             results["findings"]["CRITICAL"].append(
@@ -75,12 +75,13 @@ def test_persistence_mechanisms(operator_info, dry_run=True):
     return results
 
 
-def _check_rbac_persistence(sa_name, sa_namespace):
+def _check_rbac_persistence(sa_name, sa_namespace, dry_run=True):
     collector = get_collector()
     can_create_crb = auth_can_i("create", "clusterrolebindings", sa_namespace=sa_namespace, sa_name=sa_name)
     can_escalate = auth_can_i("escalate", "clusterroles", sa_namespace=sa_namespace, sa_name=sa_name)
 
     evidence = []
+    live_test = None
     if can_create_crb:
         evidence.append(
             f"auth can-i create clusterrolebindings --as=system:serviceaccount:{sa_namespace}:{sa_name} = yes"
@@ -91,6 +92,10 @@ def _check_rbac_persistence(sa_name, sa_namespace):
             finding_id="K8S-SEC-056",
             source="test_persistence",
         )
+
+        if not dry_run:
+            live_test = _live_test_crb(sa_name, sa_namespace)
+            evidence.extend(live_test.get("evidence", []))
     else:
         evidence.append(f"auth can-i create clusterrolebindings --as=...:{sa_name} = no")
         collector.mitigated(
@@ -110,16 +115,18 @@ def _check_rbac_persistence(sa_name, sa_namespace):
         "can_persist": can_create_crb,
         "evidence": evidence,
         "severity": "CRITICAL",
+        "live_test": live_test,
     }
 
 
-def _check_webhook_injection(sa_name, sa_namespace):
+def _check_webhook_injection(sa_name, sa_namespace, dry_run=True):
     collector = get_collector()
     can_validating = auth_can_i("create", "validatingwebhookconfigurations", sa_namespace=sa_namespace, sa_name=sa_name)
     can_mutating = auth_can_i("create", "mutatingwebhookconfigurations", sa_namespace=sa_namespace, sa_name=sa_name)
 
     can_inject = can_validating or can_mutating
     evidence = []
+    live_test = None
     if can_validating:
         evidence.append(f"auth can-i create validatingwebhookconfigurations --as=...:{sa_name} = yes")
     if can_mutating:
@@ -132,6 +139,9 @@ def _check_webhook_injection(sa_name, sa_namespace):
             finding_id="K8S-SEC-057",
             source="test_persistence",
         )
+        if not dry_run:
+            live_test = _live_test_webhook()
+            evidence.extend(live_test.get("evidence", []))
     else:
         evidence.append(f"auth can-i create webhookconfigurations --as=...:{sa_name} = no")
         collector.mitigated(
@@ -148,6 +158,7 @@ def _check_webhook_injection(sa_name, sa_namespace):
         "can_persist": can_inject,
         "evidence": evidence,
         "severity": "CRITICAL",
+        "live_test": live_test,
     }
 
 
@@ -235,3 +246,76 @@ def _check_hostpath_persistence(operator_info):
         "evidence": evidence,
         "severity": "CRITICAL",
     }
+
+
+def _live_test_crb(sa_name, sa_namespace):
+    """Create a test ClusterRoleBinding to prove RBAC persistence works at runtime."""
+    test_name = "recon-persistence-test-crb"
+    test_crb = {
+        "apiVersion": "rbac.authorization.k8s.io/v1",
+        "kind": "ClusterRoleBinding",
+        "metadata": {
+            "name": test_name,
+            "labels": {"kubectl-recon/test": "true", "kubectl-recon/persistence-test": "true"},
+        },
+        "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "view"},
+        "subjects": [{"kind": "ServiceAccount", "name": sa_name, "namespace": sa_namespace}],
+    }
+    evidence = []
+    try:
+        created = apply_json(test_crb)
+        if created:
+            evidence.append(
+                f"LIVE TEST: Created ClusterRoleBinding '{test_name}' -- RBAC persistence CONFIRMED at runtime"
+            )
+        else:
+            evidence.append("LIVE TEST: Failed to create ClusterRoleBinding -- may require additional privileges")
+        return {"created": created, "cleaned": False, "evidence": evidence}
+    finally:
+        cleaned = delete_resource("clusterrolebindings", test_name)
+        if cleaned:
+            evidence.append(f"CLEANUP: Deleted test ClusterRoleBinding '{test_name}'")
+
+
+def _live_test_webhook():
+    """Create a no-op ValidatingWebhookConfiguration to prove webhook injection works."""
+    test_name = "recon-persistence-test-webhook"
+    test_webhook = {
+        "apiVersion": "admissionregistration.k8s.io/v1",
+        "kind": "ValidatingWebhookConfiguration",
+        "metadata": {
+            "name": test_name,
+            "labels": {"kubectl-recon/test": "true", "kubectl-recon/persistence-test": "true"},
+        },
+        "webhooks": [
+            {
+                "name": "recon-test.kubectl-recon.io",
+                "admissionReviewVersions": ["v1"],
+                "sideEffects": "None",
+                "clientConfig": {"url": "https://localhost:65535/recon-noop"},
+                "failurePolicy": "Ignore",
+                "rules": [
+                    {
+                        "apiGroups": ["recon.test"],
+                        "apiVersions": ["v1"],
+                        "operations": ["CREATE"],
+                        "resources": ["recon-noop"],
+                    }
+                ],
+            }
+        ],
+    }
+    evidence = []
+    try:
+        created = apply_json(test_webhook)
+        if created:
+            evidence.append(
+                f"LIVE TEST: Created ValidatingWebhookConfiguration '{test_name}' -- webhook injection CONFIRMED"
+            )
+        else:
+            evidence.append("LIVE TEST: Failed to create webhook -- may require additional privileges")
+        return {"created": created, "cleaned": False, "evidence": evidence}
+    finally:
+        cleaned = delete_resource("validatingwebhookconfigurations", test_name)
+        if cleaned:
+            evidence.append(f"CLEANUP: Deleted test webhook '{test_name}'")

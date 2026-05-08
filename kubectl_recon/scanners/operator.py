@@ -43,6 +43,63 @@ DATA_SENSITIVITY_MAP = {
 }
 
 
+def map_data_flows(operator_info):
+    """Trace what secrets and ConfigMaps the operator consumes, and what it connects to.
+
+    Returns dict with secret_mounts, configmap_mounts, env_secret_refs, and external_endpoints.
+    """
+    flows = {
+        "secret_mounts": [],
+        "configmap_mounts": [],
+        "env_secret_refs": [],
+        "external_endpoints": [],
+    }
+
+    all_ns = operator_info.get("all_namespaces", [operator_info.get("namespace", "")])
+    for ns in all_ns:
+        pods = get_json("pods", namespace=ns)
+        for pod in pods:
+            pod_name = pod.get("metadata", {}).get("name", "")
+            spec = pod.get("spec", {})
+            volumes = {v.get("name", ""): v for v in spec.get("volumes", [])}
+
+            for container in spec.get("containers", []):
+                for vm in container.get("volumeMounts", []):
+                    vol = volumes.get(vm.get("name", ""))
+                    if not vol:
+                        continue
+                    if vol.get("secret"):
+                        flows["secret_mounts"].append(
+                            {
+                                "pod": f"{ns}/{pod_name}",
+                                "secret": vol["secret"].get("secretName", ""),
+                                "mount_path": vm.get("mountPath", ""),
+                            }
+                        )
+                    if vol.get("configMap"):
+                        flows["configmap_mounts"].append(
+                            {
+                                "pod": f"{ns}/{pod_name}",
+                                "configmap": vol["configMap"].get("name", ""),
+                                "mount_path": vm.get("mountPath", ""),
+                            }
+                        )
+
+                for env in container.get("env", []):
+                    ref = env.get("valueFrom", {}).get("secretKeyRef", {})
+                    if ref.get("name"):
+                        flows["env_secret_refs"].append(
+                            {
+                                "pod": f"{ns}/{pod_name}",
+                                "secret": ref["name"],
+                                "key": ref.get("key", ""),
+                                "env_var": env.get("name", ""),
+                            }
+                        )
+
+    return flows
+
+
 def build_operator_profile(operator_info, csv_data=None, crd_field_descriptions=None):
     """Build a profile describing what an operator does and its business impact.
 
@@ -80,6 +137,12 @@ def build_operator_profile(operator_info, csv_data=None, crd_field_descriptions=
     signal_words.append(profile["description"].lower())
     for env_name in operator_info.get("all_env_vars", {}):
         signal_words.append(env_name.lower())
+    for label_val in operator_info.get("labels", {}).values():
+        signal_words.append(str(label_val).lower())
+    for label_val in operator_info.get("pod_labels", {}).values():
+        signal_words.append(str(label_val).lower())
+    for ann_key in operator_info.get("annotations", {}):
+        signal_words.append(ann_key.lower())
     if crd_field_descriptions:
         for fd in crd_field_descriptions:
             signal_words.append(fd.get("description", "").lower())
@@ -108,6 +171,8 @@ def build_operator_profile(operator_info, csv_data=None, crd_field_descriptions=
 
     if crd_field_descriptions:
         profile["manages"] = [fd["description"] for fd in crd_field_descriptions if fd.get("description")][:10]
+
+    profile["data_flows"] = map_data_flows(operator_info)
 
     has_cluster_admin = any(
         "cluster-admin" in str(p).lower() or p.get("resources") == "*"
@@ -192,6 +257,11 @@ def discover_operator(operator_name):
             if name in ("WATCH_NAMESPACE", "NAMESPACE", "OPERATOR_NAMESPACE"):
                 env_vars[name] = value
 
+    dep_labels = match.get("metadata", {}).get("labels", {})
+    dep_annotations = match.get("metadata", {}).get("annotations", {})
+    pod_template_labels = match.get("spec", {}).get("template", {}).get("metadata", {}).get("labels", {})
+    pod_template_annotations = match.get("spec", {}).get("template", {}).get("metadata", {}).get("annotations", {})
+
     replicas = match.get("spec", {}).get("replicas", 1)
     containers = pod_spec.get("containers", [])
     has_resource_limits = all(c.get("resources", {}).get("limits") for c in containers)
@@ -215,6 +285,10 @@ def discover_operator(operator_name):
         "env_vars": env_vars,
         "all_env_vars": all_env_vars,
         "image": pod_spec.get("containers", [{}])[0].get("image", "unknown"),
+        "labels": dep_labels,
+        "annotations": dep_annotations,
+        "pod_labels": pod_template_labels,
+        "pod_annotations": pod_template_annotations,
         "availability": {
             "replicas": replicas,
             "has_pdb": has_pdb,

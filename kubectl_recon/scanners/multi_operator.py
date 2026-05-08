@@ -161,6 +161,25 @@ def _find_cross_operator_risks(profiles, namespace_map, findings):
                         f"-- Direct path to {op_b['name']}'s SA token"
                     )
 
+    # 5. Overlapping webhook configurations
+    all_webhooks = get_json("validatingwebhookconfigurations", all_namespaces=True)
+    all_webhooks.extend(get_json("mutatingwebhookconfigurations", all_namespaces=True))
+    resource_to_webhooks = {}
+    for wh in all_webhooks:
+        wh_name = wh.get("metadata", {}).get("name", "")
+        for rule in wh.get("webhooks", []):
+            for r in rule.get("rules", []):
+                for res in r.get("resources", []):
+                    for api_group in r.get("apiGroups", [""]):
+                        key = f"{api_group}/{res}" if api_group else res
+                        resource_to_webhooks.setdefault(key, []).append(wh_name)
+    for resource_key, wh_names in resource_to_webhooks.items():
+        if len(set(wh_names)) > 1:
+            findings["MEDIUM"].append(
+                f"⚠️  Overlapping webhooks on '{resource_key}': {', '.join(set(wh_names))} "
+                f"-- Conflicting validation/mutation may create bypass opportunities"
+            )
+
     return findings
 
 

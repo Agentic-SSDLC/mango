@@ -29,6 +29,8 @@ class EngagementState:
         self.hypotheses_pending = []
         self.attack_paths = []
         self.operator_profiles = []
+        self.finding_transitions = []
+        self.agent_context = []
         self.clusters = []
         self.metadata = {
             "created": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -94,6 +96,68 @@ class EngagementState:
             self.sessions[-1]["findings_added"] = added
         return added
 
+    def record_finding_transition(self, finding_id, from_status, to_status):
+        """Record a finding status change across sessions."""
+        self.finding_transitions.append(
+            {
+                "finding_id": finding_id,
+                "from_status": from_status,
+                "to_status": to_status,
+                "session": len(self.sessions),
+                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            }
+        )
+
+    def track_evidence_transitions(self, new_evidence):
+        """Compare new evidence against prior evidence to detect status changes."""
+        prior_by_finding = {}
+        for ev in self.evidence:
+            fid = ev.get("finding_id", "")
+            if fid:
+                prior_by_finding[fid] = ev.get("status", "")
+
+        for ev in new_evidence:
+            fid = ev.get("finding_id", "")
+            new_status = ev.get("status", "")
+            if fid and fid in prior_by_finding and prior_by_finding[fid] != new_status:
+                self.record_finding_transition(fid, prior_by_finding[fid], new_status)
+
+    def save_agent_context(self, context_entry):
+        """Save a context entry from the AI agent for session continuity.
+
+        Each entry should include: what was analyzed, key conclusions,
+        and recommended next steps.
+        """
+        self.agent_context.append(
+            {
+                "session": len(self.sessions),
+                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                **context_entry,
+            }
+        )
+
+    def format_agent_context(self):
+        """Format saved agent context for AI consumption on session resume."""
+        if not self.agent_context:
+            return ""
+        lines = ["## Prior Analysis Context\n"]
+        lines.append("The following context was saved from prior sessions:\n")
+        for ctx in self.agent_context:
+            lines.append(f"### Session {ctx.get('session', '?')} ({ctx.get('timestamp', '')})\n")
+            if ctx.get("summary"):
+                lines.append(f"**Summary:** {ctx['summary']}\n")
+            if ctx.get("key_findings"):
+                lines.append("**Key findings:**\n")
+                for f in ctx["key_findings"]:
+                    lines.append(f"- {f}")
+                lines.append("")
+            if ctx.get("next_steps"):
+                lines.append("**Recommended next steps:**\n")
+                for s in ctx["next_steps"]:
+                    lines.append(f"- {s}")
+                lines.append("")
+        return "\n".join(lines)
+
     def add_evidence(self, evidence_items):
         """Add evidence items from the current session."""
         added = 0
@@ -148,6 +212,8 @@ class EngagementState:
             "evidence": self.evidence,
             "hypotheses_tested": self.hypotheses_tested,
             "hypotheses_pending": self.hypotheses_pending,
+            "finding_transitions": self.finding_transitions,
+            "agent_context": self.agent_context,
             "attack_paths": self.attack_paths,
             "operator_profiles": [
                 {k: v for k, v in p.items() if k != "dangerous_permissions"} for p in self.operator_profiles
@@ -157,6 +223,11 @@ class EngagementState:
         state_file = os.path.join(self.path, "state.json")
         with open(state_file, "w") as f:
             json.dump(state, f, indent=2, default=str)
+
+        if self.evidence:
+            evidence_file = os.path.join(self.path, "evidence.json")
+            with open(evidence_file, "w") as f:
+                json.dump(self.evidence, f, indent=2, default=str)
 
         return state_file
 
@@ -180,6 +251,8 @@ class EngagementState:
         engagement.evidence = data.get("evidence", [])
         engagement.hypotheses_tested = data.get("hypotheses_tested", [])
         engagement.hypotheses_pending = data.get("hypotheses_pending", [])
+        engagement.finding_transitions = data.get("finding_transitions", [])
+        engagement.agent_context = data.get("agent_context", [])
         engagement.attack_paths = data.get("attack_paths", [])
         engagement.operator_profiles = data.get("operator_profiles", [])
 
@@ -252,6 +325,14 @@ class EngagementState:
             for h in self.hypotheses_pending:
                 name = h.get("name", h) if isinstance(h, dict) else str(h)
                 lines.append(f"- {name}")
+            lines.append("")
+
+        if self.finding_transitions:
+            lines.append("### Finding Status Changes\n")
+            for t in self.finding_transitions:
+                lines.append(
+                    f"- **{t['finding_id']}**: {t['from_status']} -> {t['to_status']} (session {t['session']})"
+                )
             lines.append("")
 
         return "\n".join(lines)
