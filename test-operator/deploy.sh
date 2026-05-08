@@ -14,6 +14,7 @@ sleep 3  # Wait for CRD to be established
 oc apply -f "$MANIFESTS/operator.yaml"
 oc apply -f "$MANIFESTS/operand.yaml"
 oc apply -f "$MANIFESTS/service.yaml" 2>/dev/null || true  # Route may fail on vanilla K8s
+oc apply -f "$MANIFESTS/extras.yaml" 2>/dev/null || true  # ConfigMaps, group bindings for advanced scanning
 
 echo "Waiting for pods to be ready..."
 oc wait --for=condition=Ready pod -l app=vuln-operator -n vuln-operator --timeout=120s 2>/dev/null || true

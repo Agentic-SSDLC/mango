@@ -172,6 +172,23 @@ HYPOTHESIS_TEMPLATES = [
         ],
         "priority": 3,
     },
+    {
+        "id": "H-011",
+        "name": "DNS Name Squatting for Traffic Interception",
+        "trigger": lambda ctx: any(r in ctx["rule_ids"] for r in ("K8S-SEC-054",)),
+        "realistic_impact": "HIGH -- attacker intercepts operator traffic by creating a service with a matching short name",
+        "description": (
+            "A pod references a service by short DNS name and no service with that name exists "
+            "in the pod's namespace. An attacker who can create Services in the namespace can "
+            "intercept all traffic to that service by creating one with the matching name."
+        ),
+        "test_actions": [
+            "Check which pods use short DNS names and what services they reference",
+            "Verify whether the calling pod's SA or any user can create Services in the namespace",
+            "If exploitable: attacker creates Service -> DNS resolves to attacker's endpoint -> traffic intercepted",
+        ],
+        "priority": 2,
+    },
 ]
 
 

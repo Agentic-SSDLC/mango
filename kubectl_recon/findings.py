@@ -339,6 +339,18 @@ FINDING_DETAILS = {
         "attack": "1. Attacker compromises the exposed pod via web vulnerability\n2. Uses the mounted SA token to modify the operator's ConfigMap or Secret\n3. Operator picks up the modified configuration\n4. Attacker controls operator behavior from an external entrypoint",
         "remediation": "Remove ConfigMap/Secret update permissions from SAs on externally-reachable pods. Operator config should only be modifiable by cluster admins.",
     },
+    "K8S-SEC-054": {
+        "title": "DNS Name Squatting",
+        "description": "A pod references a service by short DNS name (e.g., 'redis:6379') and no service with that name exists in the pod's namespace. An attacker who can create Services in this namespace can intercept the traffic by creating a Service with the matching name.",
+        "attack": "1. Identify pod referencing 'redis:6379' by short name in namespace 'app-ns'\n2. No service named 'redis' exists in 'app-ns' -- it resolves to 'redis.other-ns.svc.cluster.local'\n3. Create a Service named 'redis' in 'app-ns' pointing to attacker-controlled pod\n4. DNS now resolves the short name to the attacker's service -- all traffic intercepted",
+        "remediation": "Use fully-qualified domain names (FQDN) for all cross-namespace service references: 'redis.other-ns.svc.cluster.local:6379' instead of 'redis:6379'. This prevents DNS name squatting attacks.",
+    },
+    "K8S-SEC-055": {
+        "title": "Short DNS Service Reference",
+        "description": "A pod references a service by short DNS name instead of FQDN. While the service currently exists in the namespace, it's vulnerable to interception if an attacker deletes and recreates it, or if the pod is moved to a different namespace.",
+        "attack": "1. Pod references 'db:5432' by short name\n2. Service 'db' exists in the namespace currently\n3. Attacker with service create/delete permissions replaces the service with one pointing to attacker-controlled endpoint\n4. Traffic is redirected to attacker's database proxy",
+        "remediation": "Use FQDN for all service references to ensure traffic always reaches the intended service regardless of namespace context.",
+    },
     "K8S-SEC-999": {
         "title": "Unclassified Finding",
         "description": "This finding does not match a known rule pattern. Review the finding message for details.",

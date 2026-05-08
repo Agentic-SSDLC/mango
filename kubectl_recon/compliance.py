@@ -424,6 +424,22 @@ COMPLIANCE_MAP = {
         "nsa_cisa": ["Section 5 - Secrets Management: Connection strings should not be in ConfigMaps"],
         "fedramp": ["SC-28 [Moderate, High]", "IA-5 [Low, Moderate, High]"],
     },
+    "K8S-SEC-054": {
+        "cis_benchmark": [],
+        "nist_800_53": [
+            "SC-7 - Boundary Protection",
+            "SC-8 - Transmission Confidentiality and Integrity",
+            "AC-4 - Information Flow Enforcement",
+        ],
+        "nsa_cisa": ["Section 6 - Network Separation: Use FQDN for cross-namespace service references"],
+        "fedramp": ["SC-7 [Low, Moderate, High]", "SC-8 [Moderate, High]"],
+    },
+    "K8S-SEC-055": {
+        "cis_benchmark": [],
+        "nist_800_53": ["SC-7 - Boundary Protection", "SC-8 - Transmission Confidentiality and Integrity"],
+        "nsa_cisa": ["Section 6 - Network Separation: Use FQDN for service references to prevent DNS interception"],
+        "fedramp": ["SC-7 [Low, Moderate, High]", "SC-8 [Moderate, High]"],
+    },
 }
 
 # Offline reference for compliance controls — title, description, and documentation URL

@@ -58,4 +58,6 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-051": "UnauthenticatedAccess",
     "K8S-SEC-052": "SensitiveDataInConfigMap",
     "K8S-SEC-053": "ConnectionStringInConfigMap",
+    "K8S-SEC-054": "DNSNameSquatting",
+    "K8S-SEC-055": "ShortDNSReference",
 }
