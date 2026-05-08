@@ -574,7 +574,7 @@ def run_active_recon(
                 f"-- classic container escape via notify_on_release [K8S-SEC-063]"
             )
 
-        print("   [16/24] Checking for container runtime sockets...", file=sys.stderr)
+        print("   [16/26] Checking for container runtime sockets...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name,
             ns,
@@ -641,7 +641,43 @@ def run_active_recon(
                     elif mode == "2":
                         findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: Seccomp filter active (mode 2)")
 
-        print("   [20/23] Checking host process visibility (hostPID)...", file=sys.stderr)
+        print("   [20/26] Checking AppArmor profile...", file=sys.stderr)
+        rc, out = _exec_in_pod(
+            pod_name,
+            ns,
+            [
+                "sh",
+                "-c",
+                "cat /proc/self/attr/apparmor/current 2>/dev/null || cat /proc/self/attr/current 2>/dev/null | grep -v '_t:' || echo confined",
+            ],
+            timeout=5,
+        )
+        if rc == 0 and out:
+            profile = out.strip().rstrip("\x00")
+            if profile == "unconfined" or "unconfined" in profile.lower():
+                findings["HIGH"].append(
+                    f"⚠️  {ns}/{pod_name}: AppArmor profile is unconfined -- no mandatory access control"
+                )
+            elif profile and profile != "confined":
+                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: AppArmor profile: {profile[:60]}")
+
+        print("   [21/26] Checking writable bind mounts without nosuid...", file=sys.stderr)
+        rc, out = _exec_in_pod(
+            pod_name,
+            ns,
+            [
+                "sh",
+                "-c",
+                "mount 2>/dev/null | grep -v 'nosuid' | grep -E 'rw,|,rw ' | grep -v 'proc\\|sys\\|dev\\|tmpfs\\|cgroup' | head -5",
+            ],
+            timeout=5,
+        )
+        if rc == 0 and out and out.strip():
+            findings["HIGH"].append(
+                f"⚠️  {ns}/{pod_name}: Writable bind mount without nosuid -- SUID binary planting possible on host"
+            )
+
+        print("   [22/26] Checking host process visibility (hostPID)...", file=sys.stderr)
         rc, out = _exec_in_pod(pod_name, ns, ["sh", "-c", "ls /proc/*/cmdline 2>/dev/null | wc -l"], timeout=5)
         if rc == 0 and out and out.strip():
             try:
@@ -653,7 +689,7 @@ def run_active_recon(
             except ValueError:
                 pass
 
-        print("   [21/23] Checking host network exposure...", file=sys.stderr)
+        print("   [23/26] Checking host network exposure...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name,
             ns,
@@ -670,7 +706,7 @@ def run_active_recon(
             except ValueError:
                 pass
 
-        print("   [22/23] Checking SA token type...", file=sys.stderr)
+        print("   [24/26] Checking SA token type...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name,
             ns,
@@ -684,7 +720,7 @@ def run_active_recon(
             else:
                 findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: SA token mounted (bound/projected)")
 
-        print("   [23/23] Checking CRI-O version...", file=sys.stderr)
+        print("   [25/26] Checking CRI-O version...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name,
             ns,
