@@ -1347,8 +1347,8 @@ def main():
         args.verify = True
         args.attack_paths = True
         args.target_brief = True
-        if not args.format:
-            args.format = "all"
+        if args.output_format == "markdown":
+            args.output_format = "all"
         print("📋 Full assessment mode: verify + attack-paths + target-brief", file=sys.stderr)
 
     if getattr(args, "exploit", False):
@@ -1371,8 +1371,8 @@ def main():
         args.save_engagement = True
         if not args.output:
             args.output = f"engagement-{args.operator}"
-        if not args.format:
-            args.format = "all"
+        if args.output_format == "markdown":
+            args.output_format = "all"
         print(
             "🤖 Auto-engage mode: scan → verify → attack-paths → prove-exploit → test-persistence → report",
             file=sys.stderr,

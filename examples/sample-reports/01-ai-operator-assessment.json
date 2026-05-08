@@ -2,9 +2,9 @@
   "metadata": {
     "scanner": "kubectl-recon",
     "scanner_version": "1.1.0",
-    "scan_start": "2026-05-08T14:20:34Z",
-    "scan_end": "2026-05-08T14:20:54Z",
-    "args": "--operator vuln-operator --verify --attack-paths --target-brief -o examples/sample-reports/01-ai-operator-assessment --format all",
+    "scan_start": "2026-05-08T15:00:20Z",
+    "scan_end": "2026-05-08T15:00:59Z",
+    "args": "--operator vuln-operator --auto-engage --active-recon -o examples/sample-reports/01-ai-operator-assessment --format all",
     "k8s_version": "1.32",
     "platform": "OpenShift (ROSA)",
     "platform_version": "4.19.30",
@@ -14,17 +14,26 @@
     "operator_namespaces": [
       "vuln-operator",
       "vuln-workloads"
-    ]
+    ],
+    "total_findings": 110,
+    "findings_by_severity": {
+      "CRITICAL": 12,
+      "HIGH": 48,
+      "MEDIUM": 23,
+      "LOW": 21,
+      "INFO": 6
+    },
+    "namespaces_scanned": 2
   },
   "namespace": "Operator: vuln-operator",
   "summary": {
-    "total": 110,
+    "total": 112,
     "by_severity": {
       "CRITICAL": 14,
       "HIGH": 48,
-      "MEDIUM": 22,
+      "MEDIUM": 23,
       "LOW": 21,
-      "INFO": 5
+      "INFO": 6
     }
   },
   "findings": [
@@ -2609,6 +2618,54 @@
     },
     {
       "severity": "MEDIUM",
+      "rule_id": "K8S-SEC-027",
+      "check_type": "UnrestrictedEgress",
+      "namespace": "vuln-operator",
+      "pod": "recon-43868",
+      "message": "Unrestricted egress - Pod can reach internet (IP: 34.196.240.194)",
+      "compliance": {
+        "cis_benchmark": [],
+        "nist_800_190": [
+          "SC-7 - Boundary Protection"
+        ],
+        "nsa_cisa": [
+          "Section 6 - Network Separation: Restrict egress traffic"
+        ],
+        "nist_800_53": [
+          "SC-7 - Boundary Protection",
+          "SC-7(5) - Deny by Default / Allow by Exception",
+          "AC-4 - Information Flow Enforcement"
+        ],
+        "fedramp": [
+          "SC-7 [Low, Moderate, High]",
+          "AC-4 [Moderate, High]"
+        ]
+      },
+      "compliance_details": [
+        {
+          "framework": "NIST 800-53",
+          "title": "Boundary Protection",
+          "description": "Monitor and control communications at the external managed interfaces to the system and at key internal managed interfaces within the system.",
+          "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/"
+        },
+        {
+          "framework": "NIST 800-53",
+          "title": "Boundary Protection: Deny by Default / Allow by Exception",
+          "description": "Deny network communications traffic by default and allow network communications traffic by exception.",
+          "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/"
+        },
+        {
+          "framework": "NIST 800-53",
+          "title": "Information Flow Enforcement",
+          "description": "Enforce approved authorizations for controlling the flow of information within the system and between connected systems based on information flow control policies.",
+          "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/"
+        }
+      ],
+      "verification_status": "CONFIRMED",
+      "verification_evidence": "Verified by active recon probe"
+    },
+    {
+      "severity": "MEDIUM",
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
@@ -2974,6 +3031,16 @@
       "verification_evidence": "Config-based finding, no runtime verification available"
     },
     {
+      "severity": "INFO",
+      "rule_id": "K8S-SEC-999",
+      "check_type": "Unknown",
+      "namespace": "DNS discovery",
+      "pod": "",
+      "message": "Service 'kubernetes' exists in namespace 'default' (resolved via kubernetes.default.svc.cluster.local)",
+      "verification_status": "POTENTIAL",
+      "verification_evidence": "Config-based finding, no runtime verification available"
+    },
+    {
       "severity": "CRITICAL",
       "rule_id": "K8S-SEC-010",
       "check_type": "LogSecretExposure",
@@ -3041,9 +3108,9 @@
     }
   ],
   "verification_summary": {
-    "confirmed": 3,
-    "potential": 107,
-    "total": 110
+    "confirmed": 4,
+    "potential": 108,
+    "total": 112
   },
   "attack_paths": [
     {
@@ -3146,7 +3213,7 @@
       ]
     },
     {
-      "id": "AP-004",
+      "id": "AP-005",
       "risk_score": "CRITICAL",
       "title": "Cluster Admin Takeover",
       "entry_point": "vuln-operator/vuln-operator-sa",
@@ -3176,7 +3243,7 @@
       ]
     },
     {
-      "id": "AP-007",
+      "id": "AP-008",
       "risk_score": "CRITICAL",
       "title": "Operator RBAC Manipulation",
       "entry_point": "vuln-operator/vuln-operator",
@@ -3209,7 +3276,33 @@
       ]
     },
     {
-      "id": "AP-005",
+      "id": "AP-004",
+      "risk_score": "CRITICAL",
+      "title": "Secret Exfiltration via SA Permissions + Egress (namespace-level)",
+      "entry_point": "vuln-operator/*",
+      "impact": "Cluster secrets exfiltrated to external attacker-controlled server",
+      "steps": [
+        {
+          "step": 1,
+          "action": "Compromise any pod in vuln-operator with overpermissioned service account"
+        },
+        {
+          "step": 2,
+          "action": "Use SA token to list/read secrets cluster-wide"
+        },
+        {
+          "step": 3,
+          "action": "Exfiltrate credentials via unrestricted egress to external endpoint"
+        }
+      ],
+      "findings_involved": [
+        7,
+        8,
+        80
+      ]
+    },
+    {
+      "id": "AP-006",
       "risk_score": "HIGH",
       "title": "Privilege Escalation via Root + SA RBAC (namespace-level)",
       "entry_point": "vuln-operator/*",
@@ -3235,7 +3328,7 @@
       ]
     },
     {
-      "id": "AP-006",
+      "id": "AP-007",
       "risk_score": "HIGH",
       "title": "Privilege Escalation via Root + SA RBAC (namespace-level)",
       "entry_point": "vuln-operator/*",

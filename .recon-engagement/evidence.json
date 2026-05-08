@@ -1,0 +1,418 @@
+[
+  {
+    "timestamp": "2026-05-08T15:00:59Z",
+    "action": "pod spec check (K8S-SEC-002)",
+    "result": "Pod confirmed hostNetwork=true at runtime",
+    "status": "CONFIRMED",
+    "finding_id": "K8S-SEC-002",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:00:59Z",
+    "action": "pod spec check (K8S-SEC-003)",
+    "result": "Pod confirmed hostPID=true at runtime",
+    "status": "CONFIRMED",
+    "finding_id": "K8S-SEC-003",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:00:59Z",
+    "action": "pod spec check (K8S-SEC-001)",
+    "result": "Container 'operator' confirmed privileged=true at runtime",
+    "status": "CONFIRMED",
+    "finding_id": "K8S-SEC-001",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:00Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:00Z",
+    "action": "oc auth can-i (K8S-SEC-030)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-030",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:01Z",
+    "action": "oc auth can-i (K8S-SEC-030)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-030",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:01Z",
+    "action": "pod spec check (K8S-SEC-001)",
+    "result": "Pod not found or inaccessible",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-001",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:01Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:02Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:02Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:02Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:02Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:02Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:02Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:03Z",
+    "action": "oc auth can-i (K8S-SEC-033)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-033",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:03Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:03Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:04Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:04Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:04Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:05Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:05Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:05Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:05Z",
+    "action": "verify K8S-SEC-027",
+    "result": "Active recon probe confirmed",
+    "status": "CONFIRMED",
+    "finding_id": "K8S-SEC-027",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:08Z",
+    "action": "pod spec check (K8S-SEC-002)",
+    "result": "Pod confirmed hostNetwork=true at runtime",
+    "status": "CONFIRMED",
+    "finding_id": "K8S-SEC-002",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:08Z",
+    "action": "pod spec check (K8S-SEC-003)",
+    "result": "Pod confirmed hostPID=true at runtime",
+    "status": "CONFIRMED",
+    "finding_id": "K8S-SEC-003",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:08Z",
+    "action": "pod spec check (K8S-SEC-001)",
+    "result": "Container 'operator' confirmed privileged=true at runtime",
+    "status": "CONFIRMED",
+    "finding_id": "K8S-SEC-001",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:08Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:09Z",
+    "action": "oc auth can-i (K8S-SEC-030)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-030",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:09Z",
+    "action": "oc auth can-i (K8S-SEC-030)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-030",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:10Z",
+    "action": "pod spec check (K8S-SEC-001)",
+    "result": "Pod not found or inaccessible",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-001",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:10Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:10Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:10Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:11Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:11Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:11Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:11Z",
+    "action": "oc auth can-i (K8S-SEC-031)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-031",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:11Z",
+    "action": "oc auth can-i (K8S-SEC-033)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-033",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:12Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:12Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:12Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:13Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:13Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:13Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:14Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:14Z",
+    "action": "oc auth can-i (K8S-SEC-032)",
+    "result": "Could not confirm via oc auth can-i",
+    "status": "POTENTIAL",
+    "finding_id": "K8S-SEC-032",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:14Z",
+    "action": "verify K8S-SEC-027",
+    "result": "Active recon probe confirmed",
+    "status": "CONFIRMED",
+    "finding_id": "K8S-SEC-027",
+    "source": "verify"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:15Z",
+    "action": "Persistence: vuln-operator-sa create clusterrolebindings",
+    "result": "SA can create ClusterRoleBindings for persistent backdoor access",
+    "status": "CONFIRMED",
+    "finding_id": "K8S-SEC-056",
+    "source": "test_persistence"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:15Z",
+    "action": "Persistence: vuln-operator-sa create webhooks",
+    "result": "SA can inject webhook configurations for deployment interception",
+    "status": "CONFIRMED",
+    "finding_id": "K8S-SEC-057",
+    "source": "test_persistence"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:15Z",
+    "action": "Persistence: vuln-operator-sa update subscriptions",
+    "result": "SA can modify OLM Subscriptions for supply chain tampering",
+    "status": "CONFIRMED",
+    "finding_id": "K8S-SEC-058",
+    "source": "test_persistence"
+  },
+  {
+    "timestamp": "2026-05-08T15:01:15Z",
+    "action": "Persistence: writable hostPath to sensitive directories",
+    "result": "2 pod(s) with writable hostPath to sensitive directories",
+    "status": "CONFIRMED",
+    "finding_id": "K8S-SEC-059",
+    "source": "test_persistence"
+  }
+]

@@ -1,0 +1,954 @@
+{
+  "version": "1.1",
+  "metadata": {
+    "created": "2026-05-08T15:00:21Z",
+    "last_updated": "2026-05-08T15:04:50Z",
+    "target": "vuln-operator",
+    "sessions_count": 1
+  },
+  "clusters": [
+    {
+      "context": "default/api-gs95e-gs297-x9p-24iw-p3-openshiftapps-com:443/cluster-admin",
+      "server": "https://api.gs95e-gs297-x9p.24iw.p3.openshiftapps.com:443",
+      "user": "cluster-admin",
+      "first_seen": "2026-05-08T15:00:21Z"
+    }
+  ],
+  "sessions": [
+    {
+      "id": 1,
+      "start": "2026-05-08T15:00:21Z",
+      "end": "2026-05-08T15:04:50Z",
+      "target": "vuln-operator",
+      "args": "--operator vuln-operator --auto-engage --active-recon -o examples/sample-reports/01-ai-operator-assessment --format all",
+      "cluster_context": "default/api-gs95e-gs297-x9p-24iw-p3-openshiftapps-com:443/cluster-admin",
+      "cluster_server": "https://api.gs95e-gs297-x9p.24iw.p3.openshiftapps.com:443",
+      "findings_added": 114,
+      "evidence_added": 52
+    }
+  ],
+  "findings": {
+    "CRITICAL": [
+      "\ud83d\udea8 vuln-operator/vuln-operator-545554fcdc-6ddgq: Uses HOST NETWORK - Pod can access host's network stack and sniff traffic",
+      "\ud83d\udea8 vuln-operator/vuln-operator-545554fcdc-6ddgq: Uses HOST PID namespace - Can see and kill processes on the host",
+      "\ud83d\udea8 vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: PRIVILEGED container - Has full access to host devices and can break container isolation",
+      "\ud83d\udea8 vuln-operator/vuln-operator-545554fcdc-6ddgq: Mounts SENSITIVE host path '/' - Can access/modify critical host files",
+      "\ud83d\udea8 vuln-operator/vuln-operator-545554fcdc-6ddgq: Mounts SENSITIVE host path '/etc' - Can access/modify critical host files",
+      "\ud83d\udea8 vuln-operator/vuln-operator-545554fcdc-6ddgq: Using SCC 'node-exporter' - Grants full host access and elevated privileges",
+      "\ud83d\udea8 vuln-operator/vuln-operator-sa: SA bound to cluster-admin via ClusterRoleBinding 'vuln-operator-admin' - Full cluster access",
+      "\ud83d\udea8 vuln-operator/vuln-operator: Operator SA has Wildcard access on * (*) cluster-wide",
+      "\ud83d\udea8 vuln-operator/vuln-operator: Operator SA has Wildcard access on * (*) cluster-wide",
+      "\ud83d\udea8 vuln-operator/vuln-operator: CRD VulnApp field 'spec.command' -- CR spec controls container command (operator SA: vuln-operator-sa, blast radius: CRITICAL)",
+      "\ud83d\udea8 vuln-operator/vuln-operator: CRD VulnApp field 'spec.mountHostPath' -- CR spec controls host path mounts (operator SA: vuln-operator-sa, blast radius: CRITICAL)",
+      "\ud83d\udea8 vuln-operator/vuln-operator: CRD VulnApp field 'spec.privileged' -- CR spec controls privileged pod creation (operator SA: vuln-operator-sa, blast radius: CRITICAL)",
+      "\ud83d\udea8 vuln-operator/vuln-operator: SA 'vuln-operator-sa' can create ClusterRoleBindings -- persistent cluster-admin backdoor possible [K8S-SEC-056]",
+      "\ud83d\udea8 vuln-operator/vuln-operator: SA 'vuln-operator-sa' can create webhook configurations -- deployment interception possible [K8S-SEC-057]",
+      "\ud83d\udea8 vuln-operator/vuln-operator: Writable hostPath mounts to sensitive directories -- node-level persistence possible [K8S-SEC-059]"
+    ],
+    "HIGH": [
+      "\u26a0\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: Running as ROOT (UID 0) - Compromise could lead to container escape",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: Privilege escalation ALLOWED - Process can gain more privileges than parent",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: Using ':latest' or untagged image 'alpine:latest' - Unpredictable and irreproducible deployments",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: Potentially sensitive env var 'DB_PASSWORD' set as plain value - Use secrets instead",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: Potentially sensitive env var 'API_TOKEN' set as plain value - Use secrets instead",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator-sa: Wildcard RBAC role 'vuln-operator-role' grants * resources and * verbs via ClusterRoleBinding",
+      "\u26a0\ufe0f  User 'backplane-cluster-admin': Bound to cluster-admin via ClusterRoleBinding 'backplane-cluster-admin'",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'basic-user' via ClusterRoleBinding 'basic-users' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  User 'system:admin': Bound to cluster-admin via ClusterRoleBinding 'cluster-admins'",
+      "\u26a0\ufe0f  User 'system:hosted-cluster-config': Bound to cluster-admin via ClusterRoleBinding 'hcco-cluster-admin'",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'self-access-reviewer' via ClusterRoleBinding 'self-access-reviewers' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'system:basic-user' via ClusterRoleBinding 'system:basic-user' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'system:build-strategy-docker' via ClusterRoleBinding 'system:build-strategy-docker-binding' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'system:build-strategy-jenkinspipeline' via ClusterRoleBinding 'system:build-strategy-jenkinspipeline-binding' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'system:build-strategy-source' via ClusterRoleBinding 'system:build-strategy-source-binding' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'system:oauth-token-deleter' via ClusterRoleBinding 'system:oauth-token-deleters' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  Group 'system:unauthenticated': Bound to role 'system:openshift:public-info-viewer' via 'system:openshift:public-info-viewer' - Unauthenticated users have cluster access",
+      "\u26a0\ufe0f  Group 'system:unauthenticated': Bound to role 'system:public-info-viewer' via 'system:public-info-viewer' - Unauthenticated users have cluster access",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'system:webhook' via ClusterRoleBinding 'system:webhooks' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  vuln-operator/operator-config: ConfigMap key 'DB_CONNECTION' contains database/service connection string (MONGODB_URL)",
+      "\u26a0\ufe0f  vuln-operator/ConfigMap:operator-config: References 'prometheus:9090' by short name (in ConfigMap key 'METRICS_ENDPOINT') -- No service named 'prometheus' exists in namespace 'vuln-operator'. An attacker can create one to intercept traffic (DNS name squatting)",
+      "\u26a0\ufe0f  vuln-workloads/ConfigMap:vuln-app-config: References 'db:5432' by short name (in ConfigMap key 'DATABASE_URL') -- No service named 'db' exists in namespace 'vuln-workloads'. An attacker can create one to intercept traffic (DNS name squatting)",
+      "\u26a0\ufe0f  vuln-workloads/ConfigMap:vuln-app-config: References 'cache:6379' by short name (in ConfigMap key 'REDIS_URL') -- No service named 'cache' exists in namespace 'vuln-workloads'. An attacker can create one to intercept traffic (DNS name squatting)",
+      "\u26a0\ufe0f  vuln-workloads/vuln-app[app]: Using ':latest' or untagged image 'registry.access.redhat.com/ubi9/ubi-minimal:latest' - Unpredictable and irreproducible deployments",
+      "\u26a0\ufe0f  vuln-workloads/vuln-app[app]: Potentially sensitive env var 'SECRET_KEY' set as plain value - Use secrets instead",
+      "\u26a0\ufe0f  vuln-workloads/vuln-app[app]: Potentially sensitive env var 'DATABASE_PASSWORD' set as plain value - Use secrets instead",
+      "\u26a0\ufe0f  vuln-workloads/vuln-app: Using SCC 'anyuid' - Relaxed security constraints",
+      "\u26a0\ufe0f  User 'backplane-cluster-admin': Bound to cluster-admin via ClusterRoleBinding 'backplane-cluster-admin'",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'basic-user' via ClusterRoleBinding 'basic-users' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  User 'system:admin': Bound to cluster-admin via ClusterRoleBinding 'cluster-admins'",
+      "\u26a0\ufe0f  User 'system:hosted-cluster-config': Bound to cluster-admin via ClusterRoleBinding 'hcco-cluster-admin'",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'self-access-reviewer' via ClusterRoleBinding 'self-access-reviewers' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'system:basic-user' via ClusterRoleBinding 'system:basic-user' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'system:build-strategy-docker' via ClusterRoleBinding 'system:build-strategy-docker-binding' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'system:build-strategy-jenkinspipeline' via ClusterRoleBinding 'system:build-strategy-jenkinspipeline-binding' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'system:build-strategy-source' via ClusterRoleBinding 'system:build-strategy-source-binding' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'system:oauth-token-deleter' via ClusterRoleBinding 'system:oauth-token-deleters' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  Group 'system:unauthenticated': Bound to role 'system:openshift:public-info-viewer' via 'system:openshift:public-info-viewer' - Unauthenticated users have cluster access",
+      "\u26a0\ufe0f  Group 'system:unauthenticated': Bound to role 'system:public-info-viewer' via 'system:public-info-viewer' - Unauthenticated users have cluster access",
+      "\u26a0\ufe0f  Group 'system:authenticated': Bound to role 'system:webhook' via ClusterRoleBinding 'system:webhooks' - Broad group has write permissions cluster-wide",
+      "\u26a0\ufe0f  vuln-workloads/vuln-app-config: ConfigMap key 'DATABASE_URL' contains database/service connection string (DATABASE_URL)",
+      "\u26a0\ufe0f  vuln-workloads/vuln-app-config: ConfigMap key 'REDIS_URL' contains database/service connection string (REDIS_URL)",
+      "\u26a0\ufe0f  vuln-operator/ConfigMap:operator-config: References 'prometheus:9090' by short name (in ConfigMap key 'METRICS_ENDPOINT') -- No service named 'prometheus' exists in namespace 'vuln-operator'. An attacker can create one to intercept traffic (DNS name squatting)",
+      "\u26a0\ufe0f  vuln-workloads/ConfigMap:vuln-app-config: References 'db:5432' by short name (in ConfigMap key 'DATABASE_URL') -- No service named 'db' exists in namespace 'vuln-workloads'. An attacker can create one to intercept traffic (DNS name squatting)",
+      "\u26a0\ufe0f  vuln-workloads/ConfigMap:vuln-app-config: References 'cache:6379' by short name (in ConfigMap key 'REDIS_URL') -- No service named 'cache' exists in namespace 'vuln-workloads'. An attacker can create one to intercept traffic (DNS name squatting)",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator: Operator SA can modify ClusterRoleBindings - RBAC manipulation risk",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator: Operator SA can modify ClusterRoleBindings - RBAC manipulation risk",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator: CRD VulnApp field 'spec.image' -- CR spec controls container image (operator SA: vuln-operator-sa, blast radius: CRITICAL)",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator: SA 'vuln-operator-sa' can modify OLM Subscriptions -- operator supply chain tampering possible [K8S-SEC-058]"
+    ],
+    "MEDIUM": [
+      "\u26a0\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: Capabilities not dropped - Consider dropping ALL and adding only required ones",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: Image 'alpine:latest' not pinned by digest - Tags can be overwritten",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: No resource LIMITS set - Can consume unlimited CPU/memory (DoS risk)",
+      "\u26a0\ufe0f  vuln-operator: No NetworkPolicies found - All pod-to-pod traffic is unrestricted",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator-sa: SA has RBAC escalation verbs (bind, escalate) via role 'vuln-operator-role'",
+      "\u26a0\ufe0f  ClusterRole 'cluster-reader': Aggregate role with 2 selector(s) -- Inherits permissions from matching roles. Effective rules include wildcard access. Adding a new ClusterRole with matching labels silently expands this role's permissions.",
+      "\u26a0\ufe0f  ClusterRole 'dedicated-admins-cluster': Aggregate role with 2 selector(s) -- Inherits permissions from matching roles. Effective rules include wildcard access. Adding a new ClusterRole with matching labels silently expands this role's permissions.",
+      "\u26a0\ufe0f  ClusterRole 'dedicated-admins-project': Aggregate role with 3 selector(s) -- Inherits permissions from matching roles. Effective rules include wildcard access. Adding a new ClusterRole with matching labels silently expands this role's permissions.",
+      "\u26a0\ufe0f  ClusterRole 'dedicated-readers': Aggregate role with 2 selector(s) -- Inherits permissions from matching roles. Effective rules include wildcard access. Adding a new ClusterRole with matching labels silently expands this role's permissions.",
+      "\u26a0\ufe0f  vuln-workloads/vuln-app[app]: No runAsUser specified - May default to root",
+      "\u26a0\ufe0f  vuln-workloads/vuln-app[app]: allowPrivilegeEscalation not set - Defaults to true if running as root",
+      "\u26a0\ufe0f  vuln-workloads/vuln-app[app]: Capabilities not dropped - Consider dropping ALL and adding only required ones",
+      "\u26a0\ufe0f  vuln-workloads/vuln-app[app]: Image 'registry.access.redhat.com/ubi9/ubi-minimal:latest' not pinned by digest - Tags can be overwritten",
+      "\u26a0\ufe0f  vuln-workloads/vuln-app[app]: No resource LIMITS set - Can consume unlimited CPU/memory (DoS risk)",
+      "\u26a0\ufe0f  vuln-workloads/vuln-app: Using 'default' service account - Consider dedicated service account with minimal RBAC",
+      "\u26a0\ufe0f  vuln-workloads: No NetworkPolicies found - All pod-to-pod traffic is unrestricted",
+      "\u26a0\ufe0f  ClusterRole 'cluster-reader': Aggregate role with 2 selector(s) -- Inherits permissions from matching roles. Effective rules include wildcard access. Adding a new ClusterRole with matching labels silently expands this role's permissions.",
+      "\u26a0\ufe0f  ClusterRole 'dedicated-admins-cluster': Aggregate role with 2 selector(s) -- Inherits permissions from matching roles. Effective rules include wildcard access. Adding a new ClusterRole with matching labels silently expands this role's permissions.",
+      "\u26a0\ufe0f  ClusterRole 'dedicated-admins-project': Aggregate role with 3 selector(s) -- Inherits permissions from matching roles. Effective rules include wildcard access. Adding a new ClusterRole with matching labels silently expands this role's permissions.",
+      "\u26a0\ufe0f  ClusterRole 'dedicated-readers': Aggregate role with 2 selector(s) -- Inherits permissions from matching roles. Effective rules include wildcard access. Adding a new ClusterRole with matching labels silently expands this role's permissions.",
+      "\u26a0\ufe0f  vuln-operator/recon-43868: Unrestricted egress - Pod can reach internet (IP: 34.196.240.194)",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator: Operator has 1 replica - Single point of failure (DoS risk)",
+      "\u26a0\ufe0f  vuln-operator/vuln-operator: Operator pod has no resource limits - Resource starvation DoS risk"
+    ],
+    "LOW": [
+      "\u2139\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: Root filesystem is WRITABLE - Increases attack surface",
+      "\u2139\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: imagePullPolicy 'IfNotPresent' on mutable tag - May run stale image",
+      "\u2139\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: No resource REQUESTS set - Scheduler cannot make optimal placement decisions",
+      "\u2139\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: No liveness probe - Kubernetes cannot detect and restart unhealthy containers",
+      "\u2139\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq[operator]: No readiness probe - May receive traffic before ready",
+      "\u2139\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq: Service account token auto-mounted - Disable if pod doesn't need K8s API access",
+      "\u2139\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq: No AppArmor profile specified - Consider adding for additional security",
+      "\u2139\ufe0f  vuln-operator/ConfigMap:operator-config: References 'mongo.data:27017' (in ConfigMap key 'DB_CONNECTION') by dotted name -- Would resolve via search domain as service 'mongo' in namespace 'data' if that namespace is created",
+      "\u2139\ufe0f  vuln-workloads/ConfigMap:vuln-app-config: References 'api.internal:8080' (in ConfigMap key 'API_ENDPOINT') by dotted name -- Would resolve via search domain as service 'api' in namespace 'internal' if that namespace is created",
+      "\u2139\ufe0f  vuln-workloads/vuln-app[app]: Root filesystem is WRITABLE - Increases attack surface",
+      "\u2139\ufe0f  vuln-workloads/vuln-app[app]: No resource REQUESTS set - Scheduler cannot make optimal placement decisions",
+      "\u2139\ufe0f  vuln-workloads/vuln-app[app]: No liveness probe - Kubernetes cannot detect and restart unhealthy containers",
+      "\u2139\ufe0f  vuln-workloads/vuln-app[app]: No readiness probe - May receive traffic before ready",
+      "\u2139\ufe0f  vuln-workloads/vuln-app: Service account token auto-mounted - Disable if pod doesn't need K8s API access",
+      "\u2139\ufe0f  vuln-workloads/vuln-app: No AppArmor profile specified - Consider adding for additional security",
+      "\u2139\ufe0f  vuln-workloads/vuln-app: No seccomp profile specified - Consider using 'RuntimeDefault' or custom profile",
+      "\u2139\ufe0f  vuln-operator/ConfigMap:operator-config: References 'mongo.data:27017' (in ConfigMap key 'DB_CONNECTION') by dotted name -- Would resolve via search domain as service 'mongo' in namespace 'data' if that namespace is created",
+      "\u2139\ufe0f  vuln-workloads/ConfigMap:vuln-app-config: References 'api.internal:8080' (in ConfigMap key 'API_ENDPOINT') by dotted name -- Would resolve via search domain as service 'api' in namespace 'internal' if that namespace is created",
+      "\u2139\ufe0f  vuln-operator/vuln-operator: No PodDisruptionBudget - Operator can be evicted during node maintenance",
+      "\u2139\ufe0f  vuln-operator/vuln-operator: Operator has no liveness probe - Cluster cannot detect and restart unhealthy operator",
+      "\u2139\ufe0f  vuln-operator/vuln-operator: Operator has no readiness probe - May receive traffic before ready"
+    ],
+    "INFO": [
+      "\u2139\ufe0f  vuln-operator/vuln-operator-545554fcdc-6ddgq: No SELinux context specified",
+      "\u2139\ufe0f  vuln-operator/ConfigMap:operator-config: Connects to external endpoint mongo.data:27017 (in key:DB_CONNECTION)",
+      "\u2139\ufe0f  vuln-workloads/ConfigMap:vuln-app-config: Connects to external endpoint api.internal:8080 (in key:API_ENDPOINT)",
+      "\u2139\ufe0f  vuln-operator/ConfigMap:operator-config: Connects to external endpoint mongo.data:27017 (in key:DB_CONNECTION)",
+      "\u2139\ufe0f  vuln-workloads/ConfigMap:vuln-app-config: Connects to external endpoint api.internal:8080 (in key:API_ENDPOINT)",
+      "\u2139\ufe0f  DNS discovery: Service 'kubernetes' exists in namespace 'default' (resolved via kubernetes.default.svc.cluster.local)"
+    ]
+  },
+  "evidence": [
+    {
+      "timestamp": "2026-05-08T15:00:59Z",
+      "action": "pod spec check (K8S-SEC-002)",
+      "result": "Pod confirmed hostNetwork=true at runtime",
+      "status": "CONFIRMED",
+      "finding_id": "K8S-SEC-002",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:00:59Z",
+      "action": "pod spec check (K8S-SEC-003)",
+      "result": "Pod confirmed hostPID=true at runtime",
+      "status": "CONFIRMED",
+      "finding_id": "K8S-SEC-003",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:00:59Z",
+      "action": "pod spec check (K8S-SEC-001)",
+      "result": "Container 'operator' confirmed privileged=true at runtime",
+      "status": "CONFIRMED",
+      "finding_id": "K8S-SEC-001",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:00Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:00Z",
+      "action": "oc auth can-i (K8S-SEC-030)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-030",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:01Z",
+      "action": "oc auth can-i (K8S-SEC-030)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-030",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:01Z",
+      "action": "pod spec check (K8S-SEC-001)",
+      "result": "Pod not found or inaccessible",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-001",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:01Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:02Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:02Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:02Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:02Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:02Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:02Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:03Z",
+      "action": "oc auth can-i (K8S-SEC-033)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-033",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:03Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:03Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:04Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:04Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:04Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:05Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:05Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:05Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:05Z",
+      "action": "verify K8S-SEC-027",
+      "result": "Active recon probe confirmed",
+      "status": "CONFIRMED",
+      "finding_id": "K8S-SEC-027",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:08Z",
+      "action": "pod spec check (K8S-SEC-002)",
+      "result": "Pod confirmed hostNetwork=true at runtime",
+      "status": "CONFIRMED",
+      "finding_id": "K8S-SEC-002",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:08Z",
+      "action": "pod spec check (K8S-SEC-003)",
+      "result": "Pod confirmed hostPID=true at runtime",
+      "status": "CONFIRMED",
+      "finding_id": "K8S-SEC-003",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:08Z",
+      "action": "pod spec check (K8S-SEC-001)",
+      "result": "Container 'operator' confirmed privileged=true at runtime",
+      "status": "CONFIRMED",
+      "finding_id": "K8S-SEC-001",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:08Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:09Z",
+      "action": "oc auth can-i (K8S-SEC-030)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-030",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:09Z",
+      "action": "oc auth can-i (K8S-SEC-030)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-030",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:10Z",
+      "action": "pod spec check (K8S-SEC-001)",
+      "result": "Pod not found or inaccessible",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-001",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:10Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:10Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:10Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:11Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:11Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:11Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:11Z",
+      "action": "oc auth can-i (K8S-SEC-031)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-031",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:11Z",
+      "action": "oc auth can-i (K8S-SEC-033)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-033",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:12Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:12Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:12Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:13Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:13Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:13Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:14Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:14Z",
+      "action": "oc auth can-i (K8S-SEC-032)",
+      "result": "Could not confirm via oc auth can-i",
+      "status": "POTENTIAL",
+      "finding_id": "K8S-SEC-032",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:14Z",
+      "action": "verify K8S-SEC-027",
+      "result": "Active recon probe confirmed",
+      "status": "CONFIRMED",
+      "finding_id": "K8S-SEC-027",
+      "source": "verify"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:15Z",
+      "action": "Persistence: vuln-operator-sa create clusterrolebindings",
+      "result": "SA can create ClusterRoleBindings for persistent backdoor access",
+      "status": "CONFIRMED",
+      "finding_id": "K8S-SEC-056",
+      "source": "test_persistence"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:15Z",
+      "action": "Persistence: vuln-operator-sa create webhooks",
+      "result": "SA can inject webhook configurations for deployment interception",
+      "status": "CONFIRMED",
+      "finding_id": "K8S-SEC-057",
+      "source": "test_persistence"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:15Z",
+      "action": "Persistence: vuln-operator-sa update subscriptions",
+      "result": "SA can modify OLM Subscriptions for supply chain tampering",
+      "status": "CONFIRMED",
+      "finding_id": "K8S-SEC-058",
+      "source": "test_persistence"
+    },
+    {
+      "timestamp": "2026-05-08T15:01:15Z",
+      "action": "Persistence: writable hostPath to sensitive directories",
+      "result": "2 pod(s) with writable hostPath to sensitive directories",
+      "status": "CONFIRMED",
+      "finding_id": "K8S-SEC-059",
+      "source": "test_persistence"
+    }
+  ],
+  "hypotheses_tested": [],
+  "hypotheses_pending": [
+    {
+      "id": "H-003",
+      "name": "Container Escape to Node",
+      "description": "A privileged container with host filesystem mounted at / can escape with a single command. This is the highest-reliability container escape -- it works 100% of the time and requires no kernel exploits or CVEs.",
+      "realistic_impact": "CRITICAL -- chroot /host gives full root on the node, no exploit needed",
+      "test_actions": [
+        "Call verify(findings_json) on the privileged and hostPath findings to confirm at runtime",
+        "Check if this pod is externally reachable (if so, it's a direct external -> node root path)"
+      ],
+      "priority": 1,
+      "triggered_by": [
+        "K8S-SEC-001",
+        "K8S-SEC-002",
+        "K8S-SEC-003",
+        "K8S-SEC-004",
+        "K8S-SEC-005",
+        "K8S-SEC-006",
+        "K8S-SEC-007",
+        "K8S-SEC-008",
+        "K8S-SEC-009",
+        "K8S-SEC-010",
+        "K8S-SEC-011",
+        "K8S-SEC-012",
+        "K8S-SEC-014",
+        "K8S-SEC-016",
+        "K8S-SEC-027",
+        "K8S-SEC-030",
+        "K8S-SEC-031",
+        "K8S-SEC-032",
+        "K8S-SEC-033",
+        "K8S-SEC-999"
+      ]
+    },
+    {
+      "id": "H-004",
+      "name": "RBAC Self-Escalation to Cluster Admin",
+      "description": "A service account has bind, escalate, or impersonate verbs. It can create a ClusterRoleBinding granting itself cluster-admin. If any pod using this SA is compromised, the attacker immediately has full cluster control.",
+      "realistic_impact": "CRITICAL -- SA can grant itself any permission including cluster-admin",
+      "test_actions": [
+        "Call verify(findings_json) to confirm the escalation verbs are active",
+        "Check which pods mount this SA and whether any are externally reachable"
+      ],
+      "priority": 1,
+      "triggered_by": [
+        "K8S-SEC-001",
+        "K8S-SEC-002",
+        "K8S-SEC-003",
+        "K8S-SEC-004",
+        "K8S-SEC-005",
+        "K8S-SEC-006",
+        "K8S-SEC-007",
+        "K8S-SEC-008",
+        "K8S-SEC-009",
+        "K8S-SEC-010",
+        "K8S-SEC-011",
+        "K8S-SEC-012",
+        "K8S-SEC-014",
+        "K8S-SEC-016",
+        "K8S-SEC-027",
+        "K8S-SEC-030",
+        "K8S-SEC-031",
+        "K8S-SEC-032",
+        "K8S-SEC-033",
+        "K8S-SEC-999"
+      ]
+    },
+    {
+      "id": "H-007",
+      "name": "Network Sniffing via Host Network",
+      "description": "A pod with hostNetwork shares the node's network stack. An attacker can run tcpdump to capture all traffic from other pods on the same node, including unencrypted database connections, API tokens, and internal service calls.",
+      "realistic_impact": "HIGH -- intercept all traffic on the node including other pods' credentials",
+      "test_actions": [
+        "Call verify(findings_json) to confirm hostNetwork is active at runtime",
+        "Check if the pod also has hostPID (enables reading /proc/*/environ for credentials)"
+      ],
+      "priority": 2,
+      "triggered_by": [
+        "K8S-SEC-001",
+        "K8S-SEC-002",
+        "K8S-SEC-003",
+        "K8S-SEC-004",
+        "K8S-SEC-005",
+        "K8S-SEC-006",
+        "K8S-SEC-007",
+        "K8S-SEC-008",
+        "K8S-SEC-009",
+        "K8S-SEC-010",
+        "K8S-SEC-011",
+        "K8S-SEC-012",
+        "K8S-SEC-014",
+        "K8S-SEC-016",
+        "K8S-SEC-027",
+        "K8S-SEC-030",
+        "K8S-SEC-031",
+        "K8S-SEC-032",
+        "K8S-SEC-033",
+        "K8S-SEC-999"
+      ]
+    },
+    {
+      "id": "H-009",
+      "name": "Secret Exfiltration via Egress",
+      "description": "An overpermissioned SA with no NetworkPolicies blocking egress can read secrets and exfiltrate them. No network segmentation means the attacker's traffic blends with legitimate outbound connections.",
+      "realistic_impact": "HIGH -- read cluster secrets and send them to an attacker-controlled server",
+      "test_actions": [
+        "Call active_recon(namespace) to test actual egress capability and confirm no NetworkPolicies",
+        "Call verify(findings_json) on the SA permission findings"
+      ],
+      "priority": 3,
+      "triggered_by": [
+        "K8S-SEC-001",
+        "K8S-SEC-002",
+        "K8S-SEC-003",
+        "K8S-SEC-004",
+        "K8S-SEC-005",
+        "K8S-SEC-006",
+        "K8S-SEC-007",
+        "K8S-SEC-008",
+        "K8S-SEC-009",
+        "K8S-SEC-010",
+        "K8S-SEC-011",
+        "K8S-SEC-012",
+        "K8S-SEC-014",
+        "K8S-SEC-016",
+        "K8S-SEC-027",
+        "K8S-SEC-030",
+        "K8S-SEC-031",
+        "K8S-SEC-032",
+        "K8S-SEC-033",
+        "K8S-SEC-999"
+      ]
+    }
+  ],
+  "finding_transitions": [],
+  "agent_context": [],
+  "notes": [],
+  "attack_paths": [
+    {
+      "id": "AP-001",
+      "risk_score": "CRITICAL",
+      "title": "Container Escape via Privileged + Host Filesystem",
+      "entry_point": "vuln-operator/vuln-operator-545554fcdc-6ddgq",
+      "impact": "Full node compromise \u2014 read /etc/shadow, write SSH keys, access kubelet credentials",
+      "steps": [
+        {
+          "step": 1,
+          "action": "Compromise vuln-operator/vuln-operator-545554fcdc-6ddgq via application vulnerability or supply chain attack",
+          "finding_index": 2,
+          "rule_id": "K8S-SEC-001"
+        },
+        {
+          "step": 2,
+          "action": "Use privileged container access to bypass all security controls",
+          "finding_index": 3,
+          "rule_id": "K8S-SEC-006"
+        },
+        {
+          "step": 3,
+          "action": "Access host filesystem via mounted sensitive path",
+          "finding_index": 4,
+          "rule_id": "K8S-SEC-006"
+        },
+        {
+          "step": 4,
+          "action": "Escape container: read host credentials, install persistence, pivot to other nodes"
+        }
+      ],
+      "findings_involved": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "AP-002",
+      "risk_score": "CRITICAL",
+      "title": "Network Sniffing via Host Network + Host PID",
+      "entry_point": "vuln-operator/vuln-operator-545554fcdc-6ddgq",
+      "impact": "Network traffic interception, access to host services including kubelet API on localhost",
+      "steps": [
+        {
+          "step": 1,
+          "action": "Compromise vuln-operator/vuln-operator-545554fcdc-6ddgq which has host network access",
+          "finding_index": 0,
+          "rule_id": "K8S-SEC-002"
+        },
+        {
+          "step": 2,
+          "action": "Sniff network traffic on all host interfaces",
+          "finding_index": 1,
+          "rule_id": "K8S-SEC-003"
+        },
+        {
+          "step": 3,
+          "action": "Access kubelet API on localhost:10250 to list/exec into other pods"
+        },
+        {
+          "step": 4,
+          "action": "Extract service account tokens from other pods on the node"
+        }
+      ],
+      "findings_involved": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "AP-003",
+      "risk_score": "CRITICAL",
+      "title": "Network Sniffing via Host Network + Host PID",
+      "entry_point": "vuln-operator/vuln-operator-545554fcdc-6ddgq",
+      "impact": "Network traffic interception, access to host services including kubelet API on localhost",
+      "steps": [
+        {
+          "step": 1,
+          "action": "Compromise vuln-operator/vuln-operator-545554fcdc-6ddgq which has host network access",
+          "finding_index": 0,
+          "rule_id": "K8S-SEC-002"
+        },
+        {
+          "step": 2,
+          "action": "Sniff network traffic on all host interfaces"
+        },
+        {
+          "step": 3,
+          "action": "Access kubelet API on localhost:10250 to list/exec into other pods"
+        },
+        {
+          "step": 4,
+          "action": "Extract service account tokens from other pods on the node"
+        }
+      ],
+      "findings_involved": [
+        0
+      ]
+    },
+    {
+      "id": "AP-005",
+      "risk_score": "CRITICAL",
+      "title": "Cluster Admin Takeover",
+      "entry_point": "vuln-operator/vuln-operator-sa",
+      "impact": "Full cluster admin access \u2014 create/delete any resource, access all secrets, modify RBAC",
+      "steps": [
+        {
+          "step": 1,
+          "action": "Compromise pod using service account bound to cluster-admin",
+          "finding_index": 6,
+          "rule_id": "K8S-SEC-031"
+        },
+        {
+          "step": 2,
+          "action": "Use SA token for full cluster API access"
+        },
+        {
+          "step": 3,
+          "action": "Create backdoor ClusterRoleBindings for persistence"
+        },
+        {
+          "step": 4,
+          "action": "Access all secrets and workloads across all namespaces"
+        }
+      ],
+      "findings_involved": [
+        6
+      ]
+    },
+    {
+      "id": "AP-008",
+      "risk_score": "CRITICAL",
+      "title": "Operator RBAC Manipulation",
+      "entry_point": "vuln-operator/vuln-operator",
+      "impact": "Operator SA can modify RBAC \u2014 create cluster-admin bindings for persistence",
+      "steps": [
+        {
+          "step": 1,
+          "action": "Compromise operator pod or its service account token",
+          "finding_index": 57,
+          "rule_id": "K8S-SEC-016"
+        },
+        {
+          "step": 2,
+          "action": "Use RBAC manipulation permissions to create new ClusterRoleBindings",
+          "finding_index": 58,
+          "rule_id": "K8S-SEC-016"
+        },
+        {
+          "step": 3,
+          "action": "Grant cluster-admin to attacker-controlled service account"
+        },
+        {
+          "step": 4,
+          "action": "Maintain persistent cluster access independent of operator"
+        }
+      ],
+      "findings_involved": [
+        57,
+        58
+      ]
+    },
+    {
+      "id": "AP-004",
+      "risk_score": "CRITICAL",
+      "title": "Secret Exfiltration via SA Permissions + Egress (namespace-level)",
+      "entry_point": "vuln-operator/*",
+      "impact": "Cluster secrets exfiltrated to external attacker-controlled server",
+      "steps": [
+        {
+          "step": 1,
+          "action": "Compromise any pod in vuln-operator with overpermissioned service account"
+        },
+        {
+          "step": 2,
+          "action": "Use SA token to list/read secrets cluster-wide"
+        },
+        {
+          "step": 3,
+          "action": "Exfiltrate credentials via unrestricted egress to external endpoint"
+        }
+      ],
+      "findings_involved": [
+        7,
+        8,
+        80
+      ]
+    },
+    {
+      "id": "AP-006",
+      "risk_score": "HIGH",
+      "title": "Privilege Escalation via Root + SA RBAC (namespace-level)",
+      "entry_point": "vuln-operator/*",
+      "impact": "Root container compromise leads to credential theft via overpermissioned SA",
+      "steps": [
+        {
+          "step": 1,
+          "action": "Exploit vulnerability in vuln-operator/* running as root"
+        },
+        {
+          "step": 2,
+          "action": "Use root access to read SA token from /var/run/secrets"
+        },
+        {
+          "step": 3,
+          "action": "Leverage SA permissions to access secrets or escalate RBAC"
+        }
+      ],
+      "findings_involved": [
+        7,
+        8,
+        12
+      ]
+    },
+    {
+      "id": "AP-007",
+      "risk_score": "HIGH",
+      "title": "Privilege Escalation via Root + SA RBAC (namespace-level)",
+      "entry_point": "vuln-operator/*",
+      "impact": "Root container compromise leads to credential theft via overpermissioned SA",
+      "steps": [
+        {
+          "step": 1,
+          "action": "Exploit vulnerability in vuln-operator/* running as root"
+        },
+        {
+          "step": 2,
+          "action": "Use root access to read SA token from /var/run/secrets"
+        },
+        {
+          "step": 3,
+          "action": "Leverage SA permissions to access secrets or escalate RBAC"
+        }
+      ],
+      "findings_involved": [
+        12,
+        64
+      ]
+    }
+  ],
+  "operator_profiles": []
+}
