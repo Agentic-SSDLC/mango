@@ -26,6 +26,7 @@ def format_full_report(
     active_recon_run=False,
     exploit_results=None,
     hypotheses=None,
+    engagement=None,
 ):
     """Assemble a complete structured markdown report from scan results."""
     sections = []
@@ -88,6 +89,9 @@ def format_full_report(
     collector = get_collector()
     if collector.items:
         sections.append(collector.format_for_report())
+
+    if engagement:
+        sections.append(engagement.format_investigation_trail())
 
     methodology = _build_methodology(
         pod_security_findings=pod_security_findings,

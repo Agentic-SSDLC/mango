@@ -158,3 +158,16 @@ def delete_pod(name, namespace, grace_period=5):
         return True
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
         return False
+
+
+def get_cluster_context():
+    """Return a dict identifying the current cluster: context name, server URL, user.
+
+    Returns empty strings for fields that can't be determined.
+    """
+    context = get_text(["config", "current-context"], timeout=5)
+    server = get_text(["whoami", "--show-server"], timeout=5) if OC == "oc" else ""
+    if not server:
+        server = get_text(["config", "view", "--minify", "-o", "jsonpath={.clusters[0].cluster.server}"], timeout=5)
+    user = get_text(["whoami"], timeout=5) if OC == "oc" else ""
+    return {"context": context, "server": server, "user": user}
