@@ -12,7 +12,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 
 3. **Pentest-quality deliverables** -- reports that name specific resources, demonstrate exploitation chains with evidence, cite compliance controls, and include remediation YAML. Ready to hand to a client or auditor.
 
-## Current State (v1.2.0)
+## Current State (v1.3.0)
 
 - **48 SARIF rules** including 13 operator-specific exploitation + recon gap checks
 - **16 MCP tools** for Claude agentic workflows including `test_webhooks`
@@ -21,9 +21,10 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **10 investigation hypotheses** auto-generated from findings, ranked by realistic impact
 - **Safe exploit demonstration** via `prove_exploit` with dry-run default and behavior observation
 - **Structured evidence collection** across all tool calls with timestamped audit trail
+- **Multi-session engagement state** with auto-save on crash, multi-cluster tracking, and investigation trail
 - **Structured reports** with executive summary, evidence trail, compliance refs (NIST 800-53, FedRAMP, CIS)
 - **AI analysis** via Claude (MCP, 15 tools) or Gemini (API, 2.5 Pro)
-- **358 tests**, 80% coverage, ruff-enforced code quality
+- **376 tests**, 80% coverage, ruff-enforced code quality
 
 ---
 
@@ -108,30 +109,26 @@ Evidence class with timestamp, action, result, status (CONFIRMED/POTENTIAL/MITIG
 
 ---
 
-## Phase 6: Engagement Workflow & State
+## Phase 6: Engagement Workflow & State -- IMPLEMENTED
 
 **Goal:** Support multi-session engagements, not just one-shot scans.
 
-**Impact: HIGH -- enables real pentest workflows that span hours or days**
+**IMPLEMENTED**
 
-### Engagement State Management
-Save engagement state to disk:
-- `.recon-engagement/` directory with findings, evidence, investigation trail
-- `--resume` flag picks up where the last session left off
-- Track which hypotheses were tested, which findings were confirmed
-- Agent context carries across sessions
+`--save-engagement` saves state to `.recon-engagement/state.json`. `--resume` loads prior state and merges new findings. Handles multi-day, multi-cluster engagements:
+- Findings, evidence, attack paths, operator profiles deduplicated across sessions
+- Cluster identity (context, server URL) tracked per session — switching clusters mid-engagement is handled
+- Auto-saves on Ctrl-C or cluster crash so progress is never lost
+- Investigation trail in reports shows session history, cluster info, hypothesis progress
+- `--engagement-dir` for custom state directory
 
 ### Investigation Trail
-The final report includes the investigation narrative:
-- Which hypotheses were tested and in what order
-- What tool calls were made and what they returned
-- How findings evolved from POTENTIAL to CONFIRMED
-- What the agent tried that didn't work (negative findings are valuable)
+Reports include investigation narrative: sessions table (with cluster identity when multi-cluster), hypotheses tested with results, remaining hypotheses to investigate.
 
-### Automated Engagement Mode
-`--auto-engage` runs the full workflow autonomously:
-- Recon -> initial access identification -> escalation testing -> evidence capture -> report
-- Human reviews the deliverable, not the investigation process
+**Not yet implemented:**
+- `--auto-engage` for fully autonomous workflow
+- Finding evolution tracking (POTENTIAL -> CONFIRMED transitions across sessions)
+- Agent context replay (carrying full conversation state, not just findings)
 
 ---
 

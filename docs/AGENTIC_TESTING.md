@@ -177,3 +177,36 @@ All tool calls that verify, confirm, or test findings produce structured evidenc
 - Each item has: timestamp, action, result, status (CONFIRMED/POTENTIAL/MITIGATED/OBSERVED), finding_id, source tool
 
 This makes every claim in the report auditable -- reviewers can trace exactly what was tested, when, and what the result was.
+
+## Engagement State
+
+Real pentests span multiple sessions. `--save-engagement` persists findings, evidence, hypotheses, and attack paths to `.recon-engagement/state.json`. `--resume` loads prior state and merges new results.
+
+### Multi-Cluster Tracking
+
+Each session records the active cluster (kube context, API server URL). When you resume on a different cluster, it's tracked separately. The investigation trail shows which cluster each session ran against.
+
+### Auto-Save on Crash
+
+If the cluster becomes unreachable or you interrupt with Ctrl-C, engagement state is automatically saved. Resume with `--resume` — no progress lost.
+
+### Investigation Trail
+
+Reports include an Investigation Trail section showing:
+- All sessions with timestamps, targets, and cluster identity
+- Hypotheses tested and their outcomes
+- Remaining hypotheses to investigate
+- Finding and evidence counts per session
+
+### Workflow
+
+```bash
+# Session 1: Initial scan
+oc recon --operator target-operator --save-engagement --offline-only --verify --attack-paths -o report --format all
+
+# Session 2: Deeper testing on same or different cluster
+oc recon --operator target-operator --save-engagement --resume --active-recon --prove-exploit --offline-only -o report --format all
+
+# Session 3: Final report incorporates all prior findings
+oc recon --operator target-operator --save-engagement --resume --offline-only -o final --format all
+```

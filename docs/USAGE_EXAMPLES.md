@@ -90,6 +90,27 @@ oc recon --operator target-operator --prove-exploit --offline-only -o exploit-re
 oc recon --operator target-operator --prove-exploit --no-dry-run --offline-only -o exploit-report --format all
 ```
 
+## Multi-Session Engagements
+
+```bash
+# Day 1: Initial scan on dev cluster — save engagement state
+oc recon --operator target-operator --save-engagement --offline-only --verify --attack-paths -o report --format all
+
+# Day 1 continued: Active recon, results merged into same engagement
+oc recon --operator target-operator --save-engagement --resume --active-recon --offline-only -o report --format all
+
+# Day 2: Different cluster (staging) — engagement tracks the cluster change
+oc recon --operator target-operator --save-engagement --resume --offline-only --verify -o report --format all
+
+# Check engagement state
+cat .recon-engagement/state.json | jq '.metadata, .clusters'
+
+# Custom engagement directory (per-client, per-project)
+oc recon -n production --save-engagement --engagement-dir ./engagements/client-acme --offline-only -o report --format all
+```
+
+If the cluster dies or you Ctrl-C mid-scan, engagement state is auto-saved. Resume with `--resume` to pick up from where you left off.
+
 ## CI/CD Integration
 
 ```bash

@@ -12,8 +12,8 @@ kubectl-recon/
 ├── MANIFEST.in                    # Package distribution manifest
 ├── .gitignore                     # Git ignore patterns
 ├── .mcp.json                     # MCP server configuration
-├── kubectl-recon.py              # Main script
-├── mcp_server.py                 # MCP server (12 tools for AI assistant integration)
+├── kubectl-recon.py              # Main CLI entry point
+├── mcp_server.py                 # MCP server (16 tools for AI assistant integration)
 │
 ├── docs/                          # Detailed documentation
 │   ├── README.md                  # Documentation index
@@ -25,6 +25,22 @@ kubectl-recon/
 │   ├── TARGET_BRIEF.md              # Penetration testing recon guide
 │   ├── SARIF_OUTPUT.md            # CI/CD integration with SARIF
 │   └── PERFORMANCE_OPTIMIZATION.md # Large cluster tuning
+│
+├── kubectl_recon/                 # Core package
+│   ├── client.py                  # Cluster client (single subprocess patch point)
+│   ├── constants.py               # SARIF rules, version, CLI name
+│   ├── findings.py                # Finding details and explanations
+│   ├── compliance.py              # NIST 800-53, FedRAMP, CIS, NSA/CISA mappings
+│   ├── engagement.py              # Multi-session engagement state management
+│   ├── evidence.py                # Structured evidence collection
+│   ├── scanners/                  # Scanner modules (pods, rbac, network, operator, active, etc.)
+│   ├── analysis/                  # Attack paths, hypotheses, behavior observation, verification
+│   └── output/                    # Report formatters (markdown, SARIF, JSON)
+│
+├── tests/                         # Test suite (376 tests)
+│   ├── mock_cluster.py            # Mock cluster fixtures (single patch point)
+│   ├── test_*.py                  # Unit tests
+│   └── integration/               # Integration tests (require live cluster)
 │
 └── examples/                      # CI/CD integration examples
     ├── README.md                  # Examples documentation
@@ -44,7 +60,7 @@ kubectl-recon/
 - **.gitignore** - Files and directories to ignore in git
 - **.mcp.json** - Configuration for the MCP (Model Context Protocol) server
 - **kubectl-recon.py** - The main executable script
-- **mcp_server.py** - MCP server exposing 12 tools for AI assistant integration
+- **mcp_server.py** - MCP server exposing 16 tools for AI assistant integration
 
 ### docs/
 
