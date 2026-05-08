@@ -712,6 +712,7 @@ significantly more valuable than one with only POTENTIAL findings.
             "all_namespaces": operator_info["all_namespaces"],
             "dangerous_permissions_count": len(operator_info["rbac"].get("dangerous_permissions", [])),
             "rbac_drift_count": len(operator_info.get("rbac_drift", [])),
+            "profile": operator_info.get("operator_profile", {}),
             "access_report": format_operator_report(operator_info, markdown=True),
         }
 
