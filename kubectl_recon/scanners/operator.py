@@ -526,6 +526,65 @@ def _format_operator_report_markdown(operator_info, full_output=False):
         lines.append(f"- {ns_name}")
     lines.append("")
 
+    # RBAC blast radius diagram
+    diagram = _generate_rbac_diagram(operator_info)
+    if diagram:
+        lines.append("### Blast Radius Diagram\n")
+        lines.append("```mermaid")
+        lines.append(diagram)
+        lines.append("```\n")
+
+    return "\n".join(lines)
+
+
+def _generate_rbac_diagram(operator_info):
+    """Generate a Mermaid graph showing the operator's RBAC blast radius."""
+    operator_name = operator_info.get("operator_name", "operator")
+    sa = operator_info.get("service_accounts", ["SA"])[0]
+    ns = operator_info.get("namespace", "ns")
+    rbac = operator_info.get("rbac", {})
+    crds = operator_info.get("crds_owned", [])
+
+    nodes = []
+    edges = []
+
+    sa_id = "SA"
+    nodes.append(f'    {sa_id}["{sa}"]')
+
+    for crb in rbac.get("cluster_role_bindings", []):
+        cr_name = crb.get("cluster_role", "")
+        crb_id = f"CRB_{cr_name.replace('-', '_')[:20]}"
+        nodes.append(f'    {crb_id}["{cr_name}"]')
+        edges.append(f"    {sa_id} -->|ClusterRoleBinding| {crb_id}")
+
+    ns_access = rbac.get("namespace_access", {})
+    for target_ns in sorted(ns_access.keys()):
+        if target_ns == "[cluster-wide]":
+            ns_id = "CLUSTER"
+            nodes.append('    CLUSTER(("cluster-wide"))')
+        else:
+            ns_id = f"NS_{target_ns.replace('-', '_')[:20]}"
+            nodes.append(f'    {ns_id}["{target_ns}"]')
+        edges.append(f"    {sa_id} --> {ns_id}")
+
+    for crd in crds:
+        crd_kind = crd.get("kind", "CRD")
+        crd_id = f"CRD_{crd_kind}"
+        nodes.append(f"    {crd_id}{{{{{crd_kind}}}}}")
+        edges.append(f"    {sa_id} -->|manages| {crd_id}")
+
+    if not edges:
+        return ""
+
+    lines = ["graph LR"]
+    seen = set()
+    for node in nodes:
+        if node not in seen:
+            seen.add(node)
+            lines.append(node)
+    for edge in edges:
+        lines.append(edge)
+
     return "\n".join(lines)
 
 

@@ -300,7 +300,7 @@ def _format_verification_section(verified_findings):
 
 
 def _format_attack_paths_section(attack_paths):
-    """Render attack path analysis."""
+    """Render attack path analysis with Mermaid flow diagrams."""
     lines = []
     lines.append("## Attack Paths\n")
 
@@ -308,13 +308,52 @@ def _format_attack_paths_section(attack_paths):
         lines.append(f"### {path.get('title', 'Unknown Path')}\n")
         lines.append(f"**Risk:** {path.get('risk', 'Unknown')}  ")
         lines.append(f"**Impact:** {path.get('impact', 'Unknown')}\n")
-        if path.get("steps"):
+
+        steps = path.get("steps", [])
+        if steps:
+            diagram = _generate_attack_chain_diagram(path)
+            if diagram:
+                lines.append("```mermaid")
+                lines.append(diagram)
+                lines.append("```\n")
+
             lines.append("**Exploitation Steps:**\n")
-            for i, step in enumerate(path["steps"], 1):
-                lines.append(f"{i}. {step}")
+            for i, step in enumerate(steps, 1):
+                if isinstance(step, dict):
+                    lines.append(f"{i}. {step.get('action', str(step))}")
+                else:
+                    lines.append(f"{i}. {step}")
             lines.append("")
         if path.get("evidence"):
             lines.append(f"**Evidence:** {', '.join(path['evidence'][:5])}\n")
+
+    return "\n".join(lines)
+
+
+def _generate_attack_chain_diagram(path):
+    """Generate a Mermaid flow diagram for an attack path."""
+    steps = path.get("steps", [])
+    if len(steps) < 2:
+        return ""
+
+    lines = ["graph LR"]
+    entry = path.get("entry_point", "Target")
+
+    for i, step in enumerate(steps):
+        action = step.get("action", str(step)) if isinstance(step, dict) else str(step)
+        short = action[:40] + "..." if len(action) > 40 else action
+        short = short.replace('"', "'")
+
+        node_id = f"S{i}"
+        if i == 0:
+            lines.append(f'    {node_id}["{short}"]')
+        elif i == len(steps) - 1:
+            lines.append(f'    {node_id}[["{short}"]]')
+        else:
+            lines.append(f'    {node_id}["{short}"]')
+
+        if i > 0:
+            lines.append(f"    S{i - 1} --> {node_id}")
 
     return "\n".join(lines)
 

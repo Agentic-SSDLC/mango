@@ -141,6 +141,8 @@ def query_gemini(
     is_batch=False,
     batch_idx=0,
     total_batches=0,
+    exploit_evidence=None,
+    hypotheses_text=None,
 ):
     """Sends JSON context, offline event summary, and log findings to Gemini."""
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
@@ -316,6 +318,27 @@ These files represent the current state of the cluster's configuration."
         except Exception:
             structured_findings = f"\n{pod_security_summary}\n"
 
+    exploit_section = ""
+    if exploit_evidence:
+        exploit_section = f"""
+--- EXPLOIT DEMONSTRATION RESULTS ---
+The following exploitation tests were performed. Incorporate CONFIRMED results as proven
+vulnerabilities in the Detailed Findings section with the highest confidence level.
+
+{exploit_evidence}
+"""
+
+    hypotheses_section = ""
+    if hypotheses_text:
+        hypotheses_section = f"""
+--- INVESTIGATION HYPOTHESES ---
+These attack scenarios were identified from the scan findings, ranked by realistic impact.
+Use them to structure your analysis -- the highest-priority hypotheses should be the focus
+of your Detailed Findings and Executive Summary.
+
+{hypotheses_text}
+"""
+
     final_prompt = f"""
     {compliance_block}
 
@@ -324,6 +347,10 @@ These files represent the current state of the cluster's configuration."
     {structured_findings}
 
     {event_summary}
+
+    {exploit_section}
+
+    {hypotheses_section}
 
     --- START CLUSTER STATE ---
     {json.dumps(context_data, indent=2)}

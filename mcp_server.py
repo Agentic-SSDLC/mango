@@ -1045,6 +1045,77 @@ def prove_exploit(
 
 
 @mcp.tool()
+def test_webhooks(
+    operator_name: str,
+) -> str:
+    """Test whether admission webhooks effectively block dangerous CR fields.
+
+    Creates test CRs with security-sensitive field values (privileged=true,
+    hostPath=/, etc.) and checks if admission webhooks reject them.
+
+    Results show which fields are blocked vs accepted:
+    - BLOCKED: webhook correctly rejects the dangerous value
+    - NOT BLOCKED: webhook exists but does not validate this field
+
+    Use after test_operator_escalation() identifies exploitable CRD fields.
+    This determines whether the exploitation path is mitigated by webhooks.
+    """
+    metadata = _collect_metadata(None, False)
+    warnings = []
+
+    operator_info = discover_operator(operator_name)
+    csv_data = get_csv_data(operator_name, None)
+    crds = discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
+    operator_info["crds_owned"] = crds
+    operand_ns = discover_operand_namespaces(crds, operator_info["namespace"])
+    operator_info["all_namespaces"] = sorted({operator_info["namespace"]} | set(operand_ns))
+
+    from kubectl_recon.analysis.behavior import test_webhook_effectiveness
+    from kubectl_recon.scanners.operator_exploit import analyze_crd_schema
+
+    all_results = []
+    for crd in crds:
+        exploitable = analyze_crd_schema(crd["name"])
+        if not exploitable:
+            continue
+
+        test_fields = []
+        seen_rules = set()
+        for field in exploitable:
+            if field["rule_id"] in seen_rules:
+                continue
+            seen_rules.add(field["rule_id"])
+            field_name = field["field"].split(".")[-1]
+            if "privileged" in field_name.lower():
+                test_fields.append(("privileged", True))
+            elif "image" in field_name.lower():
+                test_fields.append(("image", "evil-image:latest"))
+            elif "command" in field_name.lower():
+                test_fields.append(("command", "cat /etc/shadow"))
+            elif "hostpath" in field_name.lower() or "mounthostpath" in field_name.lower():
+                test_fields.append(("mountHostPath", "/"))
+
+        if test_fields:
+            results = test_webhook_effectiveness(operator_info, crd, test_fields)
+            all_results.extend(results)
+
+    blocked = sum(1 for r in all_results if r["blocked"])
+
+    data = {
+        "operator": operator_name,
+        "total_tests": len(all_results),
+        "blocked": blocked,
+        "not_blocked": len(all_results) - blocked,
+        "results": all_results,
+    }
+
+    if all_results and blocked == 0:
+        warnings.append("No webhooks blocked any dangerous CR fields -- all exploitation paths are viable")
+
+    return _make_envelope("test_webhooks", data, metadata, warnings)
+
+
+@mcp.tool()
 def active_recon(
     namespace: str | None = None,
     image: str | None = None,
