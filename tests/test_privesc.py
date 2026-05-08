@@ -274,6 +274,78 @@ class TestPrivescEdgeCases:
         crit = " ".join(findings.get("CRITICAL", []))
         assert "host processes visible" in crit or "hostPID" in crit
 
+    def test_core_pattern_writable_critical(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "ESCAPE:" in cmd_str:
+                return 0, "ESCAPE:/proc/sys/kernel/core_pattern\n"
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        crit = " ".join(findings.get("CRITICAL", []))
+        assert "core_pattern" in crit
+
+    def test_cgroup_escape_critical(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "release_agent" in cmd_str:
+                return 0, "CGROUP_ESCAPE\n"
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        crit = " ".join(findings.get("CRITICAL", []))
+        assert "cgroup" in crit.lower() or "release_agent" in crit
+
+    def test_block_device_access_critical(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "/dev/sda" in cmd_str:
+                return 0, "/dev/nvme0n1\n/dev/nvme0n1p1\n"
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        crit = " ".join(findings.get("CRITICAL", []))
+        assert "block device" in crit.lower() or "nvme" in crit
+
+    def test_ld_preload_writable_critical(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "ESCAPE:" in cmd_str:
+                return 0, "ESCAPE:/etc/ld.so.preload\n"
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        crit = " ".join(findings.get("CRITICAL", []))
+        assert "ld.so" in crit.lower() or "LD_PRELOAD" in crit
+
     def test_hostnetwork_confirmed_by_tcp_count(self, mock_cluster):
         from unittest.mock import patch
 

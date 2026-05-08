@@ -496,7 +496,85 @@ def run_active_recon(
                     f"-- persistence possible [K8S-SEC-062]"
                 )
 
-        print("   [15/23] Checking for container runtime sockets...", file=sys.stderr)
+        print("   [15/23] Checking container escape vectors...", file=sys.stderr)
+        rc, out = _exec_in_pod(
+            pod_name,
+            ns,
+            [
+                "sh",
+                "-c",
+                "for f in /proc/sysrq-trigger /proc/sys/kernel/core_pattern /etc/ld.so.preload /etc/ld.so.conf; "
+                'do test -w "$f" 2>/dev/null && echo "ESCAPE:$f"; done',
+            ],
+            timeout=5,
+        )
+        if rc == 0 and out and "ESCAPE:" in out:
+            escape_paths = [line.split("ESCAPE:")[1] for line in out.strip().splitlines() if "ESCAPE:" in line]
+            for ep in escape_paths:
+                if "core_pattern" in ep:
+                    findings["CRITICAL"].append(
+                        f"🚨 {ns}/{pod_name}: Writable /proc/sys/kernel/core_pattern "
+                        f"-- execute arbitrary commands as root on segfault [K8S-SEC-062]"
+                    )
+                elif "sysrq" in ep:
+                    findings["CRITICAL"].append(
+                        f"🚨 {ns}/{pod_name}: Writable /proc/sysrq-trigger "
+                        f"-- trigger kernel reboot, crash, or OOM kill [K8S-SEC-062]"
+                    )
+                elif "ld.so" in ep:
+                    findings["CRITICAL"].append(
+                        f"🚨 {ns}/{pod_name}: Writable {ep} "
+                        f"-- LD_PRELOAD injection into every new process [K8S-SEC-062]"
+                    )
+
+        rc, out = _exec_in_pod(
+            pod_name,
+            ns,
+            ["sh", "-c", "ls /dev/sda* /dev/vda* /dev/xvda* /dev/nvme* 2>/dev/null | head -5"],
+            timeout=5,
+        )
+        if rc == 0 and out and out.strip():
+            findings["CRITICAL"].append(
+                f"🚨 {ns}/{pod_name}: Host block devices accessible: {out.strip().splitlines()[0]} "
+                f"-- read/write entire host disk [K8S-SEC-063]"
+            )
+
+        rc, out = _exec_in_pod(
+            pod_name,
+            ns,
+            ["sh", "-c", "mount 2>/dev/null | grep -E 'debugfs|tracefs' | head -2"],
+            timeout=5,
+        )
+        if rc == 0 and out and out.strip():
+            findings["HIGH"].append(
+                f"⚠️  {ns}/{pod_name}: Debug filesystem mounted: {out.strip().splitlines()[0][:80]} "
+                f"-- kernel debugging access"
+            )
+
+        rc, out = _exec_in_pod(pod_name, ns, ["sh", "-c", "dmesg 2>/dev/null | head -1"], timeout=5)
+        if rc == 0 and out and out.strip() and "Permission denied" not in out:
+            findings["MEDIUM"].append(
+                f"⚠️  {ns}/{pod_name}: dmesg readable -- kernel addresses exposed for KASLR bypass"
+            )
+
+        rc, out = _exec_in_pod(
+            pod_name,
+            ns,
+            [
+                "sh",
+                "-c",
+                'test -w /sys/fs/cgroup/*/release_agent 2>/dev/null && echo "CGROUP_ESCAPE" || '
+                'test -w /sys/fs/cgroup/release_agent 2>/dev/null && echo "CGROUP_ESCAPE" || echo ""',
+            ],
+            timeout=5,
+        )
+        if rc == 0 and "CGROUP_ESCAPE" in (out or ""):
+            findings["CRITICAL"].append(
+                f"🚨 {ns}/{pod_name}: Writable cgroup release_agent "
+                f"-- classic container escape via notify_on_release [K8S-SEC-063]"
+            )
+
+        print("   [16/24] Checking for container runtime sockets...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name,
             ns,
