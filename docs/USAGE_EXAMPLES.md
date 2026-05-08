@@ -94,6 +94,9 @@ oc recon --operator target-operator --test-persistence --offline-only -o persist
 
 # Compare against a previous scan (what got fixed?)
 oc recon -n production --offline-only --baseline previous-scan.json -o delta-report --format all
+
+# Full autonomous pentest workflow (scan + verify + exploit + persistence + report)
+oc recon --operator target-operator --auto-engage -o engagement --format all
 ```
 
 ## Multi-Session Engagements

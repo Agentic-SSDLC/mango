@@ -198,6 +198,7 @@ Active Recon:
   --prove-exploit          Run safe exploit demonstrations on operator CRDs
   --no-dry-run             Execute exploit demos live (creates/cleans up test CRs)
   --test-persistence       Test if attacker can establish persistent access (RBAC backdoors, webhooks, subscription tampering, hostPath)
+  --auto-engage            Full autonomous pentest workflow (scan + verify + exploit + persistence + report)
 
 Analysis:
   --baseline FILE          Compare against a previous JSON scan to show fixed/new/unchanged findings

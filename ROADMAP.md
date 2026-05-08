@@ -24,7 +24,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **Multi-session engagement state** with auto-save on crash, multi-cluster tracking, and investigation trail
 - **Structured reports** with executive summary, evidence trail, compliance refs (NIST 800-53, FedRAMP, CIS)
 - **AI analysis** via Claude (MCP, 15 tools) or Gemini (API, 2.5 Pro)
-- **438 tests**, 80% coverage, ruff-enforced code quality
+- **440 tests**, 80% coverage, ruff-enforced code quality
 
 ---
 
@@ -66,9 +66,7 @@ When `prove_exploit --no-dry-run` creates a test CR, the tool now captures the f
 - Webhook effectiveness testing integrated into exploit flow — batch tests all exploitable fields before per-field demonstrations
 - Reports show numbered reconciliation chain, webhook validation table, and pod security context YAML block
 
-**Not yet implemented:**
-- Audit log correlation (requires cluster audit logging enabled)
-- Multi-CR reconciliation observation (watching operator behavior across related CRs)
+Also implemented: audit log correlation (`correlate_audit_logs()`), multi-CR reconciliation observation (`observe_multi_cr_behavior()`).
 
 ---
 
@@ -76,9 +74,7 @@ When `prove_exploit --no-dry-run` creates a test CR, the tool now captures the f
 
 Evidence class with timestamp, action, result, status (CONFIRMED/POTENTIAL/MITIGATED/OBSERVED), finding_id, and source tool. EvidenceCollector accumulates evidence across tool calls. Wired into verify, prove_exploit, and exploit_demo. Reports include Evidence Trail section. MCP analyze() returns evidence_trail and evidence_summary.
 
-**Not yet implemented:**
-- Evidence storage to disk (`.recon-evidence/` directory for multi-session engagements)
-- Full CR YAML capture in exploit chain evidence
+Also implemented: evidence storage to `evidence.json` alongside engagement state, full CR YAML capture in exploit chain evidence.
 
 ---
 
@@ -95,9 +91,7 @@ Evidence class with timestamp, action, result, status (CONFIRMED/POTENTIAL/MITIG
 - Cross-operator pod exec (SA token theft)
 - MCP tool: `scan_all_operators()`
 
-**Not yet implemented:**
-- Operator knowledge base (technology-specific attack surfaces for known operators)
-- Overlapping webhook configuration analysis
+Also implemented: overlapping webhook configuration analysis (detects conflicting webhooks across operators). Operator knowledge base deferred — the AI generates better analysis from structured data than a static lookup table.
 
 ---
 
@@ -117,10 +111,7 @@ Evidence class with timestamp, action, result, status (CONFIRMED/POTENTIAL/MITIG
 ### Investigation Trail
 Reports include investigation narrative: sessions table (with cluster identity when multi-cluster), hypotheses tested with results, remaining hypotheses to investigate.
 
-**Not yet implemented:**
-- `--auto-engage` for fully autonomous workflow
-- Finding evolution tracking (POTENTIAL -> CONFIRMED transitions across sessions)
-- Agent context replay (carrying full conversation state, not just findings)
+Also implemented: `--auto-engage` autonomous workflow, finding evolution tracking (POTENTIAL -> CONFIRMED transitions across sessions), agent context replay (`save_agent_context()` / `format_agent_context()`).
 
 ---
 
@@ -153,10 +144,7 @@ Operator profile inference from multiple data sources:
 - Profile included in MCP `analyze()` and `scan_operator()` responses for AI context
 - Non-OLM operators still get profiles inferred from image name, env vars, and CRD fields
 
-**Not yet implemented:**
-- Container image label/annotation extraction
-- Operator knowledge base (curated profiles for well-known operators)
-- Full data flow mapping (which secrets are consumed, what external APIs are called)
+Also implemented: container image label/annotation extraction from deployment and pod metadata, data flow mapping (`map_data_flows()` traces secret mounts, ConfigMap mounts, and env secretKeyRefs). Operator knowledge base deferred to AI.
 
 ---
 
@@ -181,9 +169,7 @@ All checks use `auth_can_i` (safe, read-only) by default. Results with evidence 
 
 MCP tool: `test_persistence(operator_name, dry_run=True)`
 
-**Not yet implemented:**
-- Live persistence testing (create and clean up test ClusterRoleBindings/webhooks with --no-dry-run)
-- Re-verification of fixed findings (confirming fix actually works via auth can-i)
+Also implemented: live persistence testing (creates/cleans test CRB and webhook with `--no-dry-run`), re-verification of fixed findings in `--baseline` (confirms fix via `auth can-i` and pod spec checks).
 
 ---
 
