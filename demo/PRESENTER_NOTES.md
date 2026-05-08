@@ -95,7 +95,7 @@ brew install agg  # or: cargo install agg
 
 ### 7. Agentic Pentesting with Claude (THE SHOWSTOPPER)
 - "This is what makes this tool different from anything else out there"
-- "Claude acts as the pentester -- 15 MCP tools at its disposal"
+- "Claude acts as the pentester -- 16 MCP tools at its disposal"
 - "It decides what to verify, runs active recon when it sees network risks"
 - "The final report has CONFIRMED findings with evidence -- maximum credibility"
 - "New: test_operator_escalation and prove_exploit -- Claude can demonstrate exploitation chains with evidence"

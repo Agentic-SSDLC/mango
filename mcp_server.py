@@ -877,6 +877,51 @@ def scan_operator(
 
 
 @mcp.tool()
+def scan_all_operators() -> str:
+    """Scan every operator in the cluster and find cross-operator attack chains.
+
+    Discovers all operator deployments, maps each one's RBAC, CRDs, and
+    namespace access. Then checks for cross-operator risks:
+    - Shared namespaces (privilege confusion)
+    - Operator A's SA can create/update Operator B's CRs
+    - Operators with cluster-admin affecting all others
+    - Cross-operator pod exec access (SA token theft)
+
+    Use this when you want the big picture across all operators, not just one.
+    """
+    metadata = _collect_metadata(None, True)
+    warnings = []
+
+    from kubectl_recon.scanners.multi_operator import scan_all_operators as _scan_all
+
+    summary, profiles, cross_findings = _scan_all()
+
+    total = sum(len(v) for v in cross_findings.values())
+    data = {
+        "summary": summary,
+        "operator_count": len(profiles),
+        "operators": [
+            {
+                "name": op["name"],
+                "namespace": op["namespace"],
+                "sa": op["sa"],
+                "blast_radius": op["blast_radius"],
+                "crd_count": len(op["crds"]),
+                "namespace_count": len(op["all_namespaces"]),
+            }
+            for op in profiles
+        ],
+        "cross_operator_findings": {sev: findings for sev, findings in cross_findings.items() if findings},
+        "total_cross_findings": total,
+    }
+
+    if total:
+        warnings.append(f"{total} cross-operator risk(s) found")
+
+    return _make_envelope("scan_all_operators", data, metadata, warnings)
+
+
+@mcp.tool()
 def test_operator_escalation(
     operator_name: str,
 ) -> str:

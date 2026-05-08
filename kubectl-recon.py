@@ -109,6 +109,11 @@ Examples:
         help="List available operator deployments in the cluster and exit.",
     )
     parser.add_argument(
+        "--scan-all-operators",
+        action="store_true",
+        help="Scan every operator in the cluster, map combined RBAC, and find cross-operator attack chains.",
+    )
+    parser.add_argument(
         "--checks",
         help="Comma-separated list of checks to run: pods,logs,network,psa,scc,events,recon,rbac. Default: all.",
     )
@@ -1255,6 +1260,29 @@ def main():
     # LIST OPERATORS: enumerate and exit
     if args.list_operators:
         _run_list_operators(args)
+
+    # MULTI-OPERATOR MODE: scan all operators and find cross-operator chains
+    if hasattr(args, "scan_all_operators") and args.scan_all_operators:
+        from kubectl_recon.scanners.multi_operator import format_multi_operator_report, scan_all_operators
+
+        summary, profiles, cross_findings = scan_all_operators(
+            namespace=args.namespace if args.namespace != "default" else None
+        )
+        print(summary)
+
+        if args.output:
+            report = format_multi_operator_report(profiles, cross_findings)
+            scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+            with open(args.output, "w") as f:
+                f.write("# Multi-Operator Security Assessment\n\n")
+                f.write(format_metadata_header(scan_metadata) + "\n")
+                f.write(report)
+            print(f"✅ Report saved to: {args.output}")
+
+        for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW"]:
+            for finding in cross_findings.get(sev, []):
+                print(finding)
+        sys.exit(0)
 
     # OPERATOR MODE: Discover operator scope, then run scans across all discovered namespaces
     if args.operator:
