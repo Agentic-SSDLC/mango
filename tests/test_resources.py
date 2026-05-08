@@ -245,3 +245,88 @@ class TestGetClusterResources:
             items, skipped = get_cluster_resources()
         assert items == []
         assert skipped == {}
+
+
+class TestPermissionDeniedFallback:
+    """Tests for the permission-denied fallback path in get_namespaced_resources."""
+
+    def test_permission_denied_fallback(self):
+        """When bulk fetch returns 'forbidden', fall back to individual resource fetching."""
+        import json
+
+        from kubectl_recon.scanners.resources import get_namespaced_resources
+
+        call_count = {"n": 0}
+        api_resources_output = b"pods\nservices\nsecrets\n"
+        pods_items = {"items": [{"kind": "Pod", "metadata": {"name": "p1", "namespace": "ns"}}]}
+        services_items = {"items": [{"kind": "Service", "metadata": {"name": "s1", "namespace": "ns"}}]}
+
+        def mock_check_output(cmd, **kwargs):
+            call_count["n"] += 1
+            cmd_str = " ".join(str(c) for c in cmd)
+
+            # First call: api-resources discovery
+            if "api-resources" in cmd_str:
+                return api_resources_output
+
+            # Second call: bulk GET that fails with forbidden
+            if "pods,services,secrets" in cmd_str:
+                raise subprocess.CalledProcessError(1, cmd, output=b"", stderr=b"Error: forbidden: access denied")
+
+            # Individual resource fallback calls
+            if "get" in cmd_str and "pods" in cmd_str and "services" not in cmd_str:
+                return json.dumps(pods_items).encode()
+            if "get" in cmd_str and "services" in cmd_str:
+                return json.dumps(services_items).encode()
+            if "get" in cmd_str and "secrets" in cmd_str:
+                raise subprocess.CalledProcessError(1, cmd, output=b"", stderr=b"forbidden: secrets access denied")
+
+            return b'{"items": []}'
+
+        with patch("kubectl_recon.client.subprocess.check_output", side_effect=mock_check_output):
+            items, skipped = get_namespaced_resources(namespace="test-ns")
+
+        # Should have recovered pods and services individually
+        assert len(items) == 2
+        kinds = {item["kind"] for item in items}
+        assert "Pod" in kinds
+        assert "Service" in kinds
+
+        # Secrets should be in skipped due to permission error
+        assert "secrets" in skipped
+        assert "permissions" in skipped["secrets"].lower()
+
+    def test_permission_denied_fallback_with_invalid_json(self):
+        """Fallback handles invalid JSON from individual resources gracefully."""
+        import json
+
+        from kubectl_recon.scanners.resources import get_namespaced_resources
+
+        api_resources_output = b"pods\nservices\n"
+        pods_items = {"items": [{"kind": "Pod", "metadata": {"name": "p1", "namespace": "ns"}}]}
+
+        def mock_check_output(cmd, **kwargs):
+            cmd_str = " ".join(str(c) for c in cmd)
+
+            if "api-resources" in cmd_str:
+                return api_resources_output
+
+            # Bulk GET fails with forbidden
+            if "pods,services" in cmd_str:
+                raise subprocess.CalledProcessError(1, cmd, output=b"", stderr=b"forbidden: access denied")
+
+            # pods succeeds, services returns garbage
+            if "get" in cmd_str and "pods" in cmd_str and "services" not in cmd_str:
+                return json.dumps(pods_items).encode()
+            if "get" in cmd_str and "services" in cmd_str:
+                return b"not valid json at all"
+
+            return b'{"items": []}'
+
+        with patch("kubectl_recon.client.subprocess.check_output", side_effect=mock_check_output):
+            items, skipped = get_namespaced_resources(namespace="test-ns")
+
+        assert len(items) == 1
+        assert items[0]["kind"] == "Pod"
+        assert "services" in skipped
+        assert "Invalid JSON" in skipped["services"]

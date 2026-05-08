@@ -118,12 +118,168 @@ def scan_rbac(namespace=None, all_namespaces=False):
                         f"⚠️  {s_ns}/default: Default SA has non-default RoleBinding '{rb_name}' to role '{role_name}'"
                     )
 
+    # Check Group and User subjects in ClusterRoleBindings
+    dangerous_groups = {"system:authenticated", "system:unauthenticated", "system:serviceaccounts"}
+    for crb in all_crbs:
+        crb_name = crb.get("metadata", {}).get("name", "")
+        role_ref = crb.get("roleRef", {})
+        role_name = role_ref.get("name", "")
+
+        for subject in crb.get("subjects", []):
+            s_kind = subject.get("kind", "")
+            s_name = subject.get("name", "")
+
+            if s_kind == "Group" and s_name in dangerous_groups:
+                cr = cluster_roles.get(role_name, {})
+                rules = cr.get("rules", [])
+                has_write = any(
+                    any(v in rule.get("verbs", []) for v in ["create", "update", "patch", "delete", "*"])
+                    for rule in rules
+                )
+                if role_name == "cluster-admin":
+                    findings["CRITICAL"].append(
+                        f"🚨 Group '{s_name}': Bound to cluster-admin via ClusterRoleBinding '{crb_name}' "
+                        f"- Every authenticated user has full cluster access"
+                    )
+                elif has_write:
+                    findings["HIGH"].append(
+                        f"⚠️  Group '{s_name}': Bound to role '{role_name}' via ClusterRoleBinding '{crb_name}' "
+                        f"- Broad group has write permissions cluster-wide"
+                    )
+                elif s_name == "system:unauthenticated":
+                    findings["HIGH"].append(
+                        f"⚠️  Group 'system:unauthenticated': Bound to role '{role_name}' via '{crb_name}' "
+                        f"- Unauthenticated users have cluster access"
+                    )
+
+            elif s_kind == "User" and role_name == "cluster-admin":
+                findings["HIGH"].append(
+                    f"⚠️  User '{s_name}': Bound to cluster-admin via ClusterRoleBinding '{crb_name}'"
+                )
+
+    # Check Group subjects in RoleBindings
+    for rb in all_rbs:
+        rb_name = rb.get("metadata", {}).get("name", "")
+        rb_ns = rb.get("metadata", {}).get("namespace", "")
+        role_ref = rb.get("roleRef", {})
+        role_name = role_ref.get("name", "")
+
+        for subject in rb.get("subjects", []):
+            s_kind = subject.get("kind", "")
+            s_name = subject.get("name", "")
+
+            if s_kind == "Group" and s_name in dangerous_groups:
+                findings["MEDIUM"].append(
+                    f"⚠️  Group '{s_name}': Bound to role '{role_name}' via RoleBinding '{rb_name}' in {rb_ns} "
+                    f"- Broad group has namespace-level access"
+                )
+
     total = sum(len(v) for v in findings.values())
     summary = f"--- RBAC SCAN ---\nChecked {len(sa_names)} service accounts, {checked_bindings} cluster role bindings\n"
     if total:
         summary += f"Found {total} RBAC issue(s)\n"
     else:
         summary += "No RBAC issues found\n"
+    return summary, findings, None
+
+
+def scan_configmap_content(namespace=None, all_namespaces=False):
+    """Scan ConfigMap content for sensitive data, connection strings, and architecture reveals."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+
+    configmaps = get_json("configmaps", namespace=namespace, all_namespaces=all_namespaces)
+
+    sensitive_patterns = {
+        "password": "PASSWORD",
+        "passwd": "PASSWORD",
+        "secret": "SECRET",
+        "api_key": "API_KEY",
+        "apikey": "API_KEY",
+        "token": "TOKEN",
+        "private_key": "PRIVATE_KEY",
+        "connection_string": "CONNECTION_STRING",
+        "database_url": "DATABASE_URL",
+        "dsn": "DSN",
+        "jdbc:": "JDBC_URL",
+        "mongodb://": "MONGODB_URL",
+        "postgres://": "POSTGRES_URL",
+        "mysql://": "MYSQL_URL",
+        "redis://": "REDIS_URL",
+        "amqp://": "AMQP_URL",
+    }
+
+    for cm in configmaps:
+        cm_name = cm.get("metadata", {}).get("name", "")
+        cm_ns = cm.get("metadata", {}).get("namespace", namespace or "default")
+        cm_id = f"{cm_ns}/{cm_name}"
+        data = cm.get("data", {})
+
+        for key, value in data.items():
+            if not isinstance(value, str):
+                continue
+            combined = f"{key.lower()}={value.lower()}"
+
+            for pattern, label in sensitive_patterns.items():
+                if pattern in combined:
+                    if "://" in value and any(
+                        proto in value.lower() for proto in ["postgres", "mysql", "mongodb", "redis", "amqp", "jdbc"]
+                    ):
+                        findings["HIGH"].append(
+                            f"⚠️  {cm_id}: ConfigMap key '{key}' contains database/service connection string ({label})"
+                        )
+                    elif pattern in key.lower() and value.strip():
+                        findings["MEDIUM"].append(
+                            f"⚠️  {cm_id}: ConfigMap key '{key}' may contain sensitive data ({label}) "
+                            f"- Should be in a Secret, not ConfigMap"
+                        )
+                    break
+
+    total = sum(len(v) for v in findings.values())
+    summary = f"--- CONFIGMAP CONTENT SCAN ---\nScanned {len(configmaps)} ConfigMaps\n"
+    if total:
+        summary += f"Found {total} issue(s)\n"
+    else:
+        summary += "No sensitive data found in ConfigMaps\n"
+    return summary, findings, None
+
+
+def scan_finalizers_and_leases(namespace=None, all_namespaces=False):
+    """Check for finalizer abuse potential and leader election leases."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+
+    pods = get_json("pods", namespace=namespace, all_namespaces=all_namespaces)
+    for pod in pods:
+        finalizers = pod.get("metadata", {}).get("finalizers", [])
+        if finalizers:
+            pod_name = pod.get("metadata", {}).get("name", "")
+            pod_ns = pod.get("metadata", {}).get("namespace", namespace or "default")
+            findings["INFO"].append(
+                f"ℹ️  {pod_ns}/{pod_name}: Has finalizer(s): {', '.join(finalizers)} "
+                f"- Deletion can be blocked if finalizer controller is unavailable"
+            )
+
+    namespaces_to_check = [namespace] if namespace and not all_namespaces else []
+    if all_namespaces:
+        ns_list = get_json("namespaces")
+        namespaces_to_check = [ns.get("metadata", {}).get("name", "") for ns in ns_list]
+
+    for ns in namespaces_to_check:
+        leases = get_json("leases", namespace=ns)
+        for lease in leases:
+            lease_name = lease.get("metadata", {}).get("name", "")
+            holder = lease.get("spec", {}).get("holderIdentity", "unknown")
+            if "operator" in lease_name.lower() or "controller" in lease_name.lower():
+                findings["INFO"].append(
+                    f"ℹ️  {ns}/{lease_name}: Leader election lease held by '{holder}' "
+                    f"- Deleting this lease forces leader re-election (potential disruption)"
+                )
+
+    total = sum(len(v) for v in findings.values())
+    summary = "--- FINALIZER & LEASE SCAN ---\n"
+    if total:
+        summary += f"Found {total} item(s)\n"
+    else:
+        summary += "No notable finalizers or leases found\n"
     return summary, findings, None
 
 

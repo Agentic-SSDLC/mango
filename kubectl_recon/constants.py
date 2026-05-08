@@ -54,4 +54,8 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-046": "OperatorSecretInjection",
     "K8S-SEC-047": "ExposedSACanCreateCR",
     "K8S-SEC-048": "ExposedSACanModifyOperatorConfig",
+    "K8S-SEC-050": "DangerousGroupBinding",
+    "K8S-SEC-051": "UnauthenticatedAccess",
+    "K8S-SEC-052": "SensitiveDataInConfigMap",
+    "K8S-SEC-053": "ConnectionStringInConfigMap",
 }

@@ -397,6 +397,33 @@ COMPLIANCE_MAP = {
         "nsa_cisa": ["Section 2 - RBAC: Exposed pods should not have operator config modification permissions"],
         "fedramp": ["CM-5 [Moderate, High]", "AC-3 [Low, Moderate, High]"],
     },
+    "K8S-SEC-050": {
+        "cis_benchmark": ["5.1.5 - Ensure that default service accounts are not actively used"],
+        "nist_800_53": ["AC-6 - Least Privilege", "AC-3 - Access Enforcement"],
+        "nsa_cisa": ["Section 2 - RBAC: Restrict broad group bindings"],
+        "fedramp": ["AC-6 [Moderate, High]", "AC-3 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-051": {
+        "cis_benchmark": ["5.1.5 - Ensure that default service accounts are not actively used"],
+        "nist_800_53": [
+            "AC-14 - Permitted Actions Without Identification or Authentication",
+            "AC-3 - Access Enforcement",
+        ],
+        "nsa_cisa": ["Section 2 - RBAC: No unauthenticated access to cluster resources"],
+        "fedramp": ["AC-14 [Low, Moderate, High]", "AC-3 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-052": {
+        "cis_benchmark": ["5.4.1 - Prefer using secrets as files over environment variables"],
+        "nist_800_53": ["SC-28 - Protection of Information at Rest", "IA-5 - Authenticator Management"],
+        "nsa_cisa": ["Section 5 - Secrets Management: Do not store credentials in ConfigMaps"],
+        "fedramp": ["SC-28 [Moderate, High]", "IA-5 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-053": {
+        "cis_benchmark": [],
+        "nist_800_53": ["SC-28 - Protection of Information at Rest", "IA-5 - Authenticator Management"],
+        "nsa_cisa": ["Section 5 - Secrets Management: Connection strings should not be in ConfigMaps"],
+        "fedramp": ["SC-28 [Moderate, High]", "IA-5 [Low, Moderate, High]"],
+    },
 }
 
 # Offline reference for compliance controls — title, description, and documentation URL

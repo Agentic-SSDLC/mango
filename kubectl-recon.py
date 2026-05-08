@@ -39,7 +39,7 @@ from kubectl_recon.scanners.operator import (
     map_operator_rbac,
 )
 from kubectl_recon.scanners.pods import scan_pod_security
-from kubectl_recon.scanners.rbac import scan_rbac
+from kubectl_recon.scanners.rbac import scan_configmap_content, scan_finalizers_and_leases, scan_rbac
 from kubectl_recon.scanners.recon import format_recon_report, gather_recon_data
 from kubectl_recon.scanners.resources import get_cluster_resources, get_namespaced_resources, sanitize_data
 from kubectl_recon.security import DEFAULT_LOG_PATTERNS
@@ -343,6 +343,8 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             extras.append(scan_scc_usage(namespace=ns)[1])
         if "rbac" in args._enabled_checks:
             extras.append(scan_rbac(namespace=ns)[1])
+            extras.append(scan_configmap_content(namespace=ns)[1])
+            extras.append(scan_finalizers_and_leases(namespace=ns)[1])
         for extra in extras:
             for sev in all_pod_findings:
                 all_pod_findings[sev].extend(extra.get(sev, []))
@@ -1335,6 +1337,8 @@ def main():
 
     if "rbac" in args._enabled_checks:
         _merge_findings(*scan_rbac(namespace=ns_arg, all_namespaces=ns_all))
+        _merge_findings(*scan_configmap_content(namespace=ns_arg, all_namespaces=ns_all))
+        _merge_findings(*scan_finalizers_and_leases(namespace=ns_arg, all_namespaces=ns_all))
 
     if "active" in args._enabled_checks:
         if args.dry_run:

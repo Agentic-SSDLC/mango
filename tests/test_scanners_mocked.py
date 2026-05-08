@@ -5,6 +5,8 @@ by intercepting subprocess calls and returning fixture data from the
 vulnerable test operator.
 """
 
+from unittest.mock import patch
+
 from tests.mock_cluster import mock_cluster
 
 
@@ -83,6 +85,140 @@ class TestNetworkScannerMocked:
         summary, findings, _ = scan_scc_usage(pods_cache=pods_cache)
         assert len(findings["CRITICAL"]) > 0
         assert "privileged" in findings["CRITICAL"][0]
+
+    def test_psa_labels_all_namespaces(self, mock_cluster):
+        """scan_psa_labels with all_namespaces fetches and checks multiple namespaces."""
+        from kubectl_recon.scanners.network import scan_psa_labels
+
+        summary, findings, warning = scan_psa_labels(all_namespaces=True)
+        assert "PSA" in summary
+        total = sum(len(v) for v in findings.values())
+        # Both vuln-operator and vuln-workloads lack enforce label, so at least 2 HIGH findings
+        assert total >= 2, f"Expected at least 2 PSA findings across namespaces, got {total}"
+        assert len(findings["HIGH"]) >= 2
+
+    def test_scc_finds_permissive(self):
+        """scan_scc_usage detects multiple permissive SCC types via pods_cache."""
+        from kubectl_recon.scanners.network import scan_scc_usage
+
+        pods_cache = [
+            {
+                "metadata": {
+                    "name": "anyuid-pod",
+                    "namespace": "test-ns",
+                    "annotations": {"openshift.io/scc": "anyuid"},
+                },
+            },
+            {
+                "metadata": {
+                    "name": "hostnetwork-pod",
+                    "namespace": "test-ns",
+                    "annotations": {"openshift.io/scc": "hostnetwork"},
+                },
+            },
+            {
+                "metadata": {
+                    "name": "restricted-pod",
+                    "namespace": "test-ns",
+                    "annotations": {"openshift.io/scc": "restricted"},
+                },
+            },
+        ]
+        summary, findings, _ = scan_scc_usage(pods_cache=pods_cache)
+        assert len(findings["HIGH"]) >= 1, "Expected HIGH finding for anyuid SCC"
+        assert any("anyuid" in f for f in findings["HIGH"])
+        assert len(findings["MEDIUM"]) >= 1, "Expected MEDIUM finding for hostnetwork SCC"
+        assert any("hostnetwork" in f for f in findings["MEDIUM"])
+        # restricted SCC should NOT appear in any severity
+        all_findings_text = " ".join(
+            f for sev_list in [findings["CRITICAL"], findings["HIGH"], findings["MEDIUM"]] for f in sev_list
+        )
+        assert "restricted-pod" not in all_findings_text
+        assert "SCC" in summary
+
+    def test_network_policies_no_default_deny(self):
+        """Policies exist but none match all pods -- reports no default-deny."""
+        from kubectl_recon.scanners.network import scan_network_policies
+
+        mock_policies = [
+            {
+                "metadata": {"name": "specific-policy"},
+                "spec": {
+                    "podSelector": {"matchLabels": {"app": "web"}},
+                    "ingress": [],
+                },
+            }
+        ]
+
+        with patch("kubectl_recon.scanners.network.get_json", return_value=mock_policies):
+            summary, findings, _ = scan_network_policies(namespace="test")
+
+        assert len(findings["MEDIUM"]) >= 1
+        assert any("default-deny" in f for f in findings["MEDIUM"])
+
+    def test_network_policies_with_default_deny(self):
+        """A policy with empty podSelector is treated as default-deny -- no findings."""
+        from kubectl_recon.scanners.network import scan_network_policies
+
+        mock_policies = [
+            {
+                "metadata": {"name": "default-deny"},
+                "spec": {
+                    "podSelector": {},
+                    "policyTypes": ["Ingress", "Egress"],
+                },
+            }
+        ]
+
+        with patch("kubectl_recon.scanners.network.get_json", return_value=mock_policies):
+            summary, findings, _ = scan_network_policies(namespace="test")
+
+        total = sum(len(v) for v in findings.values())
+        assert total == 0
+        assert "OK" in summary
+
+    def test_network_policies_all_namespaces(self):
+        """scan_network_policies with all_namespaces sets scope to 'cluster'."""
+        from kubectl_recon.scanners.network import scan_network_policies
+
+        with patch("kubectl_recon.scanners.network.get_json", return_value=[]):
+            summary, findings, _ = scan_network_policies(all_namespaces=True)
+
+        assert any("cluster" in f for f in findings["MEDIUM"])
+
+    def test_psa_privileged_enforce(self):
+        """Namespace with enforce='privileged' triggers MEDIUM finding."""
+        from kubectl_recon.scanners.network import scan_psa_labels
+
+        mock_ns = {
+            "metadata": {
+                "name": "risky-ns",
+                "labels": {"pod-security.kubernetes.io/enforce": "privileged"},
+            }
+        }
+
+        with patch("kubectl_recon.scanners.network.get_single_json", return_value=mock_ns):
+            summary, findings, _ = scan_psa_labels(namespace="risky-ns")
+
+        assert len(findings["MEDIUM"]) >= 1
+        assert any("privileged" in f for f in findings["MEDIUM"])
+
+    def test_psa_baseline_enforce(self):
+        """Namespace with enforce='baseline' triggers LOW finding."""
+        from kubectl_recon.scanners.network import scan_psa_labels
+
+        mock_ns = {
+            "metadata": {
+                "name": "baseline-ns",
+                "labels": {"pod-security.kubernetes.io/enforce": "baseline"},
+            }
+        }
+
+        with patch("kubectl_recon.scanners.network.get_single_json", return_value=mock_ns):
+            summary, findings, _ = scan_psa_labels(namespace="baseline-ns")
+
+        assert len(findings["LOW"]) >= 1
+        assert any("baseline" in f for f in findings["LOW"])
 
 
 class TestRBACScannerMocked:
