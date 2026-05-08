@@ -21,16 +21,29 @@ CLUSTER_RESOURCES = [
 
 # Dangerous Linux capabilities that should be flagged
 DANGEROUS_CAPABILITIES = [
+    # Container escape / host compromise
     "SYS_ADMIN",
     "SYS_MODULE",
     "SYS_RAWIO",
     "SYS_PTRACE",
     "SYS_BOOT",
-    "NET_ADMIN",
+    "SYS_CHROOT",
+    "MKNOD",
+    # Privilege escalation
     "DAC_OVERRIDE",
     "DAC_READ_SEARCH",
     "SETUID",
     "SETGID",
+    "FOWNER",
+    "CHOWN",
+    # Network attacks
+    "NET_ADMIN",
+    "NET_RAW",
+    "NET_BIND_SERVICE",
+    # Evasion / resource abuse
+    "AUDIT_WRITE",
+    "SYS_RESOURCE",
+    "KILL",
 ]
 
 # Sensitive host paths that should never be mounted
