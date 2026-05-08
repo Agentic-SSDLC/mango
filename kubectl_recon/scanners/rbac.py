@@ -174,6 +174,23 @@ def scan_rbac(namespace=None, all_namespaces=False):
                     f"- Broad group has namespace-level access"
                 )
 
+    # Check for aggregate ClusterRoles (silently inherit permissions via label selectors)
+    for cr in cluster_roles_list:
+        cr_name = cr.get("metadata", {}).get("name", "")
+        agg_rule = cr.get("aggregationRule", {})
+        selectors = agg_rule.get("clusterRoleSelectors", [])
+        if selectors:
+            effective_rules = cr.get("rules") or []
+            has_dangerous = any(
+                "*" in (rule.get("resources") or []) or "*" in (rule.get("verbs") or []) for rule in effective_rules
+            )
+            if has_dangerous:
+                findings["MEDIUM"].append(
+                    f"⚠️  ClusterRole '{cr_name}': Aggregate role with {len(selectors)} selector(s) "
+                    f"-- Inherits permissions from matching roles. Effective rules include wildcard access. "
+                    f"Adding a new ClusterRole with matching labels silently expands this role's permissions."
+                )
+
     total = sum(len(v) for v in findings.values())
     summary = f"--- RBAC SCAN ---\nChecked {len(sa_names)} service accounts, {checked_bindings} cluster role bindings\n"
     if total:

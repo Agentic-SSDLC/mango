@@ -25,6 +25,7 @@ from kubectl_recon.output.sarif import convert_to_sarif, write_sarif_output
 from kubectl_recon.scanners.active import run_active_recon
 from kubectl_recon.scanners.dns_interception import scan_dns_interception
 from kubectl_recon.scanners.events import get_event_summary
+from kubectl_recon.scanners.external_connections import scan_external_connections
 from kubectl_recon.scanners.logs import scan_logs
 from kubectl_recon.scanners.network import scan_network_policies, scan_psa_labels, scan_scc_usage
 from kubectl_recon.scanners.operator import (
@@ -348,6 +349,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             extras.append(scan_finalizers_and_leases(namespace=ns)[1])
         if "network" in args._enabled_checks:
             extras.append(scan_dns_interception(namespace=ns, operator_info=operator_info)[1])
+            extras.append(scan_external_connections(namespace=ns, operator_info=operator_info)[1])
         for extra in extras:
             for sev in all_pod_findings:
                 all_pod_findings[sev].extend(extra.get(sev, []))
@@ -1345,6 +1347,7 @@ def main():
 
     if "network" in args._enabled_checks:
         _merge_findings(*scan_dns_interception(namespace=ns_arg, all_namespaces=ns_all))
+        _merge_findings(*scan_external_connections(namespace=ns_arg, all_namespaces=ns_all))
 
     if "active" in args._enabled_checks:
         if args.dry_run:

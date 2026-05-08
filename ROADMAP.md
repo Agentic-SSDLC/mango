@@ -144,50 +144,15 @@ The final report includes the investigation narrative:
 
 ---
 
-## Phase 5.5: RBAC & Reconnaissance Gaps
+## Phase 5.5: RBAC & Reconnaissance Gaps -- IMPLEMENTED
 
-**Goal:** Cover the blind spots in current scanning that a thorough pentester would check.
-
-**Impact: HIGH -- these are common misconfigurations that our scanner currently misses**
-
-### Group/User Subject RBAC Analysis
-Currently we only trace ServiceAccount subjects in RoleBindings. Missing:
-- Group bindings (e.g., `system:authenticated` bound to a ClusterRole gives every authenticated user elevated access)
-- User bindings (specific users with dangerous roles)
-- Aggregate ClusterRoles (roles composed via label selectors)
-This is a common misconfiguration -- broad group bindings are often left from debugging and forgotten.
-
-### Leader Election & Finalizer Abuse
-Operator-specific disruption attacks:
-- Check for Lease objects used by the operator for leader election -- can they be deleted to cause split-brain?
-- Check for finalizers on CRs -- can an attacker add a finalizer to block namespace deletion?
-- Check for finalizers on the operator's own resources -- deletion blocking as DoS
-
-### ConfigMap Content Analysis
-We list ConfigMaps but don't analyze their content:
-- Connection strings (database URLs, API endpoints)
-- Feature flags that control security behavior
-- Credentials stored in ConfigMaps instead of Secrets
-- Paths and endpoints that reveal architecture
-
-### DNS Name Squatting Detection ✅
-Scans pod env vars, ConfigMap values, and container commands for short DNS service references
-(e.g., `redis:6379` instead of `redis.namespace.svc.cluster.local:6379`). Flags when no
-service with that name exists in the calling pod's namespace -- an attacker can create one
-to intercept traffic. 2 new SARIF rules (K8S-SEC-054, K8S-SEC-055), hypothesis H-011.
-
-### DNS Enumeration from Inside Cluster
-Add to active recon: discover internal services via DNS that aren't visible from RBAC:
-- Resolve `*.svc.cluster.local` patterns
-- Discover services in namespaces the recon pod can't list via API
-- Find headless services and StatefulSet endpoints
-
-### External Connection Mapping
-Map what external services the operator connects to:
-- Parse env vars for database URLs, API endpoints, cloud service endpoints
-- Analyze ConfigMap values for external hostnames
-- Check egress NetworkPolicies for allowed destinations
-- Report: "This operator connects to RDS endpoint X, S3 bucket Y, and API Z"
+All items completed:
+- Group/User subject RBAC analysis (system:authenticated, system:unauthenticated, aggregate ClusterRoles)
+- Leader election & finalizer scanning
+- ConfigMap content analysis (connection strings, passwords, tokens)
+- DNS name squatting + search domain abuse detection (K8S-SEC-054, K8S-SEC-055)
+- DNS enumeration from inside cluster (active recon check 9)
+- External connection mapping with cloud service detection (AWS RDS/S3/SQS, Azure SQL/Storage, GCP)
 
 ---
 
