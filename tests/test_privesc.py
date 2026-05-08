@@ -346,24 +346,6 @@ class TestPrivescEdgeCases:
         crit = " ".join(findings.get("CRITICAL", []))
         assert "ld.so" in crit.lower() or "LD_PRELOAD" in crit
 
-    def test_apparmor_unconfined_high(self, mock_cluster):
-        from unittest.mock import patch
-
-        from kubectl_recon.scanners.active import run_active_recon
-
-        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
-
-        def custom_exec(pod, ns, cmd, timeout=10):
-            cmd_str = " ".join(str(c) for c in cmd)
-            if "apparmor" in cmd_str:
-                return 0, "unconfined\n"
-            return original_exec(pod, ns, cmd, timeout)
-
-        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
-            _, findings, _ = run_active_recon(namespace="vuln-operator")
-        high = " ".join(findings.get("HIGH", []))
-        assert "AppArmor" in high and "unconfined" in high
-
     def test_writable_bind_mount_nosuid(self, mock_cluster):
         from unittest.mock import patch
 

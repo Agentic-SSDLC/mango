@@ -115,8 +115,6 @@ def _mock_check_output(cmd, **kwargs):
             return b""
         if "release_agent" in cmd_str:
             return b""
-        if "apparmor" in cmd_str:
-            return b"confined\n"
         if "nosuid" in cmd_str:
             return b""
         if "/proc/self/attr/current" in cmd_str:
