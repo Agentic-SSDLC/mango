@@ -4,6 +4,120 @@ import sys
 
 from kubectl_recon.client import get_json, get_single_json, get_text
 
+PURPOSE_KEYWORDS = {
+    "database": [
+        "postgres",
+        "mysql",
+        "mongo",
+        "mariadb",
+        "cockroach",
+        "couchdb",
+        "redis",
+        "cassandra",
+        "sql",
+        "database",
+        "db",
+    ],
+    "messaging": ["kafka", "rabbitmq", "amqp", "pulsar", "nats", "activemq", "queue", "messaging"],
+    "certificate": ["cert-manager", "certificate", "tls", "acme", "x509", "issuer", "letsencrypt"],
+    "monitoring": ["prometheus", "grafana", "monitoring", "alertmanager", "thanos", "metrics", "observability"],
+    "logging": ["elastic", "elasticsearch", "fluentd", "fluentbit", "loki", "kibana", "logging", "logstash"],
+    "storage": ["ceph", "rook", "minio", "storage", "nfs", "gluster", "longhorn", "backup"],
+    "networking": ["istio", "envoy", "ingress", "nginx", "haproxy", "traefik", "calico", "cilium", "service-mesh"],
+    "security": ["vault", "keycloak", "oauth", "opa", "gatekeeper", "falco", "kyverno", "policy"],
+    "ci_cd": ["argo", "tekton", "flux", "jenkins", "pipeline", "gitops"],
+    "virtualization": ["kubevirt", "vm", "virtual-machine", "hyperconverged"],
+}
+
+DATA_SENSITIVITY_MAP = {
+    "database": ("HIGH", "Compromise gives access to application databases and stored credentials"),
+    "messaging": ("HIGH", "Compromise enables message interception and injection across services"),
+    "certificate": ("CRITICAL", "Compromise enables MitM on all TLS-protected internal traffic"),
+    "monitoring": ("MEDIUM", "Compromise enables reconnaissance of all workloads and infrastructure metrics"),
+    "logging": ("MEDIUM", "Compromise exposes application logs potentially containing sensitive data"),
+    "storage": ("HIGH", "Compromise gives access to persistent data across applications"),
+    "networking": ("HIGH", "Compromise enables traffic interception and routing manipulation"),
+    "security": ("CRITICAL", "Compromise undermines authentication/authorization for the entire cluster"),
+    "ci_cd": ("HIGH", "Compromise enables supply chain attacks through pipeline manipulation"),
+    "virtualization": ("HIGH", "Compromise gives access to virtual machine workloads and their data"),
+}
+
+
+def build_operator_profile(operator_info, csv_data=None, crd_field_descriptions=None):
+    """Build a profile describing what an operator does and its business impact.
+
+    Pure function — no cluster calls. Infers purpose from CSV metadata,
+    CRD field descriptions, env vars, and container image name.
+    """
+    profile = {
+        "display_name": "",
+        "description": "",
+        "keywords": [],
+        "provider": "",
+        "maturity": "",
+        "links": [],
+        "inferred_purpose": "",
+        "inferred_category": "",
+        "manages": [],
+        "data_sensitivity": "",
+        "business_impact": "",
+    }
+
+    if csv_data:
+        spec = csv_data.get("spec", {})
+        profile["display_name"] = spec.get("displayName", "")
+        profile["description"] = spec.get("description", "")
+        profile["keywords"] = spec.get("keywords", [])
+        profile["provider"] = spec.get("provider", {}).get("name", "")
+        profile["maturity"] = spec.get("maturity", "")
+        profile["links"] = spec.get("links", [])
+
+    signal_words = []
+    image = operator_info.get("image", "").lower()
+    signal_words.append(image)
+    signal_words.append(operator_info.get("operator_name", "").lower())
+    signal_words.extend(kw.lower() for kw in profile["keywords"])
+    signal_words.append(profile["description"].lower())
+    for env_name in operator_info.get("all_env_vars", {}):
+        signal_words.append(env_name.lower())
+    if crd_field_descriptions:
+        for fd in crd_field_descriptions:
+            signal_words.append(fd.get("description", "").lower())
+            signal_words.append(fd.get("field", "").lower())
+
+    signal_text = " ".join(signal_words)
+
+    best_category = ""
+    best_score = 0
+    for category, keywords in PURPOSE_KEYWORDS.items():
+        score = sum(1 for kw in keywords if kw in signal_text)
+        if score > best_score:
+            best_score = score
+            best_category = category
+
+    if best_category:
+        profile["inferred_category"] = best_category
+        profile["inferred_purpose"] = best_category.replace("_", "/").title()
+        sensitivity, impact = DATA_SENSITIVITY_MAP.get(best_category, ("MEDIUM", ""))
+        profile["data_sensitivity"] = sensitivity
+        profile["business_impact"] = impact
+    else:
+        profile["inferred_purpose"] = "General workload management"
+        profile["data_sensitivity"] = "MEDIUM"
+        profile["business_impact"] = "Compromise gives attacker control over operator-managed workloads"
+
+    if crd_field_descriptions:
+        profile["manages"] = [fd["description"] for fd in crd_field_descriptions if fd.get("description")][:10]
+
+    has_cluster_admin = any(
+        "cluster-admin" in str(p).lower() or p.get("resources") == "*"
+        for p in operator_info.get("rbac", {}).get("dangerous_permissions", [])
+    )
+    if has_cluster_admin and profile["business_impact"]:
+        profile["business_impact"] += " (operator has cluster-admin privileges)"
+
+    return profile
+
 
 def get_csv_data(operator_name, namespace=None):
     """Fetch OLM ClusterServiceVersion and Subscription for an operator. Returns None on vanilla K8s."""
@@ -69,10 +183,14 @@ def discover_operator(operator_name):
     dep_name = match.get("metadata", {}).get("name", "")
 
     env_vars = {}
+    all_env_vars = {}
     for container in pod_spec.get("containers", []):
         for env in container.get("env", []):
-            if env.get("name") in ("WATCH_NAMESPACE", "NAMESPACE", "OPERATOR_NAMESPACE"):
-                env_vars[env["name"]] = env.get("value", "")
+            name = env.get("name", "")
+            value = env.get("value", "")
+            all_env_vars[name] = value
+            if name in ("WATCH_NAMESPACE", "NAMESPACE", "OPERATOR_NAMESPACE"):
+                env_vars[name] = value
 
     replicas = match.get("spec", {}).get("replicas", 1)
     containers = pod_spec.get("containers", [])
@@ -95,6 +213,7 @@ def discover_operator(operator_name):
         "namespace": ns,
         "service_accounts": [sa],
         "env_vars": env_vars,
+        "all_env_vars": all_env_vars,
         "image": pod_spec.get("containers", [{}])[0].get("image", "unknown"),
         "availability": {
             "replicas": replicas,
@@ -430,6 +549,33 @@ def _format_operator_report_markdown(operator_info, full_output=False):
     lines.append(f"| Blast Radius | **{blast}** |")
     lines.append("")
 
+    profile = operator_info.get("operator_profile", {})
+    if profile and (profile.get("display_name") or profile.get("inferred_purpose")):
+        lines.append("### Operator Profile\n")
+        lines.append("| Property | Value |")
+        lines.append("|----------|-------|")
+        if profile.get("display_name"):
+            lines.append(f"| Display Name | {profile['display_name']} |")
+        if profile.get("provider"):
+            lines.append(f"| Provider | {profile['provider']} |")
+        if profile.get("maturity"):
+            lines.append(f"| Maturity | {profile['maturity']} |")
+        lines.append(f"| Purpose | {profile.get('inferred_purpose', 'Unknown')} |")
+        if profile.get("data_sensitivity"):
+            lines.append(f"| Data Sensitivity | **{profile['data_sensitivity']}** |")
+        lines.append("")
+        if profile.get("business_impact"):
+            lines.append(f"**Business Impact:** {profile['business_impact']}\n")
+        if profile.get("description"):
+            lines.append(f"**Description:** {profile['description']}\n")
+        if profile.get("keywords"):
+            lines.append(f"**Keywords:** {', '.join(profile['keywords'])}\n")
+        if profile.get("links"):
+            lines.append("**Documentation:**\n")
+            for link in profile["links"]:
+                lines.append(f"- [{link.get('name', 'Link')}]({link.get('url', '')})")
+            lines.append("")
+
     ns_access = operator_info.get("rbac", {}).get("namespace_access", {})
     if ns_access:
         lines.append("### Namespace Access Map\n")
@@ -610,6 +756,25 @@ def _format_operator_report_ascii(operator_info, full_output=False):
     if csv_name:
         lines.append(f"CSV:             {csv_name}")
     lines.append(f"Blast Radius:    {operator_info.get('blast_radius', 'UNKNOWN')}")
+
+    profile = operator_info.get("operator_profile", {})
+    if profile and (profile.get("display_name") or profile.get("inferred_purpose")):
+        lines.append("")
+        lines.append("-" * 70)
+        lines.append("Operator Profile")
+        lines.append("-" * 70)
+        if profile.get("display_name"):
+            lines.append(f"  Display Name:    {profile['display_name']}")
+        if profile.get("provider"):
+            lines.append(f"  Provider:        {profile['provider']}")
+        if profile.get("maturity"):
+            lines.append(f"  Maturity:        {profile['maturity']}")
+        lines.append(f"  Purpose:         {profile.get('inferred_purpose', 'Unknown')}")
+        if profile.get("data_sensitivity"):
+            lines.append(f"  Data Sensitivity: {profile['data_sensitivity']}")
+        if profile.get("business_impact"):
+            lines.append(f"  Business Impact: {profile['business_impact']}")
+
     lines.append("")
 
     lines.append("-" * 70)

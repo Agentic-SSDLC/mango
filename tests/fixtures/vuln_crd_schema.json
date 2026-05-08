@@ -26,12 +26,12 @@
                             "spec": {
                                 "type": "object",
                                 "properties": {
-                                    "replicas": {"type": "integer"},
-                                    "image": {"type": "string"},
-                                    "privileged": {"type": "boolean"},
-                                    "mountHostPath": {"type": "string"},
-                                    "command": {"type": "string"},
-                                    "serviceAccountName": {"type": "string"}
+                                    "replicas": {"type": "integer", "description": "Number of pod replicas to create"},
+                                    "image": {"type": "string", "description": "Container image to deploy"},
+                                    "privileged": {"type": "boolean", "description": "Whether to run the container in privileged mode"},
+                                    "mountHostPath": {"type": "string", "description": "Host path to mount in created pods"},
+                                    "command": {"type": "string", "description": "Command to run in the container"},
+                                    "serviceAccountName": {"type": "string", "description": "Service account for created pods"}
                                 }
                             }
                         }

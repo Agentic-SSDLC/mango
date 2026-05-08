@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "apiVersion": "operators.coreos.com/v1alpha1",
+      "kind": "ClusterServiceVersion",
+      "metadata": {
+        "name": "vuln-operator.v1.0.0",
+        "namespace": "vuln-operator"
+      },
+      "spec": {
+        "displayName": "VulnApp Operator",
+        "description": "Manages vulnerable application deployments for security testing. Deploys pods with configurable security contexts, host paths, and container images.",
+        "keywords": ["security", "testing", "vulnerable", "application"],
+        "provider": {"name": "Security Testing Inc"},
+        "maturity": "alpha",
+        "version": "1.0.0",
+        "links": [
+          {"name": "Documentation", "url": "https://example.com/vuln-operator/docs"},
+          {"name": "Source", "url": "https://example.com/vuln-operator/source"}
+        ],
+        "maintainers": [
+          {"name": "Security Team", "email": "security@example.com"}
+        ],
+        "install": {
+          "spec": {
+            "deployments": [
+              {"name": "vuln-operator"}
+            ]
+          }
+        },
+        "customresourcedefinitions": {
+          "owned": [
+            {
+              "name": "vulnapps.vuln.example.com",
+              "kind": "VulnApp",
+              "version": "v1alpha1",
+              "displayName": "VulnApp",
+              "description": "Defines a vulnerable application deployment"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

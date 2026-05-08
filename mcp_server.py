@@ -24,6 +24,7 @@ from kubectl_recon.scanners.network import scan_psa_labels as _scan_psa_labels
 from kubectl_recon.scanners.network import scan_scc_usage as _scan_scc_usage
 from kubectl_recon.scanners.operator import (
     assess_blast_radius,
+    build_operator_profile,
     detect_rbac_drift,
     discover_operand_namespaces,
     discover_operator,
@@ -557,6 +558,14 @@ def analyze(
         operator_info["blast_radius"] = assess_blast_radius(
             rbac, operator_info["crds_owned"], operator_info["webhooks"], operator_info["operand_namespaces"]
         )
+
+        from kubectl_recon.scanners.operator_exploit import extract_crd_descriptions
+
+        crd_descs = []
+        for crd in operator_info["crds_owned"]:
+            crd_descs.extend(extract_crd_descriptions(crd["name"]))
+        operator_info["operator_profile"] = build_operator_profile(operator_info, csv_data, crd_descs)
+
         all_ns = set([operator_info["namespace"]])
         all_ns.update(operator_info["operand_namespaces"])
         for rb in rbac.get("role_bindings", []):
@@ -829,6 +838,13 @@ def scan_operator(
         rbac, operator_info["crds_owned"], operator_info["webhooks"], operator_info["operand_namespaces"]
     )
 
+    from kubectl_recon.scanners.operator_exploit import extract_crd_descriptions
+
+    crd_descs = []
+    for crd in operator_info["crds_owned"]:
+        crd_descs.extend(extract_crd_descriptions(crd["name"]))
+    operator_info["operator_profile"] = build_operator_profile(operator_info, csv_data, crd_descs)
+
     all_ns = set([operator_info["namespace"]])
     all_ns.update(operator_info["operand_namespaces"])
     for rb in rbac.get("role_bindings", []):
@@ -876,6 +892,7 @@ def scan_operator(
             "dangerous_permissions_count": len(operator_info["rbac"].get("dangerous_permissions", [])),
             "rbac_drift_count": len(operator_info.get("rbac_drift", [])),
             "supply_chain": operator_info.get("supply_chain", {}),
+            "profile": operator_info.get("operator_profile", {}),
         },
         "pod_security": {
             "findings": pod_json["findings"],

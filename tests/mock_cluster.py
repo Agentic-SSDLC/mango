@@ -171,7 +171,7 @@ def _route_get(resource, namespace, all_ns, cmd_str, cmd=None):
                 }
             ).encode()
         if "csv" in resource:
-            return json.dumps({"items": []}).encode()
+            return _load_fixture("vuln_csv.json")
         if "subscription" in resource:
             return json.dumps({"items": []}).encode()
         if "pod" in resource:
