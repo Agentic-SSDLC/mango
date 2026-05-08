@@ -493,6 +493,27 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
                 for finding in all_pod_findings[sev]:
                     pod_security_summary_text += f"{finding}\n"
 
+        # Build exploit evidence and hypotheses text for Gemini
+        exploit_evidence_text = None
+        if exploit_results:
+            exploit_lines = []
+            for r in exploit_results:
+                exploit_lines.append(f"Test: {r.get('crd_kind', '?')}/{r['field_tested']}={r['field_value']}")
+                exploit_lines.append(
+                    f"  Status: {'CONFIRMED' if r['success'] else 'DRY RUN' if any('DRY RUN' in e for e in r.get('evidence', [])) else 'UNCONFIRMED'}"
+                )
+                exploit_lines.append(f"  Chain: {r.get('chain', 'N/A')}")
+                for e in r.get("evidence", []):
+                    exploit_lines.append(f"  Evidence: {e}")
+                exploit_lines.append("")
+            exploit_evidence_text = "\n".join(exploit_lines)
+
+        hypotheses_text = None
+        if hypotheses:
+            from kubectl_recon.analysis.hypotheses import format_hypotheses_for_agent
+
+            hypotheses_text = format_hypotheses_for_agent(hypotheses)
+
         full_report = query_gemini(
             api_key,
             model,
@@ -502,6 +523,8 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             checked_patterns_list,
             pod_security_summary_text,
             {},
+            exploit_evidence=exploit_evidence_text,
+            hypotheses_text=hypotheses_text,
         )
 
         if args.output:
@@ -810,6 +833,8 @@ def _run_ai_scan(
             pod_security_summary,
             all_skipped,
         )
+    # Note: non-operator AI mode doesn't have exploit_results or hypotheses yet
+    # since those require --operator. Future: add hypothesis generation for namespace scans.
 
     # Print summary of audit completeness
     print("\n" + "=" * 70, file=sys.stderr)

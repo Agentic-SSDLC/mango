@@ -164,6 +164,47 @@ The final report includes the investigation narrative:
 
 ---
 
+## Phase 5.5: RBAC & Reconnaissance Gaps
+
+**Goal:** Cover the blind spots in current scanning that a thorough pentester would check.
+
+**Impact: HIGH -- these are common misconfigurations that our scanner currently misses**
+
+### Group/User Subject RBAC Analysis
+Currently we only trace ServiceAccount subjects in RoleBindings. Missing:
+- Group bindings (e.g., `system:authenticated` bound to a ClusterRole gives every authenticated user elevated access)
+- User bindings (specific users with dangerous roles)
+- Aggregate ClusterRoles (roles composed via label selectors)
+This is a common misconfiguration -- broad group bindings are often left from debugging and forgotten.
+
+### Leader Election & Finalizer Abuse
+Operator-specific disruption attacks:
+- Check for Lease objects used by the operator for leader election -- can they be deleted to cause split-brain?
+- Check for finalizers on CRs -- can an attacker add a finalizer to block namespace deletion?
+- Check for finalizers on the operator's own resources -- deletion blocking as DoS
+
+### ConfigMap Content Analysis
+We list ConfigMaps but don't analyze their content:
+- Connection strings (database URLs, API endpoints)
+- Feature flags that control security behavior
+- Credentials stored in ConfigMaps instead of Secrets
+- Paths and endpoints that reveal architecture
+
+### DNS Enumeration from Inside Cluster
+Add to active recon: discover internal services via DNS that aren't visible from RBAC:
+- Resolve `*.svc.cluster.local` patterns
+- Discover services in namespaces the recon pod can't list via API
+- Find headless services and StatefulSet endpoints
+
+### External Connection Mapping
+Map what external services the operator connects to:
+- Parse env vars for database URLs, API endpoints, cloud service endpoints
+- Analyze ConfigMap values for external hostnames
+- Check egress NetworkPolicies for allowed destinations
+- Report: "This operator connects to RDS endpoint X, S3 bucket Y, and API Z"
+
+---
+
 ## Phase 7: Operator Understanding
 
 **Goal:** Understand what the operator *does*, not just how it's configured.
@@ -244,10 +285,22 @@ Required for adoption. Runs in parallel with agentic phases.
 ### Project Rename
 `kubectl-recon` doesn't reflect the full scope. Candidates: `operator-audit`, `opsec`, `opscan`.
 
+### Image CVE Awareness
+Note which operator/workload images are running and their versions. Don't replicate full CVE scanning (defer to Trivy/Grype), but:
+- Flag images with no digest pinning as supply chain risk (already done)
+- Suggest: "Run `trivy image <image>` to check for known CVEs"
+- If Trivy is available in PATH, optionally run it and include results
+
+### Per-Finding Timestamps
+Add timestamps to individual evidence items for audit trail:
+- When each finding was discovered
+- When each verification was performed
+- When each exploit test was executed
+
 ### Advanced Active Recon
 - mTLS enforcement verification
 - etcd probing
-- Service mesh sidecar bypass testing
+- Service mesh sidecar detection and bypass testing
 - `--recon-namespace` (deploy in different namespace)
 
 ---
