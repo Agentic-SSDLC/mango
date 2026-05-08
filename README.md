@@ -184,6 +184,7 @@ Target:
   --no-cluster-scope       Skip cluster-scoped resources
   --operator NAME          Scan by operator deployment name
   --list-operators         List available operators
+  --scan-all-operators     Scan every operator, map combined RBAC, find cross-operator chains
 
 Checks:
   --checks LIST            Only run these: pods,logs,network,psa,scc,events,recon,rbac
@@ -194,6 +195,8 @@ Active Recon:
   --recon-image IMAGE      Custom recon pod image (default: alpine/curl:latest)
   --recon-timeout N        Recon pod timeout in seconds (default: 120)
   --dry-run                Preview recon pod spec without deploying
+  --prove-exploit          Run safe exploit demonstrations on operator CRDs
+  --no-dry-run             Execute exploit demos live (creates/cleans up test CRs)
 
 Analysis:
   --verify                 Confirm findings via oc auth can-i and pod spec checks
@@ -202,6 +205,11 @@ Analysis:
   --target-brief           Add target brief section (attack surface, testing commands, engagement guidance)
   --verbose                Detailed explanations with compliance references
   --full-output            No truncation
+
+Engagement:
+  --save-engagement        Save state to .recon-engagement/ for multi-session pentesting
+  --resume                 Resume a prior engagement, merging new findings with prior sessions
+  --engagement-dir DIR     Custom engagement directory (default: .recon-engagement)
 
 Output:
   --format {markdown,json,sarif,all}   Output format (default: markdown)

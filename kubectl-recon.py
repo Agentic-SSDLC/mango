@@ -155,6 +155,21 @@ Examples:
         help="Run exploit demonstrations live (creates and cleans up test resources). Use with --prove-exploit.",
     )
     parser.add_argument(
+        "--save-engagement",
+        action="store_true",
+        help="Save scan results, evidence, and investigation state to .recon-engagement/ for multi-session pentesting.",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume a previous engagement from .recon-engagement/. Merges new findings with prior sessions.",
+    )
+    parser.add_argument(
+        "--engagement-dir",
+        default=".recon-engagement",
+        help="Directory for engagement state (default: .recon-engagement).",
+    )
+    parser.add_argument(
         "--verify",
         action="store_true",
         help="Verify findings using safe runtime probes (oc auth can-i, pod spec checks). Tags each finding as CONFIRMED, POTENTIAL, or FALSE_POSITIVE.",
@@ -592,6 +607,21 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
         if should_fail:
             print(f"\n{fail_msg}", file=sys.stderr)
             sys.exit(2)
+
+    # Save engagement state if requested
+    if hasattr(args, "_engagement") and args._engagement:
+        from kubectl_recon.evidence import get_collector
+
+        eng = args._engagement
+        eng.add_findings(all_pod_findings)
+        eng.add_evidence(get_collector().to_list())
+        if paths:
+            eng.add_attack_paths(paths)
+        if hypotheses:
+            eng.set_pending_hypotheses(hypotheses)
+        eng.end_session()
+        state_file = eng.save()
+        print(f"📂 Engagement state saved to: {state_file}", file=sys.stderr)
 
     sys.exit(0)
 
@@ -1257,10 +1287,62 @@ def main():
 
     scan_metadata = collect_scan_metadata(args, scan_start)
 
+    # Engagement state management
+    engagement = None
+    if hasattr(args, "resume") and args.resume:
+        from kubectl_recon.engagement import EngagementState
+
+        engagement = EngagementState.load(args.engagement_dir)
+        if engagement:
+            s = engagement.summary()
+            print(
+                f"📂 Resuming engagement: {s['sessions']} prior session(s), "
+                f"{s['total_findings']} findings, {s['confirmed']} confirmed",
+                file=sys.stderr,
+            )
+        else:
+            print("ℹ️  No prior engagement found. Starting fresh.", file=sys.stderr)
+
+    if hasattr(args, "save_engagement") and args.save_engagement:
+        from kubectl_recon.engagement import EngagementState
+
+        if engagement is None:
+            engagement = EngagementState(path=args.engagement_dir)
+        target = args.operator or args.namespace or "cluster"
+        engagement.start_session(target=target, args_str=" ".join(sys.argv[1:]))
+
+    # Attach engagement to args so scan functions can access it
+    args._engagement = engagement
+
     # LIST OPERATORS: enumerate and exit
     if args.list_operators:
         _run_list_operators(args)
 
+    def _emergency_save_engagement():
+        """Auto-save engagement state on interrupt or crash."""
+        if engagement is not None:
+            try:
+                engagement.end_session()
+                state_file = engagement.save()
+                print(f"\n⚠️  Engagement state auto-saved to: {state_file}", file=sys.stderr)
+            except Exception:
+                pass
+
+    try:
+        _run_scan_dispatch(args, api_key, config, model, scan_metadata)
+    except KeyboardInterrupt:
+        _emergency_save_engagement()
+        print("\n⚠️  Scan interrupted.", file=sys.stderr)
+        sys.exit(130)
+    except (subprocess.CalledProcessError, OSError) as exc:
+        _emergency_save_engagement()
+        print(f"\n❌ Cluster error: {exc}", file=sys.stderr)
+        print("   Engagement state saved. Resume with --resume.", file=sys.stderr)
+        sys.exit(1)
+
+
+def _run_scan_dispatch(args, api_key, config, model, scan_metadata):
+    """Dispatch to the appropriate scan mode."""
     # MULTI-OPERATOR MODE: scan all operators and find cross-operator chains
     if hasattr(args, "scan_all_operators") and args.scan_all_operators:
         from kubectl_recon.scanners.multi_operator import format_multi_operator_report, scan_all_operators
