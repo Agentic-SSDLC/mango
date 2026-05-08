@@ -641,7 +641,30 @@ def run_active_recon(
                     elif mode == "2":
                         findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: Seccomp filter active (mode 2)")
 
-        print("   [20/25] Checking writable bind mounts without nosuid...", file=sys.stderr)
+        from kubectl_recon.constants import OC
+
+        if OC != "oc":
+            print("   [20/26] Checking AppArmor profile (vanilla K8s)...", file=sys.stderr)
+            rc, out = _exec_in_pod(
+                pod_name,
+                ns,
+                [
+                    "sh",
+                    "-c",
+                    "cat /proc/self/attr/apparmor/current 2>/dev/null || echo n/a",
+                ],
+                timeout=5,
+            )
+            if rc == 0 and out:
+                profile = out.strip()
+                if profile == "unconfined" or "unconfined" in profile.lower():
+                    findings["HIGH"].append(
+                        f"⚠️  {ns}/{pod_name}: AppArmor profile is unconfined -- no mandatory access control"
+                    )
+                elif profile and profile != "n/a":
+                    findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: AppArmor profile: {profile[:60]}")
+
+        print("   [21/26] Checking writable bind mounts without nosuid...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name,
             ns,
@@ -657,7 +680,7 @@ def run_active_recon(
                 f"⚠️  {ns}/{pod_name}: Writable bind mount without nosuid -- SUID binary planting possible on host"
             )
 
-        print("   [21/25] Checking host process visibility (hostPID)...", file=sys.stderr)
+        print("   [22/26] Checking host process visibility (hostPID)...", file=sys.stderr)
         rc, out = _exec_in_pod(pod_name, ns, ["sh", "-c", "ls /proc/*/cmdline 2>/dev/null | wc -l"], timeout=5)
         if rc == 0 and out and out.strip():
             try:
@@ -669,7 +692,7 @@ def run_active_recon(
             except ValueError:
                 pass
 
-        print("   [22/25] Checking host network exposure...", file=sys.stderr)
+        print("   [23/26] Checking host network exposure...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name,
             ns,
@@ -686,7 +709,7 @@ def run_active_recon(
             except ValueError:
                 pass
 
-        print("   [23/25] Checking SA token type...", file=sys.stderr)
+        print("   [24/26] Checking SA token type...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name,
             ns,
@@ -700,7 +723,7 @@ def run_active_recon(
             else:
                 findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: SA token mounted (bound/projected)")
 
-        print("   [24/25] Checking CRI-O version...", file=sys.stderr)
+        print("   [25/26] Checking CRI-O version...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name,
             ns,
