@@ -178,6 +178,28 @@ executing.
 | K8S-SEC-047 | Exposed operator SA with broad permissions | CRITICAL |
 | K8S-SEC-048 | Non-operator SA can exec into operator pod | CRITICAL |
 
+## Operator Profile
+
+When scanning an operator, the tool infers what it does and maps to business impact:
+
+- **Purpose inference** from CSV metadata, CRD field descriptions, container image name, environment variables, and deployment labels
+- **10 categories**: database, messaging, certificate, monitoring, logging, storage, networking, security, CI/CD, virtualization
+- **Data sensitivity** and **business impact** auto-generated from the inferred category
+- **Data flow mapping**: traces secret mounts, ConfigMap mounts, and env secretKeyRefs across operator and operand pods
+
+## Persistence Testing
+
+`--test-persistence` checks whether a compromised operator SA can maintain access:
+
+| Mechanism | What's Tested | Severity |
+|-----------|--------------|----------|
+| RBAC Persistence | Can SA create ClusterRoleBindings? | CRITICAL |
+| Webhook Injection | Can SA create webhook configurations? | CRITICAL |
+| Subscription Tampering | Can SA modify OLM Subscriptions? | HIGH |
+| HostPath Persistence | Writable hostPath to /, /etc, /root, /var? | CRITICAL |
+
+All checks use `auth can-i` (read-only) by default. Use `--no-dry-run` for live testing.
+
 ## OpenShift vs Kubernetes
 
 | Capability | OpenShift | Vanilla Kubernetes |

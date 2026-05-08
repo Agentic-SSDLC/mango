@@ -199,9 +199,29 @@ Reports include an Investigation Trail section showing:
 - All sessions with timestamps, targets, and cluster identity
 - Hypotheses tested and their outcomes
 - Remaining hypotheses to investigate
+- Finding status changes (POTENTIAL -> CONFIRMED transitions across sessions)
 - Finding and evidence counts per session
 
-### Workflow
+### Evidence Storage
+
+Evidence is persisted to `evidence.json` alongside `state.json` in the engagement directory. Each evidence item includes timestamp, action, result, status, and finding ID — providing a complete audit trail across sessions.
+
+### Agent Context Replay
+
+AI agents can save analysis context (`save_agent_context()`) with summaries, key findings, and recommended next steps. On session resume, the prior context is available via `format_agent_context()` so the AI can pick up where it left off.
+
+### Autonomous Workflow
+
+`--auto-engage` runs the full pentest workflow in one command:
+
+```bash
+# Autonomous mode: scan + verify + attack-paths + prove-exploit + test-persistence + report
+oc recon --operator target-operator --auto-engage
+```
+
+This enables `--verify`, `--attack-paths`, `--prove-exploit`, `--test-persistence`, and `--save-engagement` automatically, producing a complete assessment in all output formats.
+
+### Manual Workflow
 
 ```bash
 # Session 1: Initial scan
@@ -210,6 +230,6 @@ oc recon --operator target-operator --save-engagement --offline-only --verify --
 # Session 2: Deeper testing on same or different cluster
 oc recon --operator target-operator --save-engagement --resume --active-recon --prove-exploit --offline-only -o report --format all
 
-# Session 3: Final report incorporates all prior findings
-oc recon --operator target-operator --save-engagement --resume --offline-only -o final --format all
+# Session 3: Compare against baseline to validate fixes
+oc recon --operator target-operator --save-engagement --resume --baseline report.json --offline-only -o final --format all
 ```
