@@ -519,6 +519,19 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
         for sev in all_pod_findings:
             all_pod_findings[sev].extend(persistence_results.get("findings", {}).get(sev, []))
 
+    # Baseline comparison if requested
+    remediation_results = None
+    if hasattr(args, "baseline") and args.baseline:
+        from kubectl_recon.analysis.remediation import compare_with_baseline
+
+        current_json = convert_to_json(all_pod_findings, log_summary or "", namespace_info)
+        remediation_results = compare_with_baseline(current_json.get("findings", []), args.baseline)
+        s = remediation_results["summary"]
+        print(
+            f"📊 Baseline comparison: {s['fixed_count']} fixed, {s['new_count']} new, {s['unchanged_count']} unchanged",
+            file=sys.stderr,
+        )
+
     # Generate hypotheses for the report
     hypotheses = None
     if any(all_pod_findings.values()):
@@ -619,6 +632,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
                     exploit_results=exploit_results,
                     hypotheses=hypotheses,
                     persistence_results=persistence_results,
+                    remediation_results=remediation_results,
                 )
                 with open(args.output, "w") as f:
                     f.write(report)
