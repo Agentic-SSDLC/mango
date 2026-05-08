@@ -3,13 +3,13 @@
   "metadata": {
     "scanner": "kubectl-recon",
     "scanner_version": "1.1.0",
-    "scan_start": "2026-05-08T11:26:17Z",
+    "scan_start": "2026-05-08T11:39:26Z",
     "scope": "Operator: vuln-operator",
     "k8s_version": "1.32",
     "platform": "OpenShift",
     "platform_version": "4.19.30",
     "node_count": 2,
-    "scan_end": "2026-05-08T11:26:29Z"
+    "scan_end": "2026-05-08T11:39:38Z"
   },
   "data": {
     "scan_results": {
@@ -2695,20 +2695,20 @@
           "namespace": "vuln-operator",
           "pod": "vuln-operator-545554fcdc-6ddgq",
           "matched_patterns": [
-            "AWS Access Key",
-            "Generic Password/Token"
+            "Generic Password/Token",
+            "AWS Access Key"
           ]
         },
         {
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
           "matched_patterns": [
-            "AWS Access Key",
-            "Generic Password/Token"
+            "Generic Password/Token",
+            "AWS Access Key"
           ]
         }
       ],
-      "events": "--- OFFLINE EVENT ANALYSIS (WARNINGS ONLY) ---\nThe following active errors were detected by the script pre-processor:\n- FailedCreate on ReplicaSet: 31 occurrences\n- FailedMount on Pod: 29 occurrences\n- FailedScheduling on Pod: 27 occurrences\n- NetworkNotReady on Pod: 6 occurrences\n- Unhealthy on Pod: 6 occurrences\n\nRecent Sample Messages:\n- [ResolutionFailed] Namespace/openshift-deployment-validation-operator: error using catalogsource openshift-deployment-validation-operator/deployment-validation-operator-catalog: failed to list bundles: rpc error: code = Unavailable desc = connection error: desc = \"error reading server preface: EOF\"\n- [NetworkNotReady] Pod/global-pull-secret-syncer-bf7br: network is not ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: no CNI configuration file in /etc/kubernetes/cni/net.d/. Has your network provider started?\n- [NetworkNotReady] Pod/global-pull-secret-syncer-vwxbs: network is not ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: no CNI configuration file in /etc/kubernetes/cni/net.d/. Has your network provider started?\n- [FailedScheduling] Pod/osd-delete-backplane-serviceaccounts-29637440-j7dqg: no nodes available to schedule pods\n- [FailedMount] Pod/global-pull-secret-syncer-vwxbs: MountVolume.SetUp failed for volume \"original-pull-secret\" : object \"kube-system\"/\"original-pull-secret\" not registered\n- [KubeAPIReadyz] Namespace/openshift-kube-apiserver: readyz=true\n- [ErrorAddingResource] Node/ip-10-0-1-210.ec2.internal: [k8s.ovn.org/node-chassis-id annotation not found for node ip-10-0-1-210.ec2.internal, error getting gateway config for node ip-10-0-1-210.ec2.internal: k8s.ovn.org/l3-gateway-config annotation not found for node \"ip-10-0-1-210.ec2.internal\", failed to update chassis to local for local node ip-10-0-1-210.ec2.internal, error: failed to parse node chassis-id for node - ip-10-0-1-210.ec2.internal, error: k8s.ovn.org/node-chassis-id annotation not found for node ip-10-0-1-210.ec2.internal]\n- [FailedMount] Pod/global-pull-secret-syncer-bf7br: MountVolume.SetUp failed for volume \"original-pull-secret\" : object \"kube-system\"/\"original-pull-secret\" not registered",
+      "events": "--- OFFLINE EVENT ANALYSIS (WARNINGS ONLY) ---\nThe following active errors were detected by the script pre-processor:\n- FailedCreate on ReplicaSet: 31 occurrences\n- FailedMount on Pod: 29 occurrences\n- FailedScheduling on Pod: 27 occurrences\n- NetworkNotReady on Pod: 6 occurrences\n- Unhealthy on Pod: 6 occurrences\n\nRecent Sample Messages:\n- [FailedMount] Pod/global-pull-secret-syncer-bf7br: MountVolume.SetUp failed for volume \"original-pull-secret\" : object \"kube-system\"/\"original-pull-secret\" not registered\n- [KubeAPIReadyz] Namespace/openshift-kube-apiserver: readyz=true\n- [FailedMount] Pod/global-pull-secret-syncer-vwxbs: MountVolume.SetUp failed for volume \"original-pull-secret\" : object \"kube-system\"/\"original-pull-secret\" not registered\n- [FailedScheduling] Pod/osd-delete-backplane-serviceaccounts-29637440-j7dqg: no nodes available to schedule pods\n- [NetworkNotReady] Pod/global-pull-secret-syncer-vwxbs: network is not ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: no CNI configuration file in /etc/kubernetes/cni/net.d/. Has your network provider started?\n- [ResolutionFailed] Namespace/openshift-deployment-validation-operator: error using catalogsource openshift-deployment-validation-operator/deployment-validation-operator-catalog: failed to list bundles: rpc error: code = Unavailable desc = connection error: desc = \"error reading server preface: EOF\"\n- [NetworkNotReady] Pod/global-pull-secret-syncer-bf7br: network is not ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: no CNI configuration file in /etc/kubernetes/cni/net.d/. Has your network provider started?\n- [ErrorAddingResource] Node/ip-10-0-1-210.ec2.internal: [k8s.ovn.org/node-chassis-id annotation not found for node ip-10-0-1-210.ec2.internal, error getting gateway config for node ip-10-0-1-210.ec2.internal: k8s.ovn.org/l3-gateway-config annotation not found for node \"ip-10-0-1-210.ec2.internal\", failed to update chassis to local for local node ip-10-0-1-210.ec2.internal, error: failed to parse node chassis-id for node - ip-10-0-1-210.ec2.internal, error: k8s.ovn.org/node-chassis-id annotation not found for node ip-10-0-1-210.ec2.internal]",
       "recon": {
         "exposed_services": [
           {

@@ -2,8 +2,8 @@
   "metadata": {
     "scanner": "kubectl-recon",
     "scanner_version": "1.1.0",
-    "scan_start": "2026-05-08T11:21:12Z",
-    "scan_end": "2026-05-08T11:21:27Z",
+    "scan_start": "2026-05-08T11:35:03Z",
+    "scan_end": "2026-05-08T11:35:17Z",
     "args": "--operator vuln-operator --verify --attack-paths --target-brief -o examples/sample-reports/01-ai-operator-assessment --format all",
     "k8s_version": "1.32",
     "platform": "OpenShift",

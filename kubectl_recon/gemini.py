@@ -261,6 +261,8 @@ These files represent the current state of the cluster's configuration."
 
 ### 4. Output Format & Structure:
 
+**IMPORTANT:** Do NOT include any preamble about your role, persona, or expertise. Do NOT start with phrases like "As a Senior-level..." or "I have analyzed...". Start directly with the Executive Summary. The report speaks for itself.
+
 "Present your findings in a clear, structured report using Markdown. The report should have the following sections:
 
 **Executive Summary:**

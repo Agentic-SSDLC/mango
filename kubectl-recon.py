@@ -308,6 +308,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
     if csv_data:
         operator_info["rbac_drift"] = detect_rbac_drift(csv_data, rbac)
         operator_info["csv_name"] = csv_data.get("metadata", {}).get("name")
+        operator_info["operator_version"] = csv_data.get("spec", {}).get("version", "")
         sub = csv_data.get("_subscription", {}).get("spec", {})
         operator_info["supply_chain"] = {
             "image": operator_info.get("image", "unknown"),
@@ -317,6 +318,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
         }
     else:
         operator_info["rbac_drift"] = []
+        operator_info["operator_version"] = ""
         operator_info["supply_chain"] = {"image": operator_info.get("image", "unknown")}
 
     operator_info["blast_radius"] = assess_blast_radius(

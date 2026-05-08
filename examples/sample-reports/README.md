@@ -10,6 +10,7 @@ These reports were generated against the vulnerable test operator (`test-operato
 | 02 | AI Exploitation & Evidence | `--operator vuln-operator --prove-exploit --active-recon --format all` | **Proof of exploitation.** AI analysis of active recon results (egress, metadata, cross-namespace probing), safe exploit demonstration of CRD schema abuse, structured evidence trail |
 | 03 | Multi-Operator Assessment | `--scan-all-operators --format all` | **Cluster-wide census.** Profiles every operator, maps combined RBAC, finds cross-operator attack chains (shared namespaces, CRD manipulation across operators) |
 | 04 | MCP Agentic Response | `analyze(operator_name='vuln-operator')` | **Claude integration.** The full JSON response Claude receives — findings, attack paths, hypotheses, analysis framework, evidence. Shows what powers the agentic investigation loop |
+| 05 | Claude Agentic Report | Claude Code + MCP `analyze()` | **Claude's report.** What Claude produces from the MCP data — comparable to the Gemini reports but generated through the agentic investigation workflow |
 
 ## Output Formats
 
@@ -45,6 +46,7 @@ python kubectl-recon.py --scan-all-operators -o examples/sample-reports/03-multi
 |--------|------------|-------------|
 | 01, 02 | Gemini 2.5 Pro | Attack scenarios, remediation YAML, executive summary, compliance justification |
 | 03 | None (offline) | Structural analysis — cross-operator chains are algorithmic |
-| 04 | None (data for Claude) | Claude provides the AI analysis via MCP agentic workflow |
+| 04 | None (data for Claude) | Raw JSON that powers Claude's agentic loop |
+| 05 | Claude (via MCP) | Agentic report with attack paths, hypotheses, investigation methodology |
 
-When using Claude Code with the MCP plugin, Claude provides equivalent AI analysis — no Gemini key needed. See [Agentic Testing Guide](../../docs/AGENTIC_TESTING.md) for the full workflow.
+Both AI providers produce pentest-quality reports. The Claude workflow is iterative (analyze -> verify -> active_recon -> report) while Gemini receives all data in a single prompt. See [Agentic Testing Guide](../../docs/AGENTIC_TESTING.md) for the full workflow.
