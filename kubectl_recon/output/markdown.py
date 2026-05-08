@@ -37,7 +37,7 @@ def format_full_report(
         from datetime import datetime
 
         scan_metadata.setdefault("scan_end", datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ"))
-        scan_metadata.setdefault("cluster_version", "unknown")
+        scan_metadata.setdefault("k8s_version", "unknown")
         scan_metadata.setdefault("node_count", "unknown")
         scan_metadata.setdefault("scope", namespace_info or "unknown")
         scan_metadata.setdefault("args", "")

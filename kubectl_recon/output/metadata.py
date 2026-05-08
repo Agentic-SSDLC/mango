@@ -23,11 +23,24 @@ def collect_scan_metadata(args, scan_start):
         if version_output:
             version_info = json.loads(version_output)
             sv = version_info.get("serverVersion", {})
-            metadata["cluster_version"] = f"{sv.get('major', '?')}.{sv.get('minor', '?')}"
+            metadata["k8s_version"] = f"{sv.get('major', '?')}.{sv.get('minor', '?')}"
         else:
-            metadata["cluster_version"] = "unknown"
+            metadata["k8s_version"] = "unknown"
     except Exception:
-        metadata["cluster_version"] = "unknown"
+        metadata["k8s_version"] = "unknown"
+
+    metadata["platform"] = "Kubernetes"
+    metadata["platform_version"] = metadata["k8s_version"]
+    try:
+        from kubectl_recon.client import get_single_json
+
+        cv = get_single_json("clusterversion", "version")
+        ocp_version = cv.get("status", {}).get("desired", {}).get("version", "")
+        if ocp_version:
+            metadata["platform"] = "OpenShift"
+            metadata["platform_version"] = ocp_version
+    except Exception:
+        pass
 
     try:
         nodes_output = get_text(["get", "nodes", "--no-headers"])
@@ -55,7 +68,8 @@ def format_metadata_header(metadata):
         f"| Scanner | {metadata['scanner']} v{metadata['scanner_version']} |",
         f"| Scan Start | {metadata['scan_start']} |",
         f"| Scan End | {metadata['scan_end']} |",
-        f"| Cluster Version | {metadata['cluster_version']} |",
+        f"| Platform | {metadata.get('platform', 'Kubernetes')} {metadata.get('platform_version', metadata.get('cluster_version', 'unknown'))} |",
+        f"| Kubernetes Version | {metadata.get('k8s_version', metadata.get('cluster_version', 'unknown'))} |",
         f"| Nodes | {metadata['node_count']} |",
         f"| Scope | {metadata['scope']} |",
         f"| Arguments | `{metadata['args']}` |",

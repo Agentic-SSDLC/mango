@@ -77,9 +77,19 @@ def _collect_metadata(namespace: str | None, all_namespaces: bool) -> dict:
     try:
         out = subprocess.check_output([OC, "version", "-o", "json"], stderr=subprocess.DEVNULL)
         sv = json.loads(out).get("serverVersion", {})
-        meta["cluster_version"] = f"{sv.get('major', '?')}.{sv.get('minor', '?')}"
+        meta["k8s_version"] = f"{sv.get('major', '?')}.{sv.get('minor', '?')}"
     except Exception:
-        meta["cluster_version"] = "unknown"
+        meta["k8s_version"] = "unknown"
+    meta["platform"] = "Kubernetes"
+    meta["platform_version"] = meta["k8s_version"]
+    try:
+        out = subprocess.check_output([OC, "get", "clusterversion", "version", "-o", "json"], stderr=subprocess.DEVNULL)
+        ocp_version = json.loads(out).get("status", {}).get("desired", {}).get("version", "")
+        if ocp_version:
+            meta["platform"] = "OpenShift"
+            meta["platform_version"] = ocp_version
+    except Exception:
+        pass
     try:
         out = subprocess.check_output([OC, "get", "nodes", "--no-headers"], stderr=subprocess.DEVNULL)
         meta["node_count"] = len([l for l in out.decode().strip().splitlines() if l.strip()])
