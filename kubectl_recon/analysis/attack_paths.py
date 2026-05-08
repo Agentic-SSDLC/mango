@@ -143,6 +143,30 @@ ATTACK_PATH_TEMPLATES = [
             "Attacker inherits operator's full RBAC permissions including cluster-admin or wildcard access",
         ],
     },
+    {
+        "name": "Persistent Cluster Access via RBAC Backdoor",
+        "requires_any_combo": [("K8S-SEC-056",), ("K8S-SEC-056", "K8S-SEC-031")],
+        "risk": "CRITICAL",
+        "impact": "Attacker establishes persistent cluster-admin access that survives pod restart and operator uninstall",
+        "steps_template": [
+            "Compromise operator pod or extract SA token in {namespace}",
+            "Use SA permissions to create backdoor ClusterRoleBinding granting cluster-admin",
+            "Create new ServiceAccount in kube-system for persistent access",
+            "Access persists through pod deletion, operator uninstall, and namespace cleanup",
+        ],
+    },
+    {
+        "name": "Deployment Interception via Webhook Injection",
+        "requires_any_combo": [("K8S-SEC-057",)],
+        "risk": "CRITICAL",
+        "impact": "Attacker intercepts all future deployments via injected webhook — persistent supply chain compromise",
+        "steps_template": [
+            "Compromise SA with webhook creation permissions in {namespace}",
+            "Register MutatingWebhookConfiguration targeting all pod creation",
+            "Webhook injects sidecar container or modifies security context in every new pod",
+            "All workloads across the cluster are compromised on next deployment",
+        ],
+    },
 ]
 
 

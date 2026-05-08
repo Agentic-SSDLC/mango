@@ -440,6 +440,41 @@ COMPLIANCE_MAP = {
         "nsa_cisa": ["Section 6 - Network Separation: Use FQDN for service references to prevent DNS interception"],
         "fedramp": ["SC-7 [Low, Moderate, High]", "SC-8 [Moderate, High]"],
     },
+    "K8S-SEC-056": {
+        "cis_benchmark": ["5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions"],
+        "nist_800_53": [
+            "AC-6 - Least Privilege",
+            "AC-2 - Account Management",
+            "AC-6(9) - Log Use of Privileged Functions",
+        ],
+        "nsa_cisa": ["Section 4 - RBAC: Restrict ability to create ClusterRoleBindings"],
+        "fedramp": ["AC-6 [Moderate, High]", "AC-2 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-057": {
+        "cis_benchmark": [],
+        "nist_800_53": [
+            "SI-7 - Software, Firmware, and Information Integrity",
+            "CM-5 - Access Restrictions for Change",
+        ],
+        "nsa_cisa": ["Section 4 - RBAC: Restrict webhook configuration creation to platform administrators"],
+        "fedramp": ["SI-7 [Moderate, High]", "CM-5 [Moderate, High]"],
+    },
+    "K8S-SEC-058": {
+        "cis_benchmark": [],
+        "nist_800_53": [
+            "SI-7 - Software, Firmware, and Information Integrity",
+            "SA-12 - Supply Chain Protection",
+            "CM-3 - Configuration Change Control",
+        ],
+        "nsa_cisa": ["Section 5 - Supply Chain: Restrict operator subscription modification to OLM service accounts"],
+        "fedramp": ["SI-7 [Moderate, High]", "CM-3 [Moderate, High]"],
+    },
+    "K8S-SEC-059": {
+        "cis_benchmark": ["5.2.13 - Minimize the admission of containers with added capabilities"],
+        "nist_800_53": ["SC-4 - Information in Shared System Resources", "AC-3 - Access Enforcement"],
+        "nsa_cisa": ["Section 3 - Pod Security: Restrict hostPath volume mounts to read-only"],
+        "fedramp": ["SC-4 [Moderate, High]", "AC-3 [Low, Moderate, High]"],
+    },
 }
 
 # Offline reference for compliance controls — title, description, and documentation URL

@@ -27,6 +27,8 @@ def format_full_report(
     exploit_results=None,
     hypotheses=None,
     engagement=None,
+    persistence_results=None,
+    remediation_results=None,
 ):
     """Assemble a complete structured markdown report from scan results."""
     sections = []
@@ -83,6 +85,12 @@ def format_full_report(
             )
         )
 
+    if persistence_results:
+        sections.append(_format_persistence_section(persistence_results))
+
+    if remediation_results:
+        sections.append(_format_remediation_section(remediation_results))
+
     # Evidence trail from the global collector
     from kubectl_recon.evidence import get_collector
 
@@ -103,6 +111,8 @@ def format_full_report(
         attack_paths=attack_paths,
         active_recon_run=active_recon_run,
         exploit_results=exploit_results,
+        persistence_results=persistence_results,
+        remediation_results=remediation_results,
     )
     sections.append(_format_appendix(checked_patterns, methodology))
 
@@ -453,6 +463,83 @@ def _format_exploit_results_section(exploit_results):
     return "\n".join(lines)
 
 
+def _format_persistence_section(persistence_results):
+    """Render persistence mechanism test results."""
+    lines = []
+    lines.append("## Persistence Mechanism Testing\n")
+
+    s = persistence_results.get("summary", {})
+    possible = s.get("persistence_possible", 0)
+    total = s.get("total_checks", 0)
+
+    if possible:
+        lines.append(f"**{possible}/{total} persistence mechanism(s) available to attacker**\n")
+    else:
+        lines.append(f"All {total} persistence mechanisms mitigated.\n")
+
+    lines.append("| Mechanism | SA | Can Persist | Severity |")
+    lines.append("|-----------|-----|-------------|----------|")
+    for check in persistence_results.get("persistence_checks", []):
+        persist_str = "YES" if check["can_persist"] else "No"
+        lines.append(f"| {check['mechanism']} | {check['sa']} | {persist_str} | {check['severity']} |")
+    lines.append("")
+
+    for check in persistence_results.get("persistence_checks", []):
+        if check.get("evidence"):
+            lines.append(f"**{check['mechanism']}:**\n")
+            for e in check["evidence"]:
+                lines.append(f"- {e}")
+            lines.append("")
+
+    return "\n".join(lines)
+
+
+def _format_remediation_section(remediation_results):
+    """Render baseline comparison showing remediation progress."""
+    lines = []
+    lines.append("## Remediation Validation\n")
+
+    s = remediation_results.get("summary", {})
+    baseline_date = remediation_results.get("baseline_date", "unknown")
+    lines.append(f"Compared against baseline from {baseline_date}.\n")
+
+    fixed = s.get("fixed_count", 0)
+    new = s.get("new_count", 0)
+    unchanged = s.get("unchanged_count", 0)
+    lines.append(f"**{fixed} fixed** | **{new} new** | **{unchanged} unchanged**\n")
+
+    fixed_sev = s.get("by_severity", {}).get("fixed", {})
+    if fixed_sev:
+        sev_parts = [f"{count} {sev}" for sev, count in sorted(fixed_sev.items())]
+        lines.append(f"Fixed by severity: {', '.join(sev_parts)}\n")
+
+    new_sev = s.get("by_severity", {}).get("new", {})
+    if new_sev:
+        sev_parts = [f"{count} {sev}" for sev, count in sorted(new_sev.items())]
+        lines.append(f"New by severity: {', '.join(sev_parts)}\n")
+
+    comp = remediation_results.get("comparison", {})
+    if comp.get("fixed"):
+        lines.append("### Fixed Findings\n")
+        lines.append("| Rule | Severity | Description |")
+        lines.append("|------|----------|-------------|")
+        for f in comp["fixed"][:20]:
+            msg = f.get("message", f.get("check_type", ""))[:80]
+            lines.append(f"| {f.get('rule_id', '?')} | {f.get('severity', '?')} | {msg} |")
+        lines.append("")
+
+    if comp.get("new"):
+        lines.append("### New Findings\n")
+        lines.append("| Rule | Severity | Description |")
+        lines.append("|------|----------|-------------|")
+        for f in comp["new"][:20]:
+            msg = f.get("message", f.get("check_type", ""))[:80]
+            lines.append(f"| {f.get('rule_id', '?')} | {f.get('severity', '?')} | {msg} |")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
 def _format_hypotheses_section(hypotheses):
     """Render investigation hypotheses for the report."""
     lines = []
@@ -534,6 +621,8 @@ def _build_methodology(
     attack_paths=None,
     active_recon_run=False,
     exploit_results=None,
+    persistence_results=None,
+    remediation_results=None,
 ):
     """Build a list of checks that were actually performed."""
     checks = []
@@ -590,6 +679,20 @@ def _build_methodology(
             if has_webhooks:
                 desc += " with webhook effectiveness testing"
             checks.append(desc)
+
+    if persistence_results:
+        s = persistence_results.get("summary", {})
+        checks.append(
+            f"Persistence mechanism testing ({s.get('persistence_possible', 0)} of "
+            f"{s.get('total_checks', 0)} mechanisms available to attacker)"
+        )
+
+    if remediation_results:
+        s = remediation_results.get("summary", {})
+        checks.append(
+            f"Remediation validation ({s.get('fixed_count', 0)} fixed, "
+            f"{s.get('new_count', 0)} new, {s.get('unchanged_count', 0)} unchanged)"
+        )
 
     if not checks:
         checks.append("No checks were performed")

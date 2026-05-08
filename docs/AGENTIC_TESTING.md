@@ -51,7 +51,9 @@ Claude has 16 tools available. The typical flow:
 
 9. **`scan_all_operators()`** — scan every operator in the cluster, map combined RBAC, find cross-operator attack chains (shared namespaces, CRD manipulation across operators, cross-operator pod exec).
 
-10. **Produce report** — Claude combines all data into a structured report with CONFIRMED/POTENTIAL tags, attack paths, compliance references, evidence trail, and remediation guidance.
+10. **`test_persistence(operator_name)`** — test whether compromised operator SAs can establish persistent cluster access. Checks RBAC backdoors (ClusterRoleBinding creation), webhook injection, OLM subscription tampering, and hostPath persistence.
+
+11. **Produce report** — Claude combines all data into a structured report with CONFIRMED/POTENTIAL tags, attack paths, compliance references, evidence trail, and remediation guidance.
 
 ## Verification Agent
 
@@ -166,6 +168,7 @@ These appear in the operator access map report and as findings in JSON/SARIF out
 | `prove_exploit` | Safely demonstrate an exploitation chain with evidence | **Creates/deletes test CR** |
 | `test_webhooks` | Test if admission webhooks block dangerous CR fields | **Creates/deletes test CRs** |
 | `scan_all_operators` | Cluster-wide operator census + cross-operator attack chains | None (read-only) |
+| `test_persistence` | Test if compromised SAs can establish persistent access (RBAC backdoors, webhooks, subscriptions, hostPath) | None (auth-can-i only) |
 
 All tools return structured JSON with consistent envelopes including scan metadata, findings, and compliance references.
 

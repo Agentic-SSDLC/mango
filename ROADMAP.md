@@ -24,7 +24,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **Multi-session engagement state** with auto-save on crash, multi-cluster tracking, and investigation trail
 - **Structured reports** with executive summary, evidence trail, compliance refs (NIST 800-53, FedRAMP, CIS)
 - **AI analysis** via Claude (MCP, 15 tools) or Gemini (API, 2.5 Pro)
-- **410 tests**, 80% coverage, ruff-enforced code quality
+- **438 tests**, 80% coverage, ruff-enforced code quality
 
 ---
 
@@ -160,25 +160,30 @@ Operator profile inference from multiple data sources:
 
 ---
 
-## Phase 8: Post-Exploitation & Persistence
+## Phase 8: Post-Exploitation & Persistence -- IMPLEMENTED
 
 **Goal:** Assess what happens after initial compromise -- can the attacker stay?
 
-**Impact: MEDIUM -- completes the pentest lifecycle**
+**IMPLEMENTED**
 
-### Persistence Mechanism Testing
-After demonstrating escalation, test persistence:
-- Can the attacker create backdoor ClusterRoleBindings that survive operator restart?
-- Can they inject a webhook that intercepts future deployments?
-- Can they modify the operator's Subscription to auto-deploy a backdoored update?
-- Can they write to hostPath and survive pod deletion?
+`--test-persistence` checks 4 persistence mechanisms for each operator SA:
+- RBAC Persistence (K8S-SEC-056): can SA create ClusterRoleBindings for backdoor access?
+- Webhook Injection (K8S-SEC-057): can SA create ValidatingWebhookConfigurations / MutatingWebhookConfigurations?
+- Subscription Tampering (K8S-SEC-058): can SA modify OLM Subscriptions for supply chain attack?
+- HostPath Persistence (K8S-SEC-059): writable hostPath mounts to sensitive directories (/, /etc, /root, /var)?
 
-### Remediation Validation
-After a fix is applied, re-scan to confirm:
-- `--baseline previous.json` shows the finding is gone
-- The webhook now blocks the dangerous CR fields
-- The SA permissions have been reduced
-- Before/after comparison in the report
+All checks use `auth_can_i` (safe, read-only) by default. Results with evidence in report and MCP response. 2 new attack path templates for RBAC backdoor and webhook injection chains.
+
+`--baseline previous.json` compares current scan against a prior JSON result:
+- Fingerprints findings by rule_id + namespace + pod prefix (survives pod hash changes)
+- Shows fixed, new, unchanged findings with severity breakdown
+- Report includes remediation validation section
+
+MCP tool: `test_persistence(operator_name, dry_run=True)`
+
+**Not yet implemented:**
+- Live persistence testing (create and clean up test ClusterRoleBindings/webhooks with --no-dry-run)
+- Re-verification of fixed findings (confirming fix actually works via auth can-i)
 
 ---
 

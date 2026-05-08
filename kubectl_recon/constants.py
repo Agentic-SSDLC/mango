@@ -60,4 +60,8 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-053": "ConnectionStringInConfigMap",
     "K8S-SEC-054": "DNSNameSquatting",
     "K8S-SEC-055": "ShortDNSReference",
+    "K8S-SEC-056": "RBACPersistence",
+    "K8S-SEC-057": "WebhookInjection",
+    "K8S-SEC-058": "SubscriptionTampering",
+    "K8S-SEC-059": "HostPathPersistence",
 }

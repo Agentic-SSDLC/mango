@@ -163,8 +163,8 @@ When used in Claude Code, Claude provides the AI analysis — no Gemini API key 
 claude mcp add kubectl-recon -- python /path/to/mcp_server.py
 ```
 
-16 MCP tools: `analyze`, `verify`, `scan_pods`, `scan_logs`, `scan_rbac`, `scan_network_policies`, `check_events`, `recon`, `get_cluster_info`,
-`full_scan`, `scan_operator`, `active_recon`, `test_operator_escalation`, `prove_exploit`, `test_webhooks`, `scan_all_operators`.
+17 MCP tools: `analyze`, `verify`, `scan_pods`, `scan_logs`, `scan_rbac`, `scan_network_policies`, `check_events`, `recon`, `get_cluster_info`,
+`full_scan`, `scan_operator`, `active_recon`, `test_operator_escalation`, `prove_exploit`, `test_webhooks`, `scan_all_operators`, `test_persistence`.
 
 The `analyze` tool provides structured findings with compliance context and an analysis framework, plus attack path chaining. Claude's workflow: `analyze()` → `verify()` high-risk findings → `active_recon()` if needed → produce report.
 
@@ -197,8 +197,10 @@ Active Recon:
   --dry-run                Preview recon pod spec without deploying
   --prove-exploit          Run safe exploit demonstrations on operator CRDs
   --no-dry-run             Execute exploit demos live (creates/cleans up test CRs)
+  --test-persistence       Test if attacker can establish persistent access (RBAC backdoors, webhooks, subscription tampering, hostPath)
 
 Analysis:
+  --baseline FILE          Compare against a previous JSON scan to show fixed/new/unchanged findings
   --verify                 Confirm findings via oc auth can-i and pod spec checks
   --attack-paths           Correlate findings into exploitation sequences
   --offline-only           Force offline mode (no AI API calls)
