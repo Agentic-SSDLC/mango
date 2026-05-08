@@ -12,133 +12,229 @@ The tool exists at the intersection of three capabilities no other tool combines
 
 3. **Pentest-quality deliverables** -- reports that name specific resources, demonstrate exploitation chains with evidence, cite compliance controls, and include remediation YAML. Ready to hand to a client or auditor.
 
-Every feature on this roadmap serves one or more of these three pillars.
-
 ## Current State (v1.2.0)
 
-- **42 SARIF rules** including 9 operator-specific exploitation checks (CR privilege escalation, CRD schema analysis, exposed SA -> operator chain tracing, config injection)
-- **14 MCP tools** for Claude agentic workflows including `test_operator_escalation` and `prove_exploit`
+- **42 SARIF rules** including 9 operator-specific exploitation checks
+- **14 MCP tools** for Claude agentic workflows
 - **12 attack path templates** including 4 operator-specific chains
-- **11 active recon checks** from inside the cluster (metadata, egress, kubelet, cross-namespace, CR creation, config writability, operator pod exec)
-- **Structured reports** with executive summary, grouped findings, remediation YAML, compliance references (NIST 800-53, FedRAMP, CIS, NSA/CISA)
+- **11 active recon checks** with configurable port scan scope
+- **10 investigation hypotheses** auto-generated from findings, ranked by realistic impact
+- **Safe exploit demonstration** via `prove_exploit` with dry-run default
+- **Structured reports** with executive summary, compliance refs (NIST 800-53, FedRAMP, CIS)
 - **AI analysis** via Claude (MCP, 14 tools) or Gemini (API, 2.5 Pro)
-- **Pipeline integration** via `--fail-on`, SARIF, JSON output
-- **296 tests** (252 unit + 44 integration), 75% coverage, ruff-enforced code quality
-- **Safe exploit demonstration** via `prove_exploit` MCP tool with dry-run default and evidence capture
+- **269 tests**, 75% coverage, ruff-enforced code quality
 
 ---
 
-## Phase 1: Safe Exploit Demonstration -- IMPLEMENTED
+## Implemented
 
-- `prove_cr_exploit()` creates test CRs, waits for operator reconciliation, captures evidence, cleans up
-- `test_sa_capabilities()` tests what SAs can actually access (namespace listing, secret counts)
-- `prove_exploit` MCP tool for Claude agentic workflow (dry_run=True by default)
-- Safety: `recon-test-` prefix, `kubectl-recon/test` labels, `finally` cleanup
+### Operator-Aware Scanning ✅
+`--operator` discovers deployment, SA, RBAC graph, CRDs, webhooks, operand namespaces, RBAC drift, supply chain, blast radius. Scans all discovered namespaces.
 
-**Not yet implemented:**
-- Metadata service evidence (fetch actual IAM role name/ARN)
-- Enhanced SA token testing (list all accessible resources, not just auth can-i)
+### Operator Exploitation Testing ✅
+CRD schema analysis for exploitable fields, exposed SA -> operator chain tracing, config injection testing, 9 SARIF rules (K8S-SEC-040 through K8S-SEC-048).
 
----
+### Safe Exploit Demonstration ✅
+`prove_exploit` creates test CRs, observes operator reconciliation, captures evidence, cleans up. Dry-run by default.
 
-## Phase 2: Hypothesis-Driven Investigation -- IMPLEMENTED
+### Hypothesis-Driven Investigation ✅
+10 hypothesis templates ranked by realistic impact. Agent generates its own hypotheses from the data. Wired into `analyze()`.
 
-10 hypothesis templates auto-generated from scan findings, ranked by realistic impact:
-- Priority 1: CR privilege escalation, exposed pod -> cluster-admin, container escape, RBAC self-escalation
-- Priority 2: Kubelet API takeover, cloud IAM theft, host network sniffing
-- Priority 3: Config injection, secret exfiltration, supply chain compromise
+### Active Recon ✅
+11 checks from inside the cluster. Configurable port scan scope (`--port-scan top1000|full|none`).
 
-Wired into `analyze()` -- Claude receives a ranked investigation plan with exact tool calls. Agent is also instructed to formulate its own hypotheses from the data (technology-specific risks, novel combinations, operator behavior inferred from CRD schemas).
+### Verification & Attack Paths ✅
+Findings tagged CONFIRMED/POTENTIAL. 12 attack path templates correlating findings into exploitation sequences.
 
-**Not yet implemented:**
-- Context passing between MCP tool calls (agent carries investigation state)
-- Investigation trail in final report (cite which hypotheses were tested and results)
+### Refactor ✅
+Package split, `main()` breakup, client.py migration, constants split, ruff enforcement.
 
 ---
 
-## Phase 3: Multi-Operator Attack Surface
+## Phase 3: Operator Behavior Observation
+
+**Goal:** Watch what the operator actually does, not just check static configuration.
+
+**Impact: CRITICAL -- this is the difference between "this field exists" and "here's what the operator did with it"**
+
+### Reconciliation Monitoring
+When `prove_exploit` creates a test CR:
+- Capture operator pod logs before, during, and after CR creation
+- Watch for new pods, deployments, services, or secrets created by the operator
+- Record the sequence of API calls the operator makes (via audit log or event watching)
+- Report: "Operator received CR -> created Deployment -> created Pod with privileged: true -> pod scheduled on node-1"
+
+### Webhook Effectiveness Testing
+We list webhooks but never test if they actually block anything:
+- Create a test CR with dangerous fields and check if the admission webhook rejects it
+- If rejected: "Webhook `validate-vulnapp` correctly blocks privileged=true -- MITIGATED"
+- If accepted: "Webhook exists but does not validate security-critical fields -- VULNERABLE"
+- Test with multiple field combinations to find what's validated vs what's not
+
+### Operator Log Analysis During Exploitation
+- Capture operator logs during `prove_exploit` to understand internal behavior
+- Look for: credential access, API calls to other namespaces, secret reads, RBAC checks
+- Correlate log entries with the created resources to build the full reconciliation trace
+
+---
+
+## Phase 4: Evidence-First Architecture
+
+**Goal:** Every finding backed by structured evidence that flows automatically into reports.
+
+**Impact: HIGH -- transforms reports from "we found X" to "here's the proof"**
+
+### Structured Evidence Collection
+Every tool call should return evidence objects:
+```
+{
+  "command": "oc auth can-i create vulnapps.vuln.example.com --as=...",
+  "output": "yes",
+  "timestamp": "2026-05-08T10:30:00Z",
+  "finding_id": "K8S-SEC-047",
+  "status": "CONFIRMED"
+}
+```
+Evidence flows into CONFIRMED findings automatically. Reports cite specific evidence for each claim.
+
+### Exploit Chain Evidence
+For `prove_exploit`, capture the full chain:
+1. Evidence: test CR created (CR YAML)
+2. Evidence: operator reconciled (operator log excerpt)
+3. Evidence: pod created with dangerous settings (pod spec excerpt)
+4. Evidence: cleanup completed (deletion confirmation)
+
+### Evidence Storage
+Save evidence to `.recon-evidence/` directory alongside findings. Each engagement builds an evidence archive that can be attached to audit reports or JIRA tickets.
+
+---
+
+## Phase 5: Multi-Operator Attack Surface
 
 **Goal:** Real clusters have dozens of operators. The interesting attacks are cross-operator.
 
+**Impact: HIGH -- finds attack paths invisible to single-operator analysis**
+
 ### Cluster-Wide Operator Census
-`--scan-all-operators` discovers every operator in the cluster, maps their combined RBAC graph, and identifies:
+`--scan-all-operators` discovers every operator, maps combined RBAC:
 - Operators sharing namespaces (privilege confusion)
 - Operators whose SAs can manipulate each other's CRDs
 - Overlapping webhook configurations (bypass opportunities)
 - Combined blast radius across all operators
 
 ### Cross-Operator Escalation Chains
-New attack path templates for multi-operator scenarios:
 - Operator A's operand namespace contains Operator B's CRDs -> chain through both
 - Operator A's SA can modify Operator B's ConfigMap -> indirect control
-- Shared namespace with multiple operator SAs -> lateral movement between operators
+- Shared namespace with multiple operator SAs -> lateral movement
 
 ### Operator Knowledge Base
-Build a database of known operator patterns and their specific attack surfaces:
+Known operator patterns and technology-specific attack surfaces:
 - Prometheus/Alertmanager: PromQL injection, silence creation, federation exposure
 - Cert-manager: Certificate issuance abuse, webhook bypass
 - ArgoCD: GitOps credential theft, application injection
-- OLM-managed: Subscription manipulation, catalog source poisoning
 - Database operators: Credential extraction, backup exfiltration
-
-The agent uses this knowledge to ask smarter questions about each operator it encounters.
+- OLM-managed: Subscription manipulation, catalog source poisoning
 
 ---
 
-## Phase 4: Engagement Workflow
+## Phase 6: Engagement Workflow & State
 
-**Goal:** Guide the agent through a complete pentest engagement, not just scanning.
+**Goal:** Support multi-session engagements, not just one-shot scans.
 
-### Pentest Phases
-Structure the agentic workflow around real engagement phases:
-
-1. **Reconnaissance** -- `analyze()` + `recon()` + `scan_operator()` -> build target map
-2. **Initial Access** -- identify the most promising entrypoint (exposed pod with exploitable SA)
-3. **Privilege Escalation** -- `test_operator_escalation()` + `prove_cr_exploit()` -> demonstrate escalation
-4. **Lateral Movement** -- `active_recon()` -> test cross-namespace access, cross-operator chains
-5. **Persistence** -- identify how an attacker would maintain access (RBAC manipulation, webhook injection)
-6. **Impact Assessment** -- what data/systems are accessible from the escalated position
-7. **Reporting** -- produce the final deliverable with evidence from each phase
+**Impact: HIGH -- enables real pentest workflows that span hours or days**
 
 ### Engagement State Management
-Save engagement state to disk so the agent can resume across sessions:
-- `.recon-engagement/` directory with findings, evidence, and investigation trail
+Save engagement state to disk:
+- `.recon-engagement/` directory with findings, evidence, investigation trail
 - `--resume` flag picks up where the last session left off
-- Supports multi-session engagements (day 1: recon, day 2: exploitation, day 3: reporting)
+- Track which hypotheses were tested, which findings were confirmed
+- Agent context carries across sessions
+
+### Investigation Trail
+The final report includes the investigation narrative:
+- Which hypotheses were tested and in what order
+- What tool calls were made and what they returned
+- How findings evolved from POTENTIAL to CONFIRMED
+- What the agent tried that didn't work (negative findings are valuable)
 
 ### Automated Engagement Mode
-`--auto-engage` runs the full engagement workflow autonomously:
-- Agent scans, identifies highest-value targets, tests escalation paths, gathers evidence
-- Produces a complete pentest report with investigation trail
-- Human reviews the report and evidence, not the investigation process
+`--auto-engage` runs the full workflow autonomously:
+- Recon -> initial access identification -> escalation testing -> evidence capture -> report
+- Human reviews the deliverable, not the investigation process
+
+---
+
+## Phase 7: Operator Understanding
+
+**Goal:** Understand what the operator *does*, not just how it's configured.
+
+**Impact: MEDIUM -- enables business-impact assessment and smarter hypotheses**
+
+### Operator Purpose Inference
+Extract context about what the operator manages:
+- CSV `description`, `displayName`, `keywords` from OLM metadata
+- Container image labels and annotations
+- CRD field names and descriptions (infer: "this manages databases" from fields like `databaseSize`, `backupSchedule`)
+- Mounted ConfigMaps/Secrets (infer: "this connects to external APIs" from API key mounts)
+
+### Business Impact Assessment
+Map technical findings to business impact:
+- "This operator manages PostgreSQL databases -- compromise means customer data breach"
+- "This operator handles TLS certificates -- compromise means MitM on all internal traffic"
+- Impact rating beyond CRITICAL/HIGH/MEDIUM -- actual business consequence
+
+### Data Flow Mapping
+Trace what data flows through the operator:
+- What secrets does the operator read and what does it do with them?
+- What external endpoints does it connect to?
+- What data do the operand workloads handle?
+
+---
+
+## Phase 8: Post-Exploitation & Persistence
+
+**Goal:** Assess what happens after initial compromise -- can the attacker stay?
+
+**Impact: MEDIUM -- completes the pentest lifecycle**
+
+### Persistence Mechanism Testing
+After demonstrating escalation, test persistence:
+- Can the attacker create backdoor ClusterRoleBindings that survive operator restart?
+- Can they inject a webhook that intercepts future deployments?
+- Can they modify the operator's Subscription to auto-deploy a backdoored update?
+- Can they write to hostPath and survive pod deletion?
+
+### Remediation Validation
+After a fix is applied, re-scan to confirm:
+- `--baseline previous.json` shows the finding is gone
+- The webhook now blocks the dangerous CR fields
+- The SA permissions have been reduced
+- Before/after comparison in the report
 
 ---
 
 ## Ongoing: Production Readiness
 
-These are requirements that run in parallel with the agentic capability phases. They don't differentiate the tool, but they're necessary for real-world adoption.
+Required for adoption. Runs in parallel with agentic phases.
 
-### Finding Lifecycle (target: alongside Phase 1)
-Combine finding management and baseline comparison into one feature:
-- `--baseline previous.json` compares against prior scan, flags new/fixed/unchanged
-- `.recon-ignore` adds the human layer: reason, tracker reference, expiry
+### Finding Lifecycle
+- `--baseline previous.json` compares against prior scan (new/fixed/unchanged)
+- `.recon-ignore` for acknowledged findings with tracker refs and expiry
 - `--fail-on` only triggers on new unacknowledged findings
-- Expired acknowledgments automatically resurface
 
-### Issue Tracker Integration (target: alongside Phase 2)
+### Issue Tracker Integration
 - Save scan results to JIRA/GitHub Issues as audit artifacts
 - Link findings to risk acceptance tickets
-- CI/CD mode: create/update issue silently, return issue key
+- CI/CD mode: create/update issue silently
 
 ### Custom Rules & Policy Engine
 - `.recon-policy.yaml` for organization-specific checks
 - OPA/Rego integration for complex policy logic
-- AI-informed rule development: when AI finds novel issues, capture as candidate rules
+- AI-informed rule development from novel AI findings
 
 ### Packaging & Distribution
-- PyPI package with proper versioning
+- PyPI package with versioning
 - Containerized version for CI/CD
-- Helm chart for cluster-resident deployment
 - oc plugin registry submission
 
 ---
