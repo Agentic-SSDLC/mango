@@ -22,6 +22,9 @@ oc recon -n production --active-recon                # active recon
 oc recon -n production --verify --attack-paths       # agentic analysis
 oc recon -n production --save-engagement --resume    # multi-session engagement
 oc recon --operator NAME --test-persistence          # persistence testing
+oc recon --operator NAME --quick                     # fast attack surface recon
+oc recon --operator NAME --full -o report            # full passive assessment
+oc recon --operator NAME --exploit                   # exploitation testing
 oc recon --operator NAME --auto-engage               # full autonomous pentest
 oc recon -n production --target-brief -o recon.md           # pentest recon
 oc recon -n production --fail-on CRITICAL            # pipeline gate

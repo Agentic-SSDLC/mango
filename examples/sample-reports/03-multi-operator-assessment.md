@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | Scanner | kubectl-recon v1.1.0 |
-| Scan Start | 2026-05-08T11:25:13Z |
-| Scan End | 2026-05-08T11:25:56Z |
-| Platform | OpenShift 4.19.30 |
+| Scan Start | 2026-05-08T15:09:20Z |
+| Scan End | 2026-05-08T15:10:05Z |
+| Platform | OpenShift (ROSA) 4.19.30 |
 | Kubernetes Version | 1.32 |
 | Nodes | 2 |
 | Scope | namespace: default |

@@ -46,6 +46,15 @@ from kubectl_recon.scanners.recon import format_recon_report, gather_recon_data
 from kubectl_recon.scanners.resources import get_cluster_resources, get_namespaced_resources, sanitize_data
 from kubectl_recon.security import DEFAULT_LOG_PATTERNS
 
+SEVERITY_RANK = {"LOW": 0, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 3}
+
+
+def _should_show_severity(sev, min_severity):
+    """Check if a severity level meets the minimum threshold for display."""
+    if not min_severity:
+        return True
+    return SEVERITY_RANK.get(sev, -1) >= SEVERITY_RANK.get(min_severity, 0)
+
 
 def _namespace_info(args):
     """Build namespace scope description string."""
@@ -61,27 +70,30 @@ def _parse_args():
     parser = argparse.ArgumentParser(
         description="Perform a security audit on a OpenShift/K8s namespace. Works with namespace-level or cluster-admin permissions.",
         epilog="""
-Examples:
-  # Default scan (all checks, with AI analysis)
-  %(prog)s -n my-namespace -o report --format all
+Workflow shortcuts:
+  %(prog)s --operator NAME --quick              # Fast attack surface recon
+  %(prog)s --operator NAME --full -o report     # Full passive assessment
+  %(prog)s --operator NAME --exploit            # Prove exploitation + persistence
+  %(prog)s --operator NAME --auto-engage        # Full autonomous pentest
 
-  # Offline only (no AI, no API key needed)
-  %(prog)s -n my-namespace --offline-only -o report --format all
+Common workflows:
+  %(prog)s -n production -o report --format all                    # Scan namespace
+  %(prog)s --operator my-operator --offline-only -o report --format all  # Scan operator
+  %(prog)s -A --offline-only -o cluster --format all               # Scan entire cluster
+  %(prog)s --scan-all-operators -o multi-op --format all           # All operators + cross-operator chains
 
-  # Only specific checks
-  %(prog)s -n my-namespace --checks pods,rbac --offline-only
+Exploitation & verification:
+  %(prog)s --operator NAME --prove-exploit                         # CRD exploitation (dry-run)
+  %(prog)s --operator NAME --prove-exploit --no-dry-run            # Live exploit demo
+  %(prog)s --operator NAME --test-persistence                      # Persistence mechanisms
+  %(prog)s -n production --verify --attack-paths                   # Verify + chain findings
 
-  # Skip specific checks
-  %(prog)s -n my-namespace --skip recon,events --offline-only
+Multi-session & remediation:
+  %(prog)s --operator NAME --save-engagement --resume              # Multi-session engagement
+  %(prog)s -n production --baseline previous.json                  # Compare against prior scan
 
-  # Operator scanning
-  %(prog)s --operator cluster-monitoring-operator --offline-only -o report --format all
-
-  # Target brief for penetration testing
-  %(prog)s -n my-namespace --target-brief -o brief.md
-
-  # Namespace-only access (limited RBAC)
-  %(prog)s --no-cluster-scope -n my-namespace --offline-only
+CI/CD:
+  %(prog)s -n staging --fail-on CRITICAL --format sarif -o scan.sarif  # Pipeline gate
         """,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -160,14 +172,34 @@ Examples:
         help="Test whether compromised operator SAs can establish persistent access (RBAC backdoors, webhook injection, subscription tampering, hostPath persistence).",
     )
     parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="Quick recon mode: fast attack surface enumeration with testing guidance. Equivalent to --checks recon --offline-only --target-brief.",
+    )
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="Full passive assessment: verify, attack-paths, target-brief, all formats. Equivalent to --verify --attack-paths --target-brief --format all.",
+    )
+    parser.add_argument(
+        "--exploit",
+        action="store_true",
+        help="Exploitation testing: prove-exploit and test-persistence. Requires --operator.",
+    )
+    parser.add_argument(
         "--auto-engage",
         action="store_true",
-        help="Run the full pentest workflow autonomously: scan, verify, attack-paths, prove-exploit, test-persistence, report. Requires --operator.",
+        help="Full autonomous pentest workflow: scan, verify, attack-paths, prove-exploit, test-persistence, target-brief, report. Requires --operator.",
     )
     parser.add_argument(
         "--baseline",
         metavar="PREVIOUS.json",
         help="Compare current scan against a previous JSON scan result. Shows fixed, new, and unchanged findings.",
+    )
+    parser.add_argument(
+        "--note",
+        metavar="TEXT",
+        help="Add a note to the engagement (requires --save-engagement). Use for pre-engagement context, scope clarifications, or accepted risk documentation.",
     )
     parser.add_argument(
         "--save-engagement",
@@ -260,6 +292,11 @@ Examples:
     parser.add_argument("--model", help="Gemini model to use (only for standalone CLI, not needed in Claude Code).")
     parser.add_argument(
         "--config", help=f"Path to configuration file (default: {DEFAULT_CONFIG_PATH})", default=DEFAULT_CONFIG_PATH
+    )
+    parser.add_argument(
+        "--min-severity",
+        choices=["CRITICAL", "HIGH", "MEDIUM", "LOW"],
+        help="Only show findings at or above this severity in console output. Does not affect file output.",
     )
     parser.add_argument(
         "--fail-on",
@@ -444,6 +481,10 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
         file=sys.stderr,
     )
     print(f"{'=' * 70}", file=sys.stderr)
+
+    from kubectl_recon.output.metadata import add_scan_stats
+
+    add_scan_stats(scan_metadata, all_pod_findings, operator_info.get("all_namespaces"))
 
     if args.sarif:
         sarif_output = convert_to_sarif(all_pod_findings, log_summary, namespace_info, scan_metadata)
@@ -646,8 +687,9 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
                 print(f"❌ Error saving report: {e}", file=sys.stderr)
         else:
             print(format_operator_report(operator_info, full_output=args.full_output))
+            min_sev = getattr(args, "min_severity", None)
             for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
-                if all_pod_findings[sev]:
+                if all_pod_findings[sev] and _should_show_severity(sev, min_sev):
                     print(f"\n### {sev} ({len(all_pod_findings[sev])} issues)\n")
                     for finding in all_pod_findings[sev]:
                         print(finding)
@@ -1295,6 +1337,28 @@ def main():
     args.scan_pods = "pods" in args._enabled_checks
     args.scan_logs = "logs" in args._enabled_checks
 
+    if getattr(args, "quick", False):
+        args.checks = "recon"
+        args.offline_only = True
+        args.target_brief = True
+        print("⚡ Quick recon mode: attack surface enumeration with testing guidance", file=sys.stderr)
+
+    if getattr(args, "full", False):
+        args.verify = True
+        args.attack_paths = True
+        args.target_brief = True
+        if args.output_format == "markdown":
+            args.output_format = "all"
+        print("📋 Full assessment mode: verify + attack-paths + target-brief", file=sys.stderr)
+
+    if getattr(args, "exploit", False):
+        if not args.operator:
+            print("❌ Error: --exploit requires --operator", file=sys.stderr)
+            sys.exit(1)
+        args.prove_exploit = True
+        args.test_persistence = True
+        print("💥 Exploit mode: prove-exploit + test-persistence", file=sys.stderr)
+
     if getattr(args, "auto_engage", False):
         if not args.operator:
             print("❌ Error: --auto-engage requires --operator", file=sys.stderr)
@@ -1303,11 +1367,12 @@ def main():
         args.attack_paths = True
         args.prove_exploit = True
         args.test_persistence = True
+        args.target_brief = True
         args.save_engagement = True
         if not args.output:
             args.output = f"engagement-{args.operator}"
-        if not args.format:
-            args.format = "all"
+        if args.output_format == "markdown":
+            args.output_format = "all"
         print(
             "🤖 Auto-engage mode: scan → verify → attack-paths → prove-exploit → test-persistence → report",
             file=sys.stderr,
@@ -1384,6 +1449,10 @@ def main():
             engagement = EngagementState(path=args.engagement_dir)
         target = args.operator or args.namespace or "cluster"
         engagement.start_session(target=target, args_str=" ".join(sys.argv[1:]))
+
+    if hasattr(args, "note") and args.note and engagement is not None:
+        engagement.add_note(args.note)
+        print("📝 Note added to engagement", file=sys.stderr)
 
     # Attach engagement to args so scan functions can access it
     args._engagement = engagement

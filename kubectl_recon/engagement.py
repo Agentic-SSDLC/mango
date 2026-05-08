@@ -31,6 +31,7 @@ class EngagementState:
         self.operator_profiles = []
         self.finding_transitions = []
         self.agent_context = []
+        self.notes = []
         self.clusters = []
         self.metadata = {
             "created": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -121,6 +122,22 @@ class EngagementState:
             new_status = ev.get("status", "")
             if fid and fid in prior_by_finding and prior_by_finding[fid] != new_status:
                 self.record_finding_transition(fid, prior_by_finding[fid], new_status)
+
+    def add_note(self, text, author="", category="general"):
+        """Add a free-text note to the engagement.
+
+        Use for pre-engagement context from engineering, tester observations,
+        scope clarifications, or accepted risk documentation.
+        """
+        self.notes.append(
+            {
+                "text": text,
+                "author": author,
+                "category": category,
+                "session": len(self.sessions),
+                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            }
+        )
 
     def save_agent_context(self, context_entry):
         """Save a context entry from the AI agent for session continuity.
@@ -214,6 +231,7 @@ class EngagementState:
             "hypotheses_pending": self.hypotheses_pending,
             "finding_transitions": self.finding_transitions,
             "agent_context": self.agent_context,
+            "notes": self.notes,
             "attack_paths": self.attack_paths,
             "operator_profiles": [
                 {k: v for k, v in p.items() if k != "dangerous_permissions"} for p in self.operator_profiles
@@ -253,6 +271,7 @@ class EngagementState:
         engagement.hypotheses_pending = data.get("hypotheses_pending", [])
         engagement.finding_transitions = data.get("finding_transitions", [])
         engagement.agent_context = data.get("agent_context", [])
+        engagement.notes = data.get("notes", [])
         engagement.attack_paths = data.get("attack_paths", [])
         engagement.operator_profiles = data.get("operator_profiles", [])
 
@@ -333,6 +352,14 @@ class EngagementState:
                 lines.append(
                     f"- **{t['finding_id']}**: {t['from_status']} -> {t['to_status']} (session {t['session']})"
                 )
+            lines.append("")
+
+        if self.notes:
+            lines.append("### Engagement Notes\n")
+            for note in self.notes:
+                author = f" ({note['author']})" if note.get("author") else ""
+                cat = f"[{note['category']}] " if note.get("category", "general") != "general" else ""
+                lines.append(f"- {cat}**{note['timestamp']}**{author}: {note['text']}")
             lines.append("")
 
         return "\n".join(lines)
