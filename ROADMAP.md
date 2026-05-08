@@ -223,6 +223,15 @@ This is the "what can I do from inside this container?" check — the missing pi
 - oc plugin registry submission
 - Versioned releases with changelogs
 
+### JIRA Integration
+
+**Impact: HIGH — required for audit workflow**
+
+- Add progress comments to an existing JIRA issue during/after scan
+- Attach report files (markdown, JSON, SARIF) to the issue
+- `--jira-issue KEY-123` flag to target a specific issue
+- Configurable via `.kubectl-recon.yaml`: JIRA URL, auth token
+
 ### Image CVE Scanning (Clair/Trivy)
 
 **Impact: MEDIUM — fills the CVE gap**
@@ -269,11 +278,6 @@ Use with: `oc recon --profile segmentation -n production`
 ---
 
 ## Lower Priority
-
-### Issue Tracker Integration
-- Save scan results to JIRA/GitHub Issues as audit artifacts
-- Link findings to risk acceptance tickets
-- CI/CD mode: create/update issue silently
 
 ### Custom Rules & Policy Engine
 - `.recon-policy.yaml` for organization-specific checks
