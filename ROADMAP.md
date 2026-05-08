@@ -24,7 +24,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **Multi-session engagement state** with auto-save on crash, multi-cluster tracking, and investigation trail
 - **Structured reports** with executive summary, evidence trail, compliance refs (NIST 800-53, FedRAMP, CIS)
 - **AI analysis** via Claude (MCP, 15 tools) or Gemini (API, 2.5 Pro)
-- **427 tests**, 80% coverage, ruff-enforced code quality
+- **438 tests**, 80% coverage, ruff-enforced code quality
 
 ---
 

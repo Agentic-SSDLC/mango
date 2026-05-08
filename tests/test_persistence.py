@@ -216,3 +216,183 @@ class TestRemediationValidation:
         assert result["summary"]["fixed_count"] == 0
         assert result["summary"]["new_count"] == 0
         assert result["summary"]["unchanged_count"] == 0
+
+    def test_baseline_from_file(self, tmp_path):
+        import json
+
+        from kubectl_recon.analysis.remediation import compare_with_baseline
+
+        baseline = {
+            "findings": [{"rule_id": "K8S-SEC-001", "severity": "CRITICAL", "namespace": "ns", "pod": "pod-1"}],
+            "metadata": {"scan_start": "2026-01-01"},
+        }
+        baseline_file = tmp_path / "baseline.json"
+        baseline_file.write_text(json.dumps(baseline))
+
+        result = compare_with_baseline([], str(baseline_file))
+        assert result["summary"]["fixed_count"] == 1
+        assert result["baseline_file"] == str(baseline_file)
+
+
+class TestFingerprintFinding:
+    def test_strips_pod_hash(self):
+        from kubectl_recon.analysis.remediation import _fingerprint_finding
+
+        fp1 = _fingerprint_finding({"rule_id": "K8S-SEC-001", "namespace": "ns", "pod": "app-abc12-xyz99"})
+        fp2 = _fingerprint_finding({"rule_id": "K8S-SEC-001", "namespace": "ns", "pod": "app-def34-uvw88"})
+        assert fp1 == fp2
+
+    def test_different_rules_different_fingerprint(self):
+        from kubectl_recon.analysis.remediation import _fingerprint_finding
+
+        fp1 = _fingerprint_finding({"rule_id": "K8S-SEC-001", "namespace": "ns", "pod": "pod-1"})
+        fp2 = _fingerprint_finding({"rule_id": "K8S-SEC-002", "namespace": "ns", "pod": "pod-1"})
+        assert fp1 != fp2
+
+    def test_missing_pod(self):
+        from kubectl_recon.analysis.remediation import _fingerprint_finding
+
+        fp = _fingerprint_finding({"rule_id": "K8S-SEC-001", "namespace": "ns"})
+        assert "K8S-SEC-001" in fp
+        assert "ns" in fp
+
+    def test_missing_namespace(self):
+        from kubectl_recon.analysis.remediation import _fingerprint_finding
+
+        fp = _fingerprint_finding({"rule_id": "K8S-SEC-001", "pod": "pod-1"})
+        assert "K8S-SEC-001" in fp
+
+
+class TestPersistenceEvidence:
+    def test_evidence_recorded_on_persistence_scan(self, mock_cluster):
+        from kubectl_recon.evidence import get_collector, reset_collector
+        from kubectl_recon.scanners.operator import discover_operator
+        from kubectl_recon.scanners.persistence import test_persistence_mechanisms
+
+        reset_collector()
+        info = discover_operator("vuln-operator")
+        info["all_namespaces"] = ["vuln-operator"]
+        test_persistence_mechanisms(info, dry_run=True)
+
+        collector = get_collector()
+        assert len(collector.items) > 0
+        sources = {e.source for e in collector.items}
+        assert "test_persistence" in sources
+        statuses = {e.status for e in collector.items}
+        assert "CONFIRMED" in statuses or "MITIGATED" in statuses
+
+
+class TestPersistenceAttackPaths:
+    def test_rbac_persistence_attack_path(self):
+        from kubectl_recon.analysis.attack_paths import build_attack_paths
+
+        findings = [
+            {
+                "severity": "CRITICAL",
+                "rule_id": "K8S-SEC-056",
+                "namespace": "vuln-operator",
+                "pod": "vuln-operator-abc12",
+                "message": "SA can create ClusterRoleBindings",
+            }
+        ]
+        paths = build_attack_paths(findings)
+        path_names = [p["title"] for p in paths]
+        assert any("Persistent" in n or "RBAC Backdoor" in n for n in path_names)
+
+    def test_webhook_injection_attack_path(self):
+        from kubectl_recon.analysis.attack_paths import build_attack_paths
+
+        findings = [
+            {
+                "severity": "CRITICAL",
+                "rule_id": "K8S-SEC-057",
+                "namespace": "vuln-operator",
+                "pod": "vuln-operator-abc12",
+                "message": "SA can create webhook configurations",
+            }
+        ]
+        paths = build_attack_paths(findings)
+        path_names = [p["title"] for p in paths]
+        assert any("Webhook" in n for n in path_names)
+
+
+class TestPersistenceReportRendering:
+    def test_all_mitigated_rendering(self):
+        from kubectl_recon.output.markdown import _format_persistence_section
+
+        results = {
+            "persistence_checks": [
+                {
+                    "mechanism": "RBAC",
+                    "rule_id": "056",
+                    "sa": "ns/sa",
+                    "can_persist": False,
+                    "evidence": ["no"],
+                    "severity": "CRITICAL",
+                },
+                {
+                    "mechanism": "Webhook",
+                    "rule_id": "057",
+                    "sa": "ns/sa",
+                    "can_persist": False,
+                    "evidence": ["no"],
+                    "severity": "CRITICAL",
+                },
+            ],
+            "summary": {"total_checks": 2, "persistence_possible": 0, "mitigated": 2},
+        }
+        section = _format_persistence_section(results)
+        assert "mitigated" in section.lower()
+        assert "RBAC" in section
+        assert "Webhook" in section
+
+    def test_mixed_results_rendering(self):
+        from kubectl_recon.output.markdown import _format_persistence_section
+
+        results = {
+            "persistence_checks": [
+                {
+                    "mechanism": "RBAC",
+                    "rule_id": "056",
+                    "sa": "ns/sa",
+                    "can_persist": True,
+                    "evidence": ["yes"],
+                    "severity": "CRITICAL",
+                },
+                {
+                    "mechanism": "Webhook",
+                    "rule_id": "057",
+                    "sa": "ns/sa",
+                    "can_persist": False,
+                    "evidence": ["no"],
+                    "severity": "CRITICAL",
+                },
+            ],
+            "summary": {"total_checks": 2, "persistence_possible": 1, "mitigated": 1},
+        }
+        section = _format_persistence_section(results)
+        assert "1/2" in section
+        assert "YES" in section
+        assert "No" in section
+
+    def test_remediation_new_findings_table(self):
+        from kubectl_recon.output.markdown import _format_remediation_section
+
+        results = {
+            "baseline_date": "2026-01-01",
+            "comparison": {
+                "fixed": [],
+                "new": [{"rule_id": "K8S-SEC-010", "severity": "HIGH", "message": "log exposure"}],
+                "unchanged": [],
+            },
+            "summary": {
+                "fixed_count": 0,
+                "new_count": 1,
+                "unchanged_count": 0,
+                "by_severity": {"fixed": {}, "new": {"HIGH": 1}},
+            },
+        }
+        section = _format_remediation_section(results)
+        assert "### New Findings" in section
+        assert "K8S-SEC-010" in section
+        assert "1 new" in section
