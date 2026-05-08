@@ -301,7 +301,7 @@ Example output:
 
 ## Supported Security Checks
 
-kubectl-recon defines 42 SARIF rules (K8S-SEC-001 through K8S-SEC-033 and K8S-SEC-040 through K8S-SEC-048) covering pod security, RBAC,
+kubectl-recon defines 46 SARIF rules (K8S-SEC-001 through K8S-SEC-033 and K8S-SEC-040 through K8S-SEC-053) covering pod security, RBAC,
 network, operators, active recon, and operator exploitation. Key rules shown below:
 
 | Rule ID | Name | Description | Severity |

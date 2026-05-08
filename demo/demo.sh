@@ -252,7 +252,7 @@ pause
 
 section "7. Claude Code Integration (MCP Plugin)"
 
-narrate "kubectl-recon also works as a Claude Code MCP plugin with 14 tools."
+narrate "kubectl-recon also works as a Claude Code MCP plugin with 15 tools."
 narrate "Claude acts as the AI analyst — no Gemini key needed."
 narrate ""
 narrate "The agentic workflow:"
@@ -341,7 +341,7 @@ narrate "    • Offline mode (no API keys needed)"
 narrate "    • JSON/SARIF structured output"
 narrate ""
 narrate "  AI-First:"
-narrate "    • Claude Code MCP plugin (14 tools, agentic loop)"
+narrate "    • Claude Code MCP plugin (15 tools, agentic loop)"
 narrate "    • Gemini CLI integration"
 narrate "    • AI reports indistinguishable from senior pentester deliverables"
 echo ""

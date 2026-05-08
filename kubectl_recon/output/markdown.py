@@ -82,6 +82,13 @@ def format_full_report(
             )
         )
 
+    # Evidence trail from the global collector
+    from kubectl_recon.evidence import get_collector
+
+    collector = get_collector()
+    if collector.items:
+        sections.append(collector.format_for_report())
+
     methodology = _build_methodology(
         pod_security_findings=pod_security_findings,
         log_summary=log_summary,

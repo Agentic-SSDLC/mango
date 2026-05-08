@@ -757,6 +757,13 @@ significantly more valuable than one with only POTENTIAL findings.
         data["investigation_hypotheses"] = hypotheses
         data["analysis_framework"] += format_hypotheses_for_agent(hypotheses)
 
+    from kubectl_recon.evidence import get_collector
+
+    collector = get_collector()
+    if collector.items:
+        data["evidence_trail"] = collector.to_list()
+        data["evidence_summary"] = collector.summary()
+
     return _make_envelope("analyze", data, metadata, warnings)
 
 
