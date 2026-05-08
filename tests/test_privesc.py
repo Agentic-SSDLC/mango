@@ -127,6 +127,154 @@ class TestOpenShiftSpecificChecks:
         assert mode == "0"
 
 
+class TestPrivescEdgeCases:
+    """Test specific code paths that the default mock doesn't trigger."""
+
+    def test_escape_capabilities_critical(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "CapEff" in cmd_str:
+                return 0, "00000000002fffff\n"  # SYS_ADMIN (bit 21) set
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        crit = " ".join(findings.get("CRITICAL", []))
+        assert "escape capabilities" in crit.lower() or "CAP_SYS_ADMIN" in crit
+
+    def test_exploitable_suid_binary(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "find / -perm -4000" in cmd_str:
+                return 0, "/usr/bin/find\n/usr/bin/python3\n"
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        high = " ".join(findings.get("HIGH", []))
+        assert "SUID" in high and "find" in high
+
+    def test_writable_cron_detected(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "WRITABLE:" in cmd_str:
+                return 0, "WRITABLE:/etc/cron.d\nWRITABLE:/root/.ssh\n"
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        high = " ".join(findings.get("HIGH", []))
+        assert "Writable" in high and "cron" in high
+
+    def test_runtime_socket_critical(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "docker.sock" in cmd_str:
+                return 0, "/var/run/crio/crio.sock\n"
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        crit = " ".join(findings.get("CRITICAL", []))
+        assert "runtime socket" in crit.lower()
+
+    def test_spc_t_selinux_critical(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "/proc/self/attr/current" in cmd_str:
+                return 0, "system_u:system_r:spc_t:s0\x00"
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        crit = " ".join(findings.get("CRITICAL", []))
+        assert "spc_t" in crit
+
+    def test_seccomp_disabled_high(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "Seccomp" in cmd_str:
+                return 0, "Seccomp:\t0\n"
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        high = " ".join(findings.get("HIGH", []))
+        assert "Seccomp disabled" in high or "mode 0" in high
+
+    def test_hostpid_confirmed_by_proc_count(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "/proc/*/cmdline" in cmd_str:
+                return 0, "250\n"
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        crit = " ".join(findings.get("CRITICAL", []))
+        assert "host processes visible" in crit or "hostPID" in crit
+
+    def test_hostnetwork_confirmed_by_tcp_count(self, mock_cluster):
+        from unittest.mock import patch
+
+        from kubectl_recon.scanners.active import run_active_recon
+
+        original_exec = __import__("kubectl_recon.client", fromlist=["exec_in_pod"]).exec_in_pod
+
+        def custom_exec(pod, ns, cmd, timeout=10):
+            cmd_str = " ".join(str(c) for c in cmd)
+            if "/proc/net/tcp" in cmd_str:
+                return 0, "85\n"
+            return original_exec(pod, ns, cmd, timeout)
+
+        with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
+            _, findings, _ = run_active_recon(namespace="vuln-operator")
+        high = " ".join(findings.get("HIGH", []))
+        assert "TCP connections" in high or "hostNetwork" in high
+
+
 class TestCapabilityDecoding:
     def test_capability_bitmask_parsing(self):
         cap_hex = 0x00000000A80435FB
