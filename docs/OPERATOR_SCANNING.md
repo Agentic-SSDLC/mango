@@ -148,7 +148,7 @@ Maps the chain from a low-privilege workload SA to operator-level access:
 
 ### Exploitation Demonstration (`prove_exploit`)
 
-The `prove_exploit` MCP tool (or `--safe-exploit` CLI flag) safely demonstrates an exploitation chain:
+The `prove_exploit` MCP tool (or `--prove-exploit` CLI flag) safely demonstrates an exploitation chain:
 
 1. Creates a minimal test CR with the exploitable field set
 2. Observes operator reconciliation (does the operator create the expected privileged resource?)
