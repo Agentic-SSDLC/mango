@@ -12,19 +12,23 @@ The tool exists at the intersection of three capabilities no other tool combines
 
 3. **Pentest-quality deliverables** -- reports that name specific resources, demonstrate exploitation chains with evidence, cite compliance controls, and include remediation YAML. Ready to hand to a client or auditor.
 
-## Current State (v1.3.0)
+## Current State (v1.4.0)
 
-- **48 SARIF rules** including 13 operator-specific exploitation + recon gap checks
-- **16 MCP tools** for Claude agentic workflows including `test_webhooks`
-- **12 attack path templates** including 4 operator-specific chains
+- **52 SARIF rules** with compliance mapping (NIST 800-53, FedRAMP, CIS, NSA/CISA)
+- **17 MCP tools** for Claude agentic workflows
+- **14 attack path templates** including persistence chains
 - **11 active recon checks** with configurable port scan scope
 - **10 investigation hypotheses** auto-generated from findings, ranked by realistic impact
-- **Safe exploit demonstration** via `prove_exploit` with dry-run default and behavior observation
-- **Structured evidence collection** across all tool calls with timestamped audit trail
-- **Multi-session engagement state** with auto-save on crash, multi-cluster tracking, and investigation trail
-- **Structured reports** with executive summary, evidence trail, compliance refs (NIST 800-53, FedRAMP, CIS)
-- **AI analysis** via Claude (MCP, 15 tools) or Gemini (API, 2.5 Pro)
-- **440 tests**, 80% coverage, ruff-enforced code quality
+- **PTES-aligned reports** with scope & methodology, executive summary, compliance mapping, remediation roadmap
+- **Safe exploit demonstration** via `prove_exploit` with reconciliation tracing and behavior observation
+- **Persistence testing** (RBAC backdoors, webhook injection, subscription tampering, hostPath)
+- **Operator understanding** (purpose inference, data flow mapping, business impact assessment)
+- **Multi-session engagement state** with auto-save on crash, multi-cluster tracking, finding evolution, and notes
+- **Managed platform detection** (ROSA, ARO, AWS, Azure, GCP)
+- **Workflow aliases** (`--quick`, `--full`, `--exploit`, `--auto-engage`)
+- **Remediation validation** (`--baseline` with re-verification of fixed findings)
+- **AI analysis** via Claude (MCP, 17 tools) or Gemini (API, 2.5 Pro) with shared PTES report structure
+- **440 tests**, ruff-enforced code quality
 
 ---
 
@@ -173,54 +177,123 @@ Also implemented: live persistence testing (creates/cleans test CRB and webhook 
 
 ---
 
-## Ongoing: Production Readiness
+## Next: Adoption & Polish
 
-Required for adoption. Runs in parallel with agentic phases.
+### Finding Lifecycle & Acknowledgement
 
-### Finding Lifecycle
-- `--baseline previous.json` compares against prior scan (new/fixed/unchanged)
-- `.recon-ignore` for acknowledged findings with tracker refs and expiry
-- `--fail-on` only triggers on new unacknowledged findings
+**Impact: HIGH — makes repeat assessments practical**
 
-### Issue Tracker Integration
-- Save scan results to JIRA/GitHub Issues as audit artifacts
-- Link findings to risk acceptance tickets
-- CI/CD mode: create/update issue silently
+- `.recon-ignore` file for acknowledged findings with tracker references and expiry dates
+- `--fail-on` only triggers on new unacknowledged findings (currently triggers on all)
+- Finding deduplication across runs — same finding reported differently across namespaces counted once
+
+### Container Privilege Escalation Scanning
+
+**Impact: HIGH — linPEAS-style checks from inside the cluster**
+
+From the active recon pod (or any compromised pod), scan for local privilege escalation vectors:
+- Writable sensitive paths (/etc/cron.d, /etc/sudoers.d, /root/.ssh)
+- SUID/SGID binaries that enable escape (find, vim, python, perl, nmap)
+- Kernel version and known container escape CVEs (Dirty Pipe, runc, CRI-O)
+- Mounted Docker/CRI-O sockets (/var/run/docker.sock, /var/run/crio/crio.sock)
+- Writable /proc/sysrq-trigger or /proc/*/mem
+- AWS/GCP/Azure IMDS tokens accessible from pod
+- Capabilities that enable escape (SYS_ADMIN, SYS_PTRACE, DAC_OVERRIDE)
+- Kubernetes service account token permissions from inside the pod
+- Environment variables and mounted secrets with credentials
+
+This is the "what can I do from inside this container?" check — the missing piece between "this pod is privileged" (static finding) and "here's how to escape" (exploitation guidance).
+
+### HTML/PDF Report Output
+
+**Impact: HIGH — client deliverable quality**
+
+- `--format html` produces a polished, self-contained HTML report with CSS styling
+- Optional PDF generation via weasyprint or similar
+- Collapsible sections for detailed findings
+- Embedded Mermaid diagram rendering
+- Print-friendly layout for client deliverables
+
+### Packaging & Distribution
+
+**Impact: HIGH — adoption**
+
+- PyPI package (`pip install kubectl-recon`)
+- Containerized version for CI/CD (`podman run kubectl-recon`)
+- oc plugin registry submission
+- Versioned releases with changelogs
+
+### JIRA Integration
+
+**Impact: HIGH — required for audit workflow**
+
+- Add progress comments to an existing JIRA issue during/after scan
+- Attach report files (markdown, JSON, SARIF) to the issue
+- `--jira-issue KEY-123` flag to target a specific issue
+- Configurable via `.kubectl-recon.yaml`: JIRA URL, auth token
+
+### Image CVE Scanning (Clair/Trivy)
+
+**Impact: MEDIUM — fills the CVE gap**
+
+- Auto-detect available scanner: Clair (`clairctl`) preferred for OpenShift/Quay environments, Trivy as fallback
+- `--cve-scan` flag to enable, `--cve-scanner clair|trivy|auto` to override
+- Include CVE summary in report (critical/high counts, not full scanner output)
+- Flag images with known container escape CVEs (highest value — Dirty Pipe, runc, CRI-O)
+- Clair is natural fit for Red Hat ecosystem (ships with Quay); Trivy works anywhere
+
+### Config File Profiles
+
+**Impact: MEDIUM — power user UX**
+
+Extend `.kubectl-recon.yaml` to support scan presets:
+```yaml
+profiles:
+  quick:
+    checks: [recon]
+    offline_only: true
+    target_brief: true
+  segmentation:
+    checks: [network, active]
+    active_recon: true
+  full:
+    verify: true
+    attack_paths: true
+    target_brief: true
+defaults:
+  parallel_workers: 20
+  format: all
+```
+Use with: `oc recon --profile segmentation -n production`
+
+### Interactive Mode / REPL
+
+**Impact: MEDIUM — power user workflow**
+
+- `--interactive` mode for running checks one at a time
+- See results immediately, decide what to probe next
+- Tab completion for check names, namespaces, operators
+- History across sessions
+
+---
+
+## Lower Priority
 
 ### Custom Rules & Policy Engine
 - `.recon-policy.yaml` for organization-specific checks
 - OPA/Rego integration for complex policy logic
-- AI-informed rule development from novel AI findings
 
-### Packaging & Distribution
-- PyPI package with versioning
-- Containerized version for CI/CD
-- oc plugin registry submission
+### Advanced Active Recon
+- mTLS strict enforcement verification
+- etcd probing from inside cluster
+- `--recon-namespace` (deploy recon pod in a different namespace)
 
----
-
-## Low Priority
+### Real-Time Notifications
+- Webhook integration for Slack/Teams alerts on critical findings during scan
+- Useful for long-running cluster-wide scans
 
 ### Project Rename
 `kubectl-recon` doesn't reflect the full scope. Candidates: `operator-audit`, `opsec`, `opscan`.
-
-### Image CVE Awareness
-Note which operator/workload images are running and their versions. Don't replicate full CVE scanning (defer to Trivy/Grype), but:
-- Flag images with no digest pinning as supply chain risk (already done)
-- Suggest: "Run `trivy image <image>` to check for known CVEs"
-- If Trivy is available in PATH, optionally run it and include results
-
-### Per-Finding Timestamps
-Add timestamps to individual evidence items for audit trail:
-- When each finding was discovered
-- When each verification was performed
-- When each exploit test was executed
-
-### Advanced Active Recon
-- mTLS enforcement verification
-- etcd probing
-- Service mesh sidecar detection and bypass testing
-- `--recon-namespace` (deploy in different namespace)
 
 ---
 
