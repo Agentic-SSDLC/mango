@@ -312,8 +312,27 @@ def run_active_recon(
                             except (ValueError, IndexError):
                                 pass
 
-        # Operator-specific checks (9-11) -- only when operator_info is provided
-        num_checks = 8
+        # Check 9 (baseline): DNS service discovery
+        print("   [9/11] Discovering services via DNS enumeration...", file=sys.stderr)
+        common_services = ["kubernetes", "redis", "postgres", "mysql", "mongodb", "elasticsearch", "rabbitmq", "kafka"]
+        probe_namespaces = ["default", "kube-system"]
+        if cross_ns_targets:
+            probe_namespaces.extend(cross_ns_targets)
+        for probe_ns in set(probe_namespaces):
+            if probe_ns == ns:
+                continue
+            for svc_name in common_services:
+                fqdn = f"{svc_name}.{probe_ns}.svc.cluster.local"
+                rc, out = _exec_in_pod(
+                    pod_name, ns, ["sh", "-c", f"nslookup {fqdn} 2>/dev/null | grep -c Address"], timeout=3
+                )
+                if rc == 0 and out.strip() not in ("0", "1", ""):
+                    findings["INFO"].append(
+                        f"ℹ️  DNS discovery: Service '{svc_name}' exists in namespace '{probe_ns}' (resolved via {fqdn})"
+                    )
+
+        # Operator-specific checks (10-12) -- only when operator_info is provided
+        num_checks = 9
         if operator_info:
             operator_ns = operator_info.get("namespace", "")
             crds = operator_info.get("crds_owned", [])
