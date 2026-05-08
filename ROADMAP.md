@@ -14,7 +14,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 
 ## Current State (v1.2.0)
 
-- **46 SARIF rules** including 13 operator-specific exploitation + recon gap checks
+- **48 SARIF rules** including 13 operator-specific exploitation + recon gap checks
 - **15 MCP tools** for Claude agentic workflows including `test_webhooks`
 - **12 attack path templates** including 4 operator-specific chains
 - **11 active recon checks** with configurable port scan scope
@@ -23,7 +23,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **Structured evidence collection** across all tool calls with timestamped audit trail
 - **Structured reports** with executive summary, evidence trail, compliance refs (NIST 800-53, FedRAMP, CIS)
 - **AI analysis** via Claude (MCP, 15 tools) or Gemini (API, 2.5 Pro)
-- **327 tests**, 80% coverage, ruff-enforced code quality
+- **339 tests**, 80% coverage, ruff-enforced code quality
 
 ---
 
@@ -169,6 +169,12 @@ We list ConfigMaps but don't analyze their content:
 - Feature flags that control security behavior
 - Credentials stored in ConfigMaps instead of Secrets
 - Paths and endpoints that reveal architecture
+
+### DNS Name Squatting Detection ✅
+Scans pod env vars, ConfigMap values, and container commands for short DNS service references
+(e.g., `redis:6379` instead of `redis.namespace.svc.cluster.local:6379`). Flags when no
+service with that name exists in the calling pod's namespace -- an attacker can create one
+to intercept traffic. 2 new SARIF rules (K8S-SEC-054, K8S-SEC-055), hypothesis H-011.
 
 ### DNS Enumeration from Inside Cluster
 Add to active recon: discover internal services via DNS that aren't visible from RBAC:

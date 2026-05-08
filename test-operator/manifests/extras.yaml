@@ -1,0 +1,40 @@
+# Extra resources to showcase advanced scanning features
+# - ConfigMaps with sensitive data (ConfigMap content scanning)
+# - Short DNS references (DNS interception detection)
+# - Group binding (Group RBAC analysis)
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vuln-app-config
+  namespace: vuln-workloads
+data:
+  DATABASE_URL: "postgres://admin:VulnDbPass123@db:5432/appdata"
+  REDIS_URL: "redis://cache:6379"
+  API_ENDPOINT: "http://api.internal:8080/v1"
+  LOG_LEVEL: "debug"
+  FEATURE_FLAGS: "enable_debug=true,admin_mode=true"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: operator-config
+  namespace: vuln-operator
+data:
+  WATCH_NAMESPACE: "vuln-workloads"
+  METRICS_ENDPOINT: "http://prometheus:9090/api/v1/query"
+  DB_CONNECTION: "mongodb://mongo.data:27017/operator_state"
+  api_token: "tok_live_operator_secret_abc123"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vuln-authenticated-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+- kind: Group
+  name: system:authenticated
+  apiGroup: rbac.authorization.k8s.io

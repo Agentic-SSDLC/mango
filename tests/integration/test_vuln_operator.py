@@ -357,6 +357,95 @@ class TestVulnOperatorExploitation:
 
 @requires_cluster
 @requires_vuln_operator
+class TestVulnOperatorAdvancedScanning:
+    """Test advanced scanning features against the vulnerable operator."""
+
+    def test_configmap_content_scanning(self):
+        from kubectl_recon.scanners.rbac import scan_configmap_content
+
+        _, findings, _ = scan_configmap_content(namespace=OPERAND_NS)
+        total = sum(len(v) for v in findings.values())
+        assert total > 0, "Expected ConfigMap content findings (connection strings, passwords)"
+        all_findings = [f for sev in findings.values() for f in sev]
+        assert any("connection string" in f.lower() or "PASSWORD" in f for f in all_findings)
+
+    def test_configmap_operator_namespace(self):
+        from kubectl_recon.scanners.rbac import scan_configmap_content
+
+        _, findings, _ = scan_configmap_content(namespace=OPERATOR_NS)
+        total = sum(len(v) for v in findings.values())
+        assert total > 0, (
+            f"Expected ConfigMap findings in operator namespace (found: {[f for sev in findings.values() for f in sev]})"
+        )
+
+    def test_group_rbac_detection(self):
+        from kubectl_recon.scanners.rbac import scan_rbac
+
+        _, findings, _ = scan_rbac(namespace=OPERATOR_NS)
+        all_findings = [f for sev in findings.values() for f in sev]
+        assert any("system:authenticated" in f for f in all_findings), (
+            "Expected system:authenticated group binding finding"
+        )
+
+    def test_dns_interception_scan(self):
+        from kubectl_recon.scanners.dns_interception import scan_dns_interception
+
+        _, findings, _ = scan_dns_interception(namespace=OPERAND_NS)
+        total = sum(len(v) for v in findings.values())
+        assert total > 0, "Expected DNS interception findings (short DNS refs in ConfigMap)"
+        all_findings = [f for sev in findings.values() for f in sev]
+        assert any("short name" in f.lower() or "search domain" in f.lower() for f in all_findings)
+
+    def test_dns_interception_operator_namespace(self):
+        from kubectl_recon.scanners.dns_interception import scan_dns_interception
+
+        _, findings, _ = scan_dns_interception(namespace=OPERATOR_NS)
+        all_findings = [f for sev in findings.values() for f in sev]
+        assert any("prometheus" in f.lower() or "mongo" in f.lower() for f in all_findings)
+
+    def test_webhook_testing(self):
+        from mcp_server import test_webhooks
+
+        result = json.loads(test_webhooks(operator_name=OPERATOR_NAME))
+        assert result["tool"] == "test_webhooks"
+        assert result["data"]["total_tests"] > 0
+
+    def test_evidence_collector(self):
+        from kubectl_recon.analysis.verify import verify_findings
+        from kubectl_recon.evidence import get_collector, reset_collector
+        from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.pods import scan_pod_security
+
+        reset_collector()
+        _, findings, _ = scan_pod_security(namespace=OPERATOR_NS)
+        json_result = convert_to_json(findings, "", "test")
+        if json_result["findings"]:
+            verify_findings(json_result["findings"][:3])
+            collector = get_collector()
+            assert len(collector.items) > 0, "Expected evidence items from verification"
+            assert collector.summary(), "Expected evidence summary"
+
+    def test_hypotheses_generated(self):
+        from kubectl_recon.analysis.hypotheses import generate_hypotheses
+        from kubectl_recon.output.json_output import convert_to_json
+        from kubectl_recon.scanners.operator import discover_operator, map_operator_rbac
+        from kubectl_recon.scanners.pods import scan_pod_security
+
+        _, findings, _ = scan_pod_security(namespace=OPERATOR_NS)
+        json_result = convert_to_json(findings, "", "test")
+        info = discover_operator(OPERATOR_NAME)
+        rbac = map_operator_rbac(info["service_accounts"], info["namespace"])
+        info["rbac"] = rbac
+        info["blast_radius"] = "CRITICAL"
+
+        hypotheses = generate_hypotheses(json_result["findings"], operator_info=info)
+        assert len(hypotheses) > 0, "Expected investigation hypotheses"
+        names = [h["name"] for h in hypotheses]
+        assert any("Escape" in n or "Escalation" in n or "Cluster" in n for n in names)
+
+
+@requires_cluster
+@requires_vuln_operator
 class TestVulnOperatorCLI:
     """Test full CLI workflow against the vulnerable operator."""
 
