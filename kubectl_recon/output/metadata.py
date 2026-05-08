@@ -86,6 +86,20 @@ def collect_scan_metadata(args, scan_start):
     return metadata
 
 
+def add_scan_stats(metadata, pod_security_findings=None, namespaces_scanned=None):
+    """Add scan statistics to metadata after scanning completes."""
+    if pod_security_findings:
+        total = sum(len(v) for v in pod_security_findings.values())
+        metadata["total_findings"] = total
+        metadata["findings_by_severity"] = {
+            sev: len(findings) for sev, findings in pod_security_findings.items() if findings
+        }
+    if namespaces_scanned:
+        metadata["namespaces_scanned"] = (
+            len(namespaces_scanned) if isinstance(namespaces_scanned, list) else namespaces_scanned
+        )
+
+
 def format_metadata_header(metadata):
     """Format scan metadata as a markdown header block."""
     lines = [
@@ -99,7 +113,11 @@ def format_metadata_header(metadata):
         f"| Kubernetes Version | {metadata.get('k8s_version', metadata.get('cluster_version', 'unknown'))} |",
         f"| Nodes | {metadata['node_count']} |",
         f"| Scope | {metadata['scope']} |",
-        f"| Arguments | `{metadata['args']}` |",
-        "",
     ]
+    if metadata.get("namespaces_scanned"):
+        lines.append(f"| Namespaces Scanned | {metadata['namespaces_scanned']} |")
+    if metadata.get("total_findings") is not None:
+        lines.append(f"| Total Findings | {metadata['total_findings']} |")
+    lines.append(f"| Arguments | `{metadata['args']}` |")
+    lines.append("")
     return "\n".join(lines)

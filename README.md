@@ -205,6 +205,7 @@ Active Recon:
 
 Analysis:
   --baseline FILE          Compare against a previous JSON scan to show fixed/new/unchanged findings
+  --min-severity LEVEL     Only show findings at or above this severity in console output
   --verify                 Confirm findings via oc auth can-i and pod spec checks
   --attack-paths           Correlate findings into exploitation sequences
   --offline-only           Force offline mode (no AI API calls)
@@ -216,6 +217,7 @@ Engagement:
   --save-engagement        Save state to .recon-engagement/ for multi-session pentesting
   --resume                 Resume a prior engagement, merging new findings with prior sessions
   --engagement-dir DIR     Custom engagement directory (default: .recon-engagement)
+  --note TEXT              Add a note to the engagement (scope clarification, accepted risk, etc.)
 
 Output:
   --format {markdown,json,sarif,all}   Output format (default: markdown)
