@@ -89,3 +89,4 @@ tests/fixtures/clusterroles.json
 tests/fixtures/clusterrolebindings.json
 tests/fixtures/rolebindings.json
 tests/fixtures/all_deployments.json
+.recon-engagement/
