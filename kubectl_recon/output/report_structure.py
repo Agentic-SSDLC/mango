@@ -26,6 +26,11 @@ REPORT_SECTIONS = [
         "description": "Findings reframed as prioritized fixes: Immediate (Critical), Short-Term (High), Medium-Term (hardening). Grouped by remediation theme.",
     },
     {
+        "name": "Compliance Mapping",
+        "audience": "compliance",
+        "description": "Findings mapped to CIS Kubernetes Benchmark, NIST 800-53, FedRAMP, and NSA/CISA controls. Grouped by framework and control for audit readiness.",
+    },
+    {
         "name": "Attack Paths",
         "audience": "engineering",
         "description": "Multi-step exploitation sequences chaining individual findings into realistic attack scenarios.",
@@ -64,12 +69,18 @@ Follow the PTES (Penetration Testing Execution Standard) report format:
 - Medium-Term: Hardening improvements (image pinning, resource limits, probes)
 - Each item: what to fix, why, and reference to the finding
 
-### 5. Attack Paths (for both audiences)
+### 5. Compliance Mapping (for auditors and compliance teams)
+- Group findings by compliance framework: CIS Kubernetes Benchmark, NIST 800-53, FedRAMP, NSA/CISA
+- Show which controls are failing and at what severity
+- Include control ID, description, and the specific findings that map to each
+- This section enables direct audit evidence and compliance gap analysis
+
+### 6. Attack Paths (for both audiences)
 - Chain findings into realistic exploitation sequences
 - Show entry point → escalation → impact for each path
 - Include operator-specific chains (CR escalation, config injection)
 
-### 6. Evidence Trail (for audit)
+### 7. Evidence Trail (for audit)
 - Every test performed with timestamp, action, result, and status
 - CONFIRMED / POTENTIAL / MITIGATED classification with evidence
 

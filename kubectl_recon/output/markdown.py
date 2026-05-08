@@ -86,6 +86,9 @@ def format_full_report(
     # Remediation roadmap (prioritized fixes for engineering)
     sections.append(_format_remediation_roadmap(structured))
 
+    # Compliance mapping summary (for auditors)
+    sections.append(_format_compliance_summary(structured))
+
     if verified_findings:
         sections.append(_format_verification_section(verified_findings))
 
@@ -405,6 +408,54 @@ def _format_findings_section(structured, full_output=False):
                 refs.append(f"NIST 800-53: {compliance['nist_800_53'][0]}")
             if refs:
                 lines.append(f"**Compliance:** {' | '.join(refs)}\n")
+
+    return "\n".join(lines)
+
+
+def _format_compliance_summary(structured):
+    """Render compliance framework mapping summary for auditors."""
+    lines = []
+
+    framework_findings = {
+        "CIS Kubernetes Benchmark": defaultdict(list),
+        "NIST 800-53": defaultdict(list),
+        "FedRAMP": defaultdict(list),
+        "NSA/CISA": defaultdict(list),
+    }
+
+    for rule_id, group in structured.items():
+        compliance = COMPLIANCE_MAP.get(rule_id, {})
+        title = FINDING_DETAILS.get(rule_id, {}).get("title", SARIF_RULE_NAMES.get(rule_id, rule_id))
+
+        for ref in compliance.get("cis_benchmark", []):
+            framework_findings["CIS Kubernetes Benchmark"][ref].append((rule_id, title, group["severity"]))
+        for ref in compliance.get("nist_800_53", []):
+            framework_findings["NIST 800-53"][ref].append((rule_id, title, group["severity"]))
+        for ref in compliance.get("fedramp", []):
+            framework_findings["FedRAMP"][ref].append((rule_id, title, group["severity"]))
+        for ref in compliance.get("nsa_cisa", []):
+            framework_findings["NSA/CISA"][ref].append((rule_id, title, group["severity"]))
+
+    has_any = any(controls for controls in framework_findings.values())
+    if not has_any:
+        return ""
+
+    lines.append("## Compliance Mapping\n")
+
+    for framework, controls in framework_findings.items():
+        if not controls:
+            continue
+        lines.append(f"### {framework}\n")
+        lines.append("| Control | Findings | Severity |")
+        lines.append("|---------|----------|----------|")
+        for control, findings_list in sorted(controls.items()):
+            finding_refs = ", ".join(f"{rid}" for rid, _, _ in findings_list)
+            max_sev = max(
+                (f[2] for f in findings_list),
+                key=lambda s: SEVERITY_ORDER.index(s) if s in SEVERITY_ORDER else -1,
+            )
+            lines.append(f"| {control} | {finding_refs} | {max_sev} |")
+        lines.append("")
 
     return "\n".join(lines)
 
