@@ -421,6 +421,9 @@ def _format_operator_report_markdown(operator_info, full_output=False):
     lines.append(f"| Namespace | {operator_info.get('namespace', 'unknown')} |")
     lines.append(f"| ServiceAccount | {', '.join(operator_info.get('service_accounts', []))} |")
     lines.append(f"| Image | `{operator_info.get('image', 'unknown')}` |")
+    op_version = operator_info.get("operator_version")
+    if op_version:
+        lines.append(f"| Version | {op_version} |")
     csv_name = operator_info.get("csv_name")
     if csv_name:
         lines.append(f"| CSV | {csv_name} |")
@@ -600,6 +603,9 @@ def _format_operator_report_ascii(operator_info, full_output=False):
     lines.append(f"Namespace:       {operator_info.get('namespace', 'unknown')}")
     lines.append(f"ServiceAccount:  {', '.join(operator_info.get('service_accounts', []))}")
     lines.append(f"Image:           {operator_info.get('image', 'unknown')}")
+    op_version = operator_info.get("operator_version")
+    if op_version:
+        lines.append(f"Version:         {op_version}")
     csv_name = operator_info.get("csv_name")
     if csv_name:
         lines.append(f"CSV:             {csv_name}")

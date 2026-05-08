@@ -77,9 +77,19 @@ def _collect_metadata(namespace: str | None, all_namespaces: bool) -> dict:
     try:
         out = subprocess.check_output([OC, "version", "-o", "json"], stderr=subprocess.DEVNULL)
         sv = json.loads(out).get("serverVersion", {})
-        meta["cluster_version"] = f"{sv.get('major', '?')}.{sv.get('minor', '?')}"
+        meta["k8s_version"] = f"{sv.get('major', '?')}.{sv.get('minor', '?')}"
     except Exception:
-        meta["cluster_version"] = "unknown"
+        meta["k8s_version"] = "unknown"
+    meta["platform"] = "Kubernetes"
+    meta["platform_version"] = meta["k8s_version"]
+    try:
+        out = subprocess.check_output([OC, "get", "clusterversion", "version", "-o", "json"], stderr=subprocess.DEVNULL)
+        ocp_version = json.loads(out).get("status", {}).get("desired", {}).get("version", "")
+        if ocp_version:
+            meta["platform"] = "OpenShift"
+            meta["platform_version"] = ocp_version
+    except Exception:
+        pass
     try:
         out = subprocess.check_output([OC, "get", "nodes", "--no-headers"], stderr=subprocess.DEVNULL)
         meta["node_count"] = len([l for l in out.decode().strip().splitlines() if l.strip()])
@@ -532,6 +542,7 @@ def analyze(
         if csv_data:
             operator_info["rbac_drift"] = detect_rbac_drift(csv_data, rbac)
             operator_info["csv_name"] = csv_data.get("metadata", {}).get("name")
+            operator_info["operator_version"] = csv_data.get("spec", {}).get("version", "")
             sub = csv_data.get("_subscription", {}).get("spec", {})
             operator_info["supply_chain"] = {
                 "image": operator_info.get("image", "unknown"),
@@ -541,6 +552,7 @@ def analyze(
             }
         else:
             operator_info["rbac_drift"] = []
+            operator_info["operator_version"] = ""
             operator_info["supply_chain"] = {"image": operator_info.get("image", "unknown")}
         operator_info["blast_radius"] = assess_blast_radius(
             rbac, operator_info["crds_owned"], operator_info["webhooks"], operator_info["operand_namespaces"]
@@ -800,6 +812,7 @@ def scan_operator(
     if csv_data:
         operator_info["rbac_drift"] = detect_rbac_drift(csv_data, rbac)
         operator_info["csv_name"] = csv_data.get("metadata", {}).get("name")
+        operator_info["operator_version"] = csv_data.get("spec", {}).get("version", "")
         sub = csv_data.get("_subscription", {}).get("spec", {})
         operator_info["supply_chain"] = {
             "image": operator_info.get("image", "unknown"),
@@ -809,6 +822,7 @@ def scan_operator(
         }
     else:
         operator_info["rbac_drift"] = []
+        operator_info["operator_version"] = ""
         operator_info["supply_chain"] = {"image": operator_info.get("image", "unknown")}
 
     operator_info["blast_radius"] = assess_blast_radius(
@@ -854,6 +868,7 @@ def scan_operator(
             "namespace": operator_info["namespace"],
             "service_accounts": operator_info["service_accounts"],
             "image": operator_info.get("image"),
+            "version": operator_info.get("operator_version", ""),
             "blast_radius": operator_info["blast_radius"],
             "all_namespaces": operator_info["all_namespaces"],
             "crds_owned": operator_info["crds_owned"],

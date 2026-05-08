@@ -90,7 +90,7 @@ class TestFormatMetadataHeader:
             "scanner_version": "1.1.0",
             "scan_start": "2026-01-01T00:00:00Z",
             "scan_end": "2026-01-01T00:00:01Z",
-            "cluster_version": "1.34",
+            "k8s_version": "1.34",
             "node_count": 2,
             "scope": "test",
             "args": "--offline-only",

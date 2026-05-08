@@ -478,7 +478,7 @@ class TestMetadataMocked:
         )
         metadata = collect_scan_metadata(args, "2026-01-01T00:00:00Z")
         assert metadata["scanner"] == "kubectl-recon"
-        assert metadata["cluster_version"] == "1.34"
+        assert metadata["k8s_version"] == "1.34"
         assert metadata["node_count"] == 2
         assert metadata["scope"] == "namespace: vuln-operator"
 
@@ -490,7 +490,7 @@ class TestMetadataMocked:
             "scanner_version": "0.1.0",
             "scan_start": "2026-01-01T00:00:00Z",
             "scan_end": "2026-01-01T00:05:00Z",
-            "cluster_version": "1.34",
+            "k8s_version": "1.34",
             "node_count": 2,
             "scope": "namespace: vuln-operator",
             "args": "-n vuln-operator",
