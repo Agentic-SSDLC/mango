@@ -43,7 +43,7 @@ Follow the PTES (Penetration Testing Execution Standard) report format:
 
 ### 1. Scope & Methodology (FIRST — not in appendix)
 - State what was tested (namespaces, operators, checks performed)
-- State what was NOT tested (CVE scanning, runtime monitoring, service mesh — requires external tools)
+- State what was NOT tested (CVE scanning, runtime monitoring, mTLS enforcement — requires external tools)
 - Include platform details (OpenShift version, managed platform if applicable)
 
 ### 2. Executive Summary (for leadership — no jargon)

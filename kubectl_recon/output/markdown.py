@@ -201,8 +201,8 @@ def _format_scope_and_methodology(scan_metadata, methodology):
     not_tested = [
         "Container image CVE scanning (requires Trivy/Grype)",
         "Runtime behavior monitoring (requires Falco/auditd)",
-        "Service mesh sidecar bypass testing",
-        "mTLS enforcement verification",
+        "mTLS strict enforcement verification (requires service mesh configuration review)",
+        "Sidecar injection bypass testing (requires PeerAuthentication/DestinationRule analysis)",
     ]
     lines.append("### Not Tested\n")
     lines.append("The following areas require external tools or manual testing:\n")
