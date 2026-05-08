@@ -194,7 +194,7 @@ Also implemented: live persistence testing (creates/cleans test CRB and webhook 
 From the active recon pod (or any compromised pod), scan for local privilege escalation vectors:
 - Writable sensitive paths (/etc/cron.d, /etc/sudoers.d, /root/.ssh)
 - SUID/SGID binaries that enable escape (find, vim, python, perl, nmap)
-- Kernel version and known container escape CVEs (Dirty Pipe, runc, CRI-O)
+- **Dynamic CVE correlation via OSV.dev API** — query kernel version (`uname -r`) and container runtime version against the OSV database (free, no key) for known container escape CVEs. Minimal static fallback list for air-gapped clusters.
 - Mounted Docker/CRI-O sockets (/var/run/docker.sock, /var/run/crio/crio.sock)
 - Writable /proc/sysrq-trigger or /proc/*/mem
 - AWS/GCP/Azure IMDS tokens accessible from pod
