@@ -91,7 +91,7 @@ Also implemented: evidence storage to `evidence.json` alongside engagement state
 - Cross-operator pod exec (SA token theft)
 - MCP tool: `scan_all_operators()`
 
-Also implemented: overlapping webhook configuration analysis (detects conflicting webhooks across operators). Operator knowledge base deferred — the AI generates better analysis from structured data than a static lookup table.
+Also implemented: overlapping webhook configuration analysis (detects conflicting webhooks across operators). Operator knowledge base deferred — purpose inference via `PURPOSE_KEYWORDS` + `DATA_SENSITIVITY_MAP` provides sufficient offline context without the maintenance burden of a curated operator database.
 
 ---
 
@@ -144,7 +144,7 @@ Operator profile inference from multiple data sources:
 - Profile included in MCP `analyze()` and `scan_operator()` responses for AI context
 - Non-OLM operators still get profiles inferred from image name, env vars, and CRD fields
 
-Also implemented: container image label/annotation extraction from deployment and pod metadata, data flow mapping (`map_data_flows()` traces secret mounts, ConfigMap mounts, and env secretKeyRefs). Operator knowledge base deferred to AI.
+Also implemented: container image label/annotation extraction from deployment and pod metadata, data flow mapping (`map_data_flows()` traces secret mounts, ConfigMap mounts, and env secretKeyRefs). Operator knowledge base deferred — purpose inference provides sufficient offline context; the AI path generates deeper, more current analysis without maintenance overhead.
 
 ---
 
