@@ -1,26 +1,21 @@
 # Sample Reports
 
-These reports were generated against the vulnerable test operator (`test-operator/`) on a live ROSA cluster to demonstrate every feature.
+These reports were generated against the vulnerable test operator (`test-operator/`) on a live ROSA cluster (OpenShift 4.19) to demonstrate the tool's key capabilities.
 
 ## Reports
 
 | # | Report | Command | What it demonstrates |
 |---|--------|---------|---------------------|
-| 01 | Offline Operator Scan | `--operator vuln-operator --offline-only --format all` | Default scan across all operator namespaces with RBAC mapping, blast radius, all checks |
-| 02 | Verified + Attack Paths | `--operator ... --verify --attack-paths --format all` | Runtime verification (CONFIRMED/POTENTIAL) and exploitation sequence chaining |
-| 03 | Target Brief | `--operator ... --target-brief --format all` | Pentesting guidance with testing commands, engagement workflow appended to findings |
-| 04 | Active Recon | `-n vuln-operator --active-recon --checks active --format all` | Ephemeral pod deployment: egress, metadata, cross-namespace, TLS probing |
-| 05 | MCP Analyze (Agentic) | `analyze(operator_name='vuln-operator')` | Full JSON response Claude receives — findings, attack paths, compliance context, analysis framework |
-| 06 | MCP Verify (Agentic) | `verify(findings_json=<critical findings>)` | Verification response — 3 CONFIRMED, 7 POTENTIAL from 10 critical findings |
-| 07 | Gemini AI Report | `--operator ... --checks pods` | AI-generated security assessment with attack scenarios and remediation YAML |
-| 08 | Namespace Verbose | `-n vuln-operator --verbose --verify --attack-paths --format all` | Single namespace scan with detailed explanations, compliance references, verification |
+| 01 | AI Operator Assessment | `--operator vuln-operator --verify --attack-paths --target-brief --format all` | **Flagship report.** AI-generated pentest assessment with RBAC blast radius, verified findings (CONFIRMED/POTENTIAL), attack path chains, compliance mapping (NIST/FedRAMP/CIS), remediation YAML, and target brief with testing commands |
+| 02 | AI Exploitation & Evidence | `--operator vuln-operator --prove-exploit --active-recon --format all` | **Proof of exploitation.** AI analysis of active recon results (egress, metadata, cross-namespace probing), safe exploit demonstration of CRD schema abuse, structured evidence trail |
+| 03 | Multi-Operator Assessment | `--scan-all-operators --format all` | **Cluster-wide census.** Profiles every operator, maps combined RBAC, finds cross-operator attack chains (shared namespaces, CRD manipulation across operators) |
+| 04 | MCP Agentic Response | `analyze(operator_name='vuln-operator')` | **Claude integration.** The full JSON response Claude receives — findings, attack paths, hypotheses, analysis framework, evidence. Shows what powers the agentic investigation loop |
 
 ## Output Formats
 
-Each report (where applicable) is generated in three formats:
-- `.md` — human-readable markdown
-- `.json` — structured JSON for programmatic consumption
-- `.sarif` — SARIF 2.1.0 for CI/CD integration
+- `.md` — AI-enhanced markdown report (01, 02) or structured markdown (03)
+- `.json` — structured JSON for programmatic consumption or MCP integration (04)
+- `.sarif` — SARIF 2.1.0 for CI/CD integration (GitHub Code Scanning, GitLab SAST, Azure DevOps)
 
 ## Regenerating
 
@@ -28,20 +23,28 @@ Each report (where applicable) is generated in three formats:
 # Deploy the vulnerable operator first
 ./test-operator/deploy.sh
 
-# Then run any report command from the table above
-# Or regenerate all: see the commands in this README
+# Report 01: AI operator assessment (requires GEMINI_API_KEY)
+python kubectl-recon.py --operator vuln-operator --verify --attack-paths --target-brief -o examples/sample-reports/01-ai-operator-assessment --format all
+
+# Report 02: AI exploitation & evidence (requires GEMINI_API_KEY)
+python kubectl-recon.py --operator vuln-operator --prove-exploit --active-recon -o examples/sample-reports/02-ai-exploitation-evidence --format all
+
+# Report 03: Multi-operator assessment (offline — no API key needed)
+python kubectl-recon.py --scan-all-operators -o examples/sample-reports/03-multi-operator-assessment --format all
+
+# Report 04: MCP agentic response (requires cluster access, no API key)
+# Generated via MCP server: analyze(operator_name='vuln-operator')
 
 # Clean up
 ./test-operator/teardown.sh
 ```
 
-## Agentic Workflow Demo
+## AI Providers
 
-The MCP reports (05, 06) show Claude's workflow:
+| Report | AI Provider | What it adds |
+|--------|------------|-------------|
+| 01, 02 | Gemini 2.5 Pro | Attack scenarios, remediation YAML, executive summary, compliance justification |
+| 03 | None (offline) | Structural analysis — cross-operator chains are algorithmic |
+| 04 | None (data for Claude) | Claude provides the AI analysis via MCP agentic workflow |
 
-1. **`analyze()`** returns structured findings with attack paths and compliance context
-2. Claude reviews findings, identifies CRITICAL items
-3. **`verify()`** confirms high-risk findings at runtime
-4. Claude produces final report with CONFIRMED/POTENTIAL tags
-
-This is the iterative agent loop described in `docs/AGENTIC_TESTING.md`.
+When using Claude Code with the MCP plugin, Claude provides equivalent AI analysis — no Gemini key needed. See [Agentic Testing Guide](../../docs/AGENTIC_TESTING.md) for the full workflow.
