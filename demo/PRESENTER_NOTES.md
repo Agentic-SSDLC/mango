@@ -65,7 +65,7 @@ brew install agg  # or: cargo install agg
 
 ### 2. Discover & Scan the Operator
 - "Point it at an operator name -- it discovers everything automatically"
-- "Found 2 namespaces, mapped the RBAC graph, ran 42 checks -- one command"
+- "Found 2 namespaces, mapped the RBAC graph, ran 46 checks -- one command"
 - **Key moment:** The findings count -- "50+ findings across pods, RBAC, network, SCC"
 
 ### 3. Structured Report
@@ -95,7 +95,7 @@ brew install agg  # or: cargo install agg
 
 ### 7. Agentic Pentesting with Claude (THE SHOWSTOPPER)
 - "This is what makes this tool different from anything else out there"
-- "Claude acts as the pentester -- 14 MCP tools at its disposal"
+- "Claude acts as the pentester -- 15 MCP tools at its disposal"
 - "It decides what to verify, runs active recon when it sees network risks"
 - "The final report has CONFIRMED findings with evidence -- maximum credibility"
 - "New: test_operator_escalation and prove_exploit -- Claude can demonstrate exploitation chains with evidence"
@@ -139,7 +139,7 @@ A: No. Works with namespace-level RBAC and gracefully degrades. Tells you what i
 A: Secrets are redacted (replaced with `<REDACTED>`) before any AI processing. Log content is never sent -- only pattern match metadata.
 
 **Q: Can it run air-gapped?**
-A: Yes. `--offline-only` = zero external connectivity. All 42 checks, structured reports, SARIF/JSON.
+A: Yes. `--offline-only` = zero external connectivity. All 46 checks, structured reports, SARIF/JSON.
 
 **Q: How long does a full scan take?**
 A: Offline: 5-15s. AI-enhanced: 30-60s. Active recon: 60-90s.

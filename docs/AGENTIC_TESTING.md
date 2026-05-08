@@ -31,7 +31,7 @@ Register the MCP server, then ask Claude to assess your cluster:
 claude mcp add kubectl-recon -- python /path/to/mcp_server.py
 ```
 
-Claude has 14 tools available. The typical flow:
+Claude has 15 tools available. The typical flow:
 
 1. **`analyze(namespace="production")`** — full scan with compliance context, attack paths, and analysis framework. This is the starting point.
 
@@ -45,9 +45,11 @@ Claude has 14 tools available. The typical flow:
 
 6. **`test_operator_escalation(operator_name="cluster-monitoring-operator")`** — test whether operator CRDs can be abused for privilege escalation. Checks CR creation permissions, CRD schema for exploitable fields, and exposed SA chains.
 
-7. **`prove_exploit(operator_name, crd_name, field, value)`** — safely demonstrate an exploitation chain end-to-end. Creates a minimal test CR, observes operator reconciliation, captures evidence, and cleans up.
+7. **`prove_exploit(operator_name, dry_run=True)`** — safely demonstrate an exploitation chain end-to-end. Creates a minimal test CR, observes operator reconciliation, captures evidence, and cleans up.
 
-8. **Produce report** — Claude combines all data into a structured report with CONFIRMED/POTENTIAL tags, attack paths, compliance references, and remediation guidance.
+8. **`test_webhooks(operator_name)`** — test whether admission webhooks actually block dangerous CR fields. Reports BLOCKED vs NOT BLOCKED for each exploitable field.
+
+9. **Produce report** — Claude combines all data into a structured report with CONFIRMED/POTENTIAL tags, attack paths, compliance references, evidence trail, and remediation guidance.
 
 ## Verification Agent
 
@@ -160,5 +162,15 @@ These appear in the operator access map report and as findings in JSON/SARIF out
 | `active_recon` | Deploy ephemeral pod for internal probing | **Creates/deletes a pod** |
 | `test_operator_escalation` | Test operator CRDs for privilege escalation vectors | None (read-only) |
 | `prove_exploit` | Safely demonstrate an exploitation chain with evidence | **Creates/deletes test CR** |
+| `test_webhooks` | Test if admission webhooks block dangerous CR fields | **Creates/deletes test CRs** |
 
 All tools return structured JSON with consistent envelopes including scan metadata, findings, and compliance references.
+
+## Evidence Trail
+
+All tool calls that verify, confirm, or test findings produce structured evidence items with timestamps. The evidence trail is:
+- Included in markdown reports as an "Evidence Trail" section
+- Available in MCP `analyze()` responses as `evidence_trail` and `evidence_summary`
+- Each item has: timestamp, action, result, status (CONFIRMED/POTENTIAL/MITIGATED/OBSERVED), finding_id, source tool
+
+This makes every claim in the report auditable -- reviewers can trace exactly what was tested, when, and what the result was.

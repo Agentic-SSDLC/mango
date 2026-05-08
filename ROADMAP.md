@@ -14,15 +14,16 @@ The tool exists at the intersection of three capabilities no other tool combines
 
 ## Current State (v1.2.0)
 
-- **42 SARIF rules** including 9 operator-specific exploitation checks
-- **14 MCP tools** for Claude agentic workflows
+- **46 SARIF rules** including 13 operator-specific exploitation + recon gap checks
+- **15 MCP tools** for Claude agentic workflows including `test_webhooks`
 - **12 attack path templates** including 4 operator-specific chains
 - **11 active recon checks** with configurable port scan scope
 - **10 investigation hypotheses** auto-generated from findings, ranked by realistic impact
-- **Safe exploit demonstration** via `prove_exploit` with dry-run default
-- **Structured reports** with executive summary, compliance refs (NIST 800-53, FedRAMP, CIS)
-- **AI analysis** via Claude (MCP, 14 tools) or Gemini (API, 2.5 Pro)
-- **269 tests**, 75% coverage, ruff-enforced code quality
+- **Safe exploit demonstration** via `prove_exploit` with dry-run default and behavior observation
+- **Structured evidence collection** across all tool calls with timestamped audit trail
+- **Structured reports** with executive summary, evidence trail, compliance refs (NIST 800-53, FedRAMP, CIS)
+- **AI analysis** via Claude (MCP, 15 tools) or Gemini (API, 2.5 Pro)
+- **327 tests**, 80% coverage, ruff-enforced code quality
 
 ---
 
@@ -78,34 +79,13 @@ We list webhooks but never test if they actually block anything:
 
 ---
 
-## Phase 4: Evidence-First Architecture
+## Phase 4: Evidence-First Architecture -- IMPLEMENTED
 
-**Goal:** Every finding backed by structured evidence that flows automatically into reports.
+Evidence class with timestamp, action, result, status (CONFIRMED/POTENTIAL/MITIGATED/OBSERVED), finding_id, and source tool. EvidenceCollector accumulates evidence across tool calls. Wired into verify, prove_exploit, and exploit_demo. Reports include Evidence Trail section. MCP analyze() returns evidence_trail and evidence_summary.
 
-**Impact: HIGH -- transforms reports from "we found X" to "here's the proof"**
-
-### Structured Evidence Collection
-Every tool call should return evidence objects:
-```
-{
-  "command": "oc auth can-i create vulnapps.vuln.example.com --as=...",
-  "output": "yes",
-  "timestamp": "2026-05-08T10:30:00Z",
-  "finding_id": "K8S-SEC-047",
-  "status": "CONFIRMED"
-}
-```
-Evidence flows into CONFIRMED findings automatically. Reports cite specific evidence for each claim.
-
-### Exploit Chain Evidence
-For `prove_exploit`, capture the full chain:
-1. Evidence: test CR created (CR YAML)
-2. Evidence: operator reconciled (operator log excerpt)
-3. Evidence: pod created with dangerous settings (pod spec excerpt)
-4. Evidence: cleanup completed (deletion confirmation)
-
-### Evidence Storage
-Save evidence to `.recon-evidence/` directory alongside findings. Each engagement builds an evidence archive that can be attached to audit reports or JIRA tickets.
+**Not yet implemented:**
+- Evidence storage to disk (`.recon-evidence/` directory for multi-session engagements)
+- Full CR YAML capture in exploit chain evidence
 
 ---
 

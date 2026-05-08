@@ -101,6 +101,9 @@ POD_SPEC_VERIFIABLE_RULES = {"K8S-SEC-001", "K8S-SEC-002", "K8S-SEC-003"}
 
 def verify_findings(findings, namespace=None):
     """Verify scan findings using safe runtime probes. Returns list of findings with verification_status."""
+    from kubectl_recon.evidence import get_collector
+
+    collector = get_collector()
     verified = []
     confirmed = 0
     potential = 0
@@ -116,6 +119,7 @@ def verify_findings(findings, namespace=None):
         if rule in ACTIVE_RECON_CONFIRMED_RULES:
             result["verification_status"] = "CONFIRMED"
             result["verification_evidence"] = "Verified by active recon probe"
+            collector.confirm(f"verify {rule}", "Active recon probe confirmed", finding_id=rule, source="verify")
             confirmed += 1
         elif rule in RBAC_VERIFIABLE_RULES:
             sa_name = _extract_sa_from_finding(finding)
@@ -123,16 +127,20 @@ def verify_findings(findings, namespace=None):
             result["verification_status"] = status
             result["verification_evidence"] = evidence
             if status == "CONFIRMED":
+                collector.confirm(f"oc auth can-i ({rule})", evidence, finding_id=rule, source="verify")
                 confirmed += 1
             else:
+                collector.potential(f"oc auth can-i ({rule})", evidence, finding_id=rule, source="verify")
                 potential += 1
         elif rule in POD_SPEC_VERIFIABLE_RULES:
             status, evidence = _verify_pod_spec(rule, ns, pod)
             result["verification_status"] = status
             result["verification_evidence"] = evidence
             if status == "CONFIRMED":
+                collector.confirm(f"pod spec check ({rule})", evidence, finding_id=rule, source="verify")
                 confirmed += 1
             else:
+                collector.potential(f"pod spec check ({rule})", evidence, finding_id=rule, source="verify")
                 potential += 1
         else:
             result["verification_status"] = "POTENTIAL"
