@@ -31,7 +31,7 @@ Register the MCP server, then ask Claude to assess your cluster:
 claude mcp add kubectl-recon -- python /path/to/mcp_server.py
 ```
 
-Claude has 15 tools available. The typical flow:
+Claude has 16 tools available. The typical flow:
 
 1. **`analyze(namespace="production")`** — full scan with compliance context, attack paths, and analysis framework. This is the starting point.
 
@@ -49,7 +49,9 @@ Claude has 15 tools available. The typical flow:
 
 8. **`test_webhooks(operator_name)`** — test whether admission webhooks actually block dangerous CR fields. Reports BLOCKED vs NOT BLOCKED for each exploitable field.
 
-9. **Produce report** — Claude combines all data into a structured report with CONFIRMED/POTENTIAL tags, attack paths, compliance references, evidence trail, and remediation guidance.
+9. **`scan_all_operators()`** — scan every operator in the cluster, map combined RBAC, find cross-operator attack chains (shared namespaces, CRD manipulation across operators, cross-operator pod exec).
+
+10. **Produce report** — Claude combines all data into a structured report with CONFIRMED/POTENTIAL tags, attack paths, compliance references, evidence trail, and remediation guidance.
 
 ## Verification Agent
 
@@ -163,6 +165,7 @@ These appear in the operator access map report and as findings in JSON/SARIF out
 | `test_operator_escalation` | Test operator CRDs for privilege escalation vectors | None (read-only) |
 | `prove_exploit` | Safely demonstrate an exploitation chain with evidence | **Creates/deletes test CR** |
 | `test_webhooks` | Test if admission webhooks block dangerous CR fields | **Creates/deletes test CRs** |
+| `scan_all_operators` | Cluster-wide operator census + cross-operator attack chains | None (read-only) |
 
 All tools return structured JSON with consistent envelopes including scan metadata, findings, and compliance references.
 

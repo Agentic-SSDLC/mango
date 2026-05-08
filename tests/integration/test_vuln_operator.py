@@ -446,6 +446,64 @@ class TestVulnOperatorAdvancedScanning:
 
 @requires_cluster
 @requires_vuln_operator
+class TestMultiOperatorScanning:
+    """Test multi-operator scanning features."""
+
+    def test_scan_all_operators(self):
+        from kubectl_recon.scanners.multi_operator import scan_all_operators
+
+        summary, profiles, findings = scan_all_operators()
+        assert len(profiles) >= 1, "Expected at least 1 operator profiled"
+        vuln_ops = [p for p in profiles if p["name"] == OPERATOR_NAME]
+        assert len(vuln_ops) == 1, "Expected vuln-operator in profiles"
+        assert vuln_ops[0]["blast_radius"] == "CRITICAL"
+
+    def test_cross_operator_findings(self):
+        from kubectl_recon.scanners.multi_operator import scan_all_operators
+
+        _, profiles, findings = scan_all_operators()
+        total = sum(len(v) for v in findings.values())
+        assert total > 0, "Expected cross-operator findings on a cluster with vuln-operator (cluster-admin)"
+
+    def test_mcp_scan_all_operators(self):
+        from mcp_server import scan_all_operators
+
+        result = json.loads(scan_all_operators())
+        assert result["tool"] == "scan_all_operators"
+        assert result["data"]["operator_count"] >= 1
+
+    def test_external_connections(self):
+        from kubectl_recon.scanners.external_connections import scan_external_connections
+
+        _, findings, _ = scan_external_connections(namespace=OPERAND_NS)
+        assert isinstance(findings, dict)
+
+    def test_cli_scan_all_operators(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = os.path.join(tmpdir, "multi-op.md")
+            result = subprocess.run(
+                [
+                    "python3",
+                    "kubectl-recon.py",
+                    "--scan-all-operators",
+                    "--offline-only",
+                    "-o",
+                    output,
+                ],
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            assert result.returncode == 0
+            assert os.path.exists(output)
+            content = open(output).read()
+            assert "Multi-Operator" in content
+
+
+@requires_cluster
+@requires_vuln_operator
 class TestVulnOperatorCLI:
     """Test full CLI workflow against the vulnerable operator."""
 
