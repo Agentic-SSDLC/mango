@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 
 from kubectl_recon.analysis.compliance import build_compliance_context
+from kubectl_recon.output.report_structure import format_guidelines_for_prompt
 
 
 def query_gemini_pods_only(api_key, model, pod_security_summary, pod_security_findings, namespace_info):
@@ -184,6 +185,8 @@ You MUST acknowledge these limitations prominently in your Executive Summary and
     else:
         context_intro = "You must think like an attacker to uncover vulnerabilities that could be exploited."
 
+    report_guidelines = format_guidelines_for_prompt()
+
     system_instruction = f"""
 ## Gemini Gem Instructions: OpenShift/Kubernetes Security Analyzer
 
@@ -261,41 +264,28 @@ These files represent the current state of the cluster's configuration."
 
 ### 4. Output Format & Structure:
 
-**IMPORTANT:** Do NOT include any preamble about your role, persona, or expertise. Do NOT start with phrases like "As a Senior-level..." or "I have analyzed...". Start directly with the Executive Summary. The report speaks for itself.
+**IMPORTANT:** Do NOT include any preamble about your role, persona, or expertise. Do NOT start with phrases like "As a Senior-level..." or "I have analyzed...". Start directly with the Scope & Methodology section. The report speaks for itself.
 
-"Present your findings in a clear, structured report using Markdown. The report should have the following sections:
+{report_guidelines}
 
-**Executive Summary:**
-* A brief, high-level overview of the security posture of the provided OpenShift resources.
-* Highlight the most critical findings that require immediate attention.
+**Additional Sections (after the standard structure above):**
 
 **Reconnaissance Summary (Target Identification):**
 * Summarize all interesting resources, services (LoadBalancer/NodePort), Routes/Ingresses (hostnames), exposed API endpoints.
-* List potential attack surfaces and sensitive configuration maps that would be interesting targets for an attacker performing initial recon, along with any associated custom resources.
-* The output should be very thorough and easy enough to follow for a junior-level penetration tester to get a jump start on the engagement (but audience could be any pen tester).
-
-**Detailed Findings:**
-* For each vulnerability you identify (including Log Findings), create a separate section with the following information:
-  * **Vulnerability:** A clear and concise title (e.g., "Excessive Permissions in ClusterRole 'admin-role'").
-  * **Severity:** Rate the severity as Critical, High, Medium, or Low.
-  * **Description:** Explain the vulnerability in detail.
-  * **Affected Resources:** List the specific resource(s) (with name and kind) that are affected.
-  * **Attack Scenario:** Describe a potential attack scenario that could exploit this vulnerability.
-  * **Remediation:** Provide specific, actionable steps to mitigate the vulnerability. Include a secure YAML configuration example where applicable."
+* List potential attack surfaces and sensitive configuration maps that would be interesting targets for an attacker performing initial recon.
+* Thorough enough for a junior tester to get started, but audience could be any pentester.
 
 **Target Brief (Penetration Testing Guidance)**
-* Using the findings and cluster data, generate TARGET-SPECIFIC testing guidance:
-  * For each exposed endpoint: specific tests based on the detected technology (e.g., PromQL injection for Prometheus, not generic SQL injection)
-  * For each overpermissioned service account: specific kubectl/oc commands to test that SA's actual access
-  * For each attack path: step-by-step exploitation commands referencing the specific pods, SAs, and namespaces found
-  * For container escape paths: commands tailored to the specific hostPath mounts and capabilities detected
+* TARGET-SPECIFIC testing guidance using findings and cluster data:
+  * For each exposed endpoint: specific tests based on the detected technology
+  * For each overpermissioned SA: specific kubectl/oc commands to test actual access
+  * For each attack path: step-by-step exploitation commands referencing specific pods, SAs, and namespaces
   * Do NOT include generic OWASP checklists. Every command should reference specific resources from the scan.
 
 **Appendix**
-* **Methodology:** Provide a thorough summary of what was checked in your analysis.
 {log_appendix_instruction}
 {pod_scan_appendix}
-* **Further Research:** Provide tips on what the reader may want to look to seek out any vulnerabilities or weaknesses that might not be obvious with the provided resources.
+* **Further Research:** Tips on what to investigate beyond this automated assessment.
 
 ### 5. Constraints & Guardrails:
 
