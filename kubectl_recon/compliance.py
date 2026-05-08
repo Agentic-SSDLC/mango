@@ -469,6 +469,30 @@ COMPLIANCE_MAP = {
         "nsa_cisa": ["Section 5 - Supply Chain: Restrict operator subscription modification to OLM service accounts"],
         "fedramp": ["SI-7 [Moderate, High]", "CM-3 [Moderate, High]"],
     },
+    "K8S-SEC-060": {
+        "cis_benchmark": ["5.2.9 - Minimize the admission of containers with SUID binaries"],
+        "nist_800_53": ["AC-6 - Least Privilege", "CM-7 - Least Functionality"],
+        "nsa_cisa": ["Section 3 - Pod Security: Use minimal container images without unnecessary binaries"],
+        "fedramp": ["AC-6 [Moderate, High]", "CM-7 [Moderate, High]"],
+    },
+    "K8S-SEC-061": {
+        "cis_benchmark": ["5.2.8 - Minimize the admission of containers with added capabilities"],
+        "nist_800_53": ["AC-6 - Least Privilege", "SC-39 - Process Isolation"],
+        "nsa_cisa": ["Section 3 - Pod Security: Drop all capabilities and add only those required"],
+        "fedramp": ["AC-6 [Moderate, High]", "SC-39 [Moderate, High]"],
+    },
+    "K8S-SEC-062": {
+        "cis_benchmark": ["5.2.7 - Minimize the admission of containers with writable root filesystem"],
+        "nist_800_53": ["AC-3 - Access Enforcement", "SC-4 - Information in Shared System Resources"],
+        "nsa_cisa": ["Section 3 - Pod Security: Use read-only root filesystem"],
+        "fedramp": ["AC-3 [Low, Moderate, High]", "SC-4 [Moderate, High]"],
+    },
+    "K8S-SEC-063": {
+        "cis_benchmark": [],
+        "nist_800_53": ["AC-6 - Least Privilege", "CM-7 - Least Functionality"],
+        "nsa_cisa": ["Section 3 - Pod Security: Never mount container runtime sockets"],
+        "fedramp": ["AC-6 [Moderate, High]", "CM-7 [Moderate, High]"],
+    },
     "K8S-SEC-059": {
         "cis_benchmark": ["5.2.13 - Minimize the admission of containers with added capabilities"],
         "nist_800_53": ["SC-4 - Information in Shared System Resources", "AC-3 - Access Enforcement"],

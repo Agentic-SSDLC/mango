@@ -28,7 +28,7 @@ oc recon -n production --active-recon --recon-timeout 300
 3. **Exec** — runs each check as a separate `oc exec` command, capturing stdout
 4. **Cleanup** — deletes the pod in a `finally` block so it's always removed, even on errors
 
-## Checks Performed (11 total: 8 baseline + 3 operator-specific)
+## Checks Performed (17 total: 8 network + 6 privesc + 3 operator-specific)
 
 ### 1. Cloud Metadata Service
 
@@ -131,6 +131,64 @@ oc recon -n production --active-recon --port-scan none
 
 **Requires nmap** in the recon image (the default `alpine/curl` does not have it; use `nicolaka/netshoot` or the project's `Containerfile.recon`).
 
+### 12. SUID/SGID Binary Scan
+
+```bash
+find / -perm -4000 -type f 2>/dev/null | head -20
+```
+
+Scans for binaries with the SUID bit set that could enable privilege escalation. Flags known-exploitable binaries (find, vim, python, bash, env, awk, etc) that appear in GTFOBins.
+
+**SARIF Rule:** K8S-SEC-060 (HIGH)
+
+### 13. Effective Capabilities
+
+```bash
+grep CapEff /proc/self/status
+```
+
+Reads the container's effective Linux capabilities from /proc and decodes the bitmask. Flags escape capabilities (SYS_ADMIN, SYS_PTRACE, SYS_MODULE) as CRITICAL and network/privesc capabilities (NET_RAW, SETUID, DAC_OVERRIDE) as HIGH.
+
+**SARIF Rule:** K8S-SEC-061 (CRITICAL for escape caps, HIGH for others)
+
+### 14. Writable Sensitive Paths
+
+```bash
+test -w /etc/cron.d && echo "WRITABLE:/etc/cron.d"
+```
+
+Checks if persistence-enabling directories (cron.d, sudoers.d, .ssh, systemd units) are writable from inside the container. Writable paths enable attacker persistence that survives process restarts.
+
+**SARIF Rule:** K8S-SEC-062 (HIGH)
+
+### 15. Container Runtime Sockets
+
+```bash
+ls /var/run/docker.sock /var/run/crio/crio.sock /run/containerd/containerd.sock
+```
+
+Checks if container runtime sockets are accessible. A mounted runtime socket enables instant container escape and full node compromise.
+
+**SARIF Rule:** K8S-SEC-063 (CRITICAL)
+
+### 16. Kernel Version
+
+```bash
+uname -r
+```
+
+Reports the kernel version for manual CVE lookup. Future: dynamic correlation via OSV.dev API for known container escape CVEs (Dirty Pipe, runc, CRI-O).
+
+**SARIF Rule:** INFO (reported for reference)
+
+### 17. Credential Exposure
+
+```bash
+env | grep -iE 'pass|key|token|secret|cred' | wc -l
+```
+
+Counts credential-related environment variables visible from inside the container. Complements the static log scanning by checking what's actually accessible at runtime.
+
 ### 9. CR Creation Permissions (operator-specific)
 
 ```bash
@@ -193,21 +251,30 @@ podman build -f Containerfile.recon -t kubectl-recon:latest .
 
 ```
 🎯 Deploying active recon pod 'recon-86705' in namespace 'default'...
-   [1/11] Probing cloud metadata service...
-   [2/11] Testing service account token permissions...
-   [3/11] Testing egress (internet access)...
-   [4/11] Probing kubelet API on nodes...
-   [5/11] Testing cross-namespace access (3 services)...
-   [6/11] Checking TLS on local services (4 services)...
-   [7/11] Checking for plaintext services...
-   [8/11] Scanning for undeclared open ports (12 pods)...
-   [9/11] Testing CR creation permissions on operator CRDs...
-   [10/11] Testing operator config writability...
-   [11/11] Testing operator pod exec access...
+   [1/8] Probing cloud metadata service...
+   [2/8] Testing service account token permissions...
+   [3/8] Testing egress (internet access)...
+   [4/8] Probing kubelet API on nodes...
+   [5/8] Testing cross-namespace access (3 services)...
+   [6/8] Checking TLS on local services (4 services)...
+   [7/8] Checking for plaintext services...
+   [8/8] Scanning for undeclared open ports (12 pods)...
+   [9/11] Discovering services via DNS enumeration...
+
+   [12/17] Scanning for SUID/SGID binaries...
+   [13/17] Checking effective capabilities...
+   [14/17] Checking writable sensitive paths...
+   [15/17] Checking for container runtime sockets...
+   [16/17] Checking kernel version...
+   [17/17] Scanning for exposed credentials...
+
    🧹 Cleaning up recon pod 'recon-86705'...
    ✅ Recon pod deleted
 
 Findings:
-  MEDIUM  K8S-SEC-027  Unrestricted egress - Pod can reach internet (IP: 34.196.240.194)
-  MEDIUM  K8S-SEC-024  Cross-namespace access to default/kubernetes:443 reachable (HTTP 400)
+  MEDIUM  K8S-SEC-027  Unrestricted egress - Pod can reach internet
+  INFO    K8S-SEC-060  2 SUID binaries found (none known-exploitable)
+  HIGH    K8S-SEC-061  Dangerous effective capabilities: CAP_NET_RAW, CAP_SETUID
+  INFO               Kernel version 6.19.14-200.fc43.x86_64
+  HIGH               3 credential-related environment variables exposed
 ```

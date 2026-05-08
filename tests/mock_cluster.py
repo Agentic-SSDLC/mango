@@ -93,6 +93,18 @@ def _mock_check_output(cmd, **kwargs):
             return b"1.2.3.4"
         if "kubernetes.default" in cmd_str:
             return b'{"kind":"Status","code":403}'
+        if "find / -perm -4000" in cmd_str:
+            return b"/usr/bin/passwd\n/usr/bin/su\n"
+        if "CapEff" in cmd_str:
+            return b"00000000a80435fb\n"
+        if "WRITABLE:" in cmd_str:
+            return b""
+        if "docker.sock" in cmd_str or "crio.sock" in cmd_str:
+            return b""
+        if "uname" in cmd_str:
+            return b"6.19.14-200.fc43.x86_64\n"
+        if "pass|key|token" in cmd_str or "PASS|KEY|TOKEN" in cmd_str.upper():
+            return b"3\n"
         return b""
 
     raise subprocess.CalledProcessError(1, cmd, output=b"", stderr=b"mock: unknown command")

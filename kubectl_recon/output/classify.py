@@ -76,6 +76,23 @@ def classify_finding(message):
         return "K8S-SEC-028"
     elif "CRD EXPOSURE" in msg_upper or "CRD ACCESS" in msg_upper:
         return "K8S-SEC-029"
+    elif "SUID" in msg_upper or "SGID" in msg_upper:
+        return "K8S-SEC-060"
+    elif (
+        "CAPEFF" in msg_upper
+        or "EFFECTIVE CAPABILITIES" in msg_upper
+        or "DANGEROUS CAPABILITY" in msg_upper.replace("'", "")
+    ):
+        return "K8S-SEC-061"
+    elif "WRITABLE" in msg_upper and ("CRON" in msg_upper or "SUDOERS" in msg_upper or "SSH" in msg_upper):
+        return "K8S-SEC-062"
+    elif (
+        "DOCKER.SOCK" in msg_upper
+        or "CRIO.SOCK" in msg_upper
+        or "CONTAINERD.SOCK" in msg_upper
+        or "RUNTIME SOCKET" in msg_upper
+    ):
+        return "K8S-SEC-063"
     return "K8S-SEC-999"
 
 

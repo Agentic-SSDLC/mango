@@ -375,6 +375,30 @@ FINDING_DETAILS = {
         "attack": "1. Gain access to pod with writable hostPath mount to /\n2. Write cron job to /etc/cron.d/ for periodic reverse shell\n3. Add SSH authorized key to /root/.ssh/authorized_keys\n4. Install systemd service for persistent access\n5. Backdoor persists across container restarts and node reboots",
         "remediation": "Remove writable hostPath mounts or set readOnly: true. Use emptyDir or PersistentVolumeClaim instead of hostPath for data storage.",
     },
+    "K8S-SEC-060": {
+        "title": "SUID Privilege Escalation",
+        "description": "SUID/SGID binaries found inside a container that can be used for privilege escalation. Binaries like find, vim, python, bash, and env with the SUID bit allow a non-root user to execute commands as root.",
+        "attack": "1. Attacker gains shell as non-root user inside container\n2. Discovers SUID binary (e.g., find with SUID bit)\n3. Uses SUID binary to escalate to root: find . -exec /bin/sh -p \\;\n4. Root access enables container escape if combined with other misconfigurations",
+        "remediation": "Remove SUID bits from unnecessary binaries. Use minimal base images (distroless, scratch) that don't include shells or package managers.",
+    },
+    "K8S-SEC-061": {
+        "title": "Dangerous Effective Capabilities",
+        "description": "Container has dangerous Linux capabilities at runtime that enable privilege escalation, container escape, or network attacks. Checked via /proc/self/status CapEff bitmask.",
+        "attack": "1. Attacker gains shell inside container\n2. Reads effective capabilities from /proc/self/status\n3. Uses CAP_SYS_ADMIN to mount host filesystem\n4. Or uses CAP_NET_RAW for ARP spoofing and traffic interception\n5. Or uses CAP_SETUID to become root",
+        "remediation": "Drop all capabilities and add only those specifically required. Use securityContext.capabilities.drop: ['ALL'] and add back only what's needed.",
+    },
+    "K8S-SEC-062": {
+        "title": "Writable Sensitive Paths",
+        "description": "Sensitive system directories inside the container are writable, enabling persistence via cron jobs, SSH keys, or sudoers modification.",
+        "attack": "1. Attacker gains shell inside container\n2. Writes cron job to /etc/cron.d/ for persistent reverse shell\n3. Or adds SSH key to /root/.ssh/authorized_keys\n4. Or adds sudoers entry for password-less root access\n5. Persistence survives container process restart",
+        "remediation": "Set readOnlyRootFilesystem: true in securityContext. Mount specific writable paths with emptyDir volumes where needed.",
+    },
+    "K8S-SEC-063": {
+        "title": "Container Runtime Socket Mounted",
+        "description": "Container runtime socket (Docker, CRI-O, containerd) is accessible from inside the container. This enables instant container escape and full node compromise.",
+        "attack": "1. Attacker gains shell inside container\n2. Discovers mounted runtime socket (e.g., /var/run/docker.sock)\n3. Uses socket to create a privileged container with host mounts\n4. Escapes to the host node with full root access",
+        "remediation": "Never mount container runtime sockets into application containers. If operators need container management, use a dedicated controller with restricted RBAC.",
+    },
     "K8S-SEC-999": {
         "title": "Unclassified Finding",
         "description": "This finding does not match a known rule pattern. Review the finding message for details.",

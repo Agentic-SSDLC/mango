@@ -389,6 +389,145 @@ def run_active_recon(
                     f"-- Direct path to operator SA token theft"
                 )
 
+        # --- Container Privilege Escalation Checks ---
+        print("\n   [12/17] Scanning for SUID/SGID binaries...", file=sys.stderr)
+        rc, out = _exec_in_pod(
+            pod_name, ns, ["sh", "-c", "find / -perm -4000 -type f 2>/dev/null | head -20"], timeout=15
+        )
+        if rc == 0 and out and out.strip():
+            suid_bins = [b.strip() for b in out.strip().splitlines() if b.strip()]
+            gtfobins = {
+                "find",
+                "vim",
+                "python",
+                "python3",
+                "perl",
+                "nmap",
+                "bash",
+                "sh",
+                "env",
+                "awk",
+                "cp",
+                "mv",
+                "less",
+                "more",
+                "nano",
+                "tar",
+                "zip",
+            }
+            dangerous = [b for b in suid_bins if any(g in b.split("/")[-1] for g in gtfobins)]
+            if dangerous:
+                findings["HIGH"].append(
+                    f"⚠️  {ns}/{pod_name}: SUID binaries enabling privesc: {', '.join(dangerous[:5])} [K8S-SEC-060]"
+                )
+            else:
+                findings["INFO"].append(
+                    f"ℹ️  {ns}/{pod_name}: {len(suid_bins)} SUID binary(ies) found (none known-exploitable)"
+                )
+
+        print("   [13/17] Checking effective capabilities...", file=sys.stderr)
+        rc, out = _exec_in_pod(
+            pod_name, ns, ["sh", "-c", "grep CapEff /proc/self/status | awk '{print $NF}'"], timeout=5
+        )
+        if rc == 0 and out and out.strip():
+            try:
+                cap_hex = int(out.strip(), 16)
+                cap_map = {
+                    0: "CAP_CHOWN",
+                    1: "CAP_DAC_OVERRIDE",
+                    2: "CAP_DAC_READ_SEARCH",
+                    3: "CAP_FOWNER",
+                    5: "CAP_KILL",
+                    6: "CAP_SETGID",
+                    7: "CAP_SETUID",
+                    10: "CAP_NET_BIND_SERVICE",
+                    12: "CAP_NET_ADMIN",
+                    13: "CAP_NET_RAW",
+                    21: "CAP_SYS_ADMIN",
+                    16: "CAP_SYS_MODULE",
+                    17: "CAP_SYS_RAWIO",
+                    19: "CAP_SYS_PTRACE",
+                    22: "CAP_SYS_BOOT",
+                    18: "CAP_SYS_CHROOT",
+                    27: "CAP_MKNOD",
+                    29: "CAP_AUDIT_WRITE",
+                    24: "CAP_SYS_RESOURCE",
+                }
+                dangerous_caps = [name for bit, name in cap_map.items() if cap_hex & (1 << bit)]
+                escape_caps = [
+                    c
+                    for c in dangerous_caps
+                    if c in ("CAP_SYS_ADMIN", "CAP_SYS_PTRACE", "CAP_SYS_MODULE", "CAP_SYS_RAWIO")
+                ]
+                if escape_caps:
+                    findings["CRITICAL"].append(
+                        f"🚨 {ns}/{pod_name}: Container escape capabilities: {', '.join(escape_caps)} [K8S-SEC-061]"
+                    )
+                elif dangerous_caps:
+                    findings["HIGH"].append(
+                        f"⚠️  {ns}/{pod_name}: Dangerous effective capabilities: {', '.join(dangerous_caps[:8])} [K8S-SEC-061]"
+                    )
+            except ValueError:
+                pass
+
+        print("   [14/17] Checking writable sensitive paths...", file=sys.stderr)
+        rc, out = _exec_in_pod(
+            pod_name,
+            ns,
+            [
+                "sh",
+                "-c",
+                'for d in /etc/cron.d /etc/cron.daily /etc/sudoers.d /root/.ssh /var/spool/cron /etc/systemd/system; do test -w "$d" 2>/dev/null && echo "WRITABLE:$d"; done',
+            ],
+            timeout=5,
+        )
+        if rc == 0 and out and "WRITABLE:" in out:
+            writable = [line.split("WRITABLE:")[1] for line in out.strip().splitlines() if "WRITABLE:" in line]
+            if writable:
+                findings["HIGH"].append(
+                    f"⚠️  {ns}/{pod_name}: Writable sensitive paths: {', '.join(writable)} -- persistence possible [K8S-SEC-062]"
+                )
+
+        print("   [15/17] Checking for container runtime sockets...", file=sys.stderr)
+        rc, out = _exec_in_pod(
+            pod_name,
+            ns,
+            [
+                "sh",
+                "-c",
+                "ls -la /var/run/docker.sock /var/run/crio/crio.sock /run/containerd/containerd.sock 2>/dev/null",
+            ],
+            timeout=5,
+        )
+        if rc == 0 and out and out.strip():
+            findings["CRITICAL"].append(
+                f"🚨 {ns}/{pod_name}: Container runtime socket accessible -- instant container escape [K8S-SEC-063]"
+            )
+
+        print("   [16/17] Checking kernel version...", file=sys.stderr)
+        rc, out = _exec_in_pod(pod_name, ns, ["uname", "-r"], timeout=5)
+        if rc == 0 and out and out.strip():
+            findings["INFO"].append(
+                f"ℹ️  {ns}/{pod_name}: Kernel version {out.strip()} -- check for container escape CVEs"
+            )
+
+        print("   [17/17] Scanning for exposed credentials...", file=sys.stderr)
+        rc, out = _exec_in_pod(
+            pod_name,
+            ns,
+            ["sh", "-c", "env | grep -iE 'pass|key|token|secret|cred|database|redis|mongo|postgres' | wc -l"],
+            timeout=5,
+        )
+        if rc == 0 and out and out.strip():
+            try:
+                cred_count = int(out.strip())
+                if cred_count > 0:
+                    findings["HIGH"].append(
+                        f"⚠️  {ns}/{pod_name}: {cred_count} credential-related environment variable(s) exposed inside container"
+                    )
+            except ValueError:
+                pass
+
     except Exception as e:
         print(f"   ❌ Active recon error: {e}", file=sys.stderr)
         return "", findings, f"Active recon error: {str(e)[:100]}"
