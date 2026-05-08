@@ -223,14 +223,15 @@ This is the "what can I do from inside this container?" check — the missing pi
 - oc plugin registry submission
 - Versioned releases with changelogs
 
-### Trivy Integration
+### Image CVE Scanning (Clair/Trivy)
 
 **Impact: MEDIUM — fills the CVE gap**
 
-- If `trivy` is available in PATH, optionally scan operator and workload images
-- Include CVE summary in report (not full Trivy output — just critical/high counts)
-- Flag images with known container escape CVEs (highest value)
-- `--trivy` flag to enable, off by default
+- Auto-detect available scanner: Clair (`clairctl`) preferred for OpenShift/Quay environments, Trivy as fallback
+- `--cve-scan` flag to enable, `--cve-scanner clair|trivy|auto` to override
+- Include CVE summary in report (critical/high counts, not full scanner output)
+- Flag images with known container escape CVEs (highest value — Dirty Pipe, runc, CRI-O)
+- Clair is natural fit for Red Hat ecosystem (ships with Quay); Trivy works anywhere
 
 ### Config File Profiles
 
