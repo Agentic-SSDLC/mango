@@ -43,6 +43,63 @@ DATA_SENSITIVITY_MAP = {
 }
 
 
+def map_data_flows(operator_info):
+    """Trace what secrets and ConfigMaps the operator consumes, and what it connects to.
+
+    Returns dict with secret_mounts, configmap_mounts, env_secret_refs, and external_endpoints.
+    """
+    flows = {
+        "secret_mounts": [],
+        "configmap_mounts": [],
+        "env_secret_refs": [],
+        "external_endpoints": [],
+    }
+
+    all_ns = operator_info.get("all_namespaces", [operator_info.get("namespace", "")])
+    for ns in all_ns:
+        pods = get_json("pods", namespace=ns)
+        for pod in pods:
+            pod_name = pod.get("metadata", {}).get("name", "")
+            spec = pod.get("spec", {})
+            volumes = {v.get("name", ""): v for v in spec.get("volumes", [])}
+
+            for container in spec.get("containers", []):
+                for vm in container.get("volumeMounts", []):
+                    vol = volumes.get(vm.get("name", ""))
+                    if not vol:
+                        continue
+                    if vol.get("secret"):
+                        flows["secret_mounts"].append(
+                            {
+                                "pod": f"{ns}/{pod_name}",
+                                "secret": vol["secret"].get("secretName", ""),
+                                "mount_path": vm.get("mountPath", ""),
+                            }
+                        )
+                    if vol.get("configMap"):
+                        flows["configmap_mounts"].append(
+                            {
+                                "pod": f"{ns}/{pod_name}",
+                                "configmap": vol["configMap"].get("name", ""),
+                                "mount_path": vm.get("mountPath", ""),
+                            }
+                        )
+
+                for env in container.get("env", []):
+                    ref = env.get("valueFrom", {}).get("secretKeyRef", {})
+                    if ref.get("name"):
+                        flows["env_secret_refs"].append(
+                            {
+                                "pod": f"{ns}/{pod_name}",
+                                "secret": ref["name"],
+                                "key": ref.get("key", ""),
+                                "env_var": env.get("name", ""),
+                            }
+                        )
+
+    return flows
+
+
 def build_operator_profile(operator_info, csv_data=None, crd_field_descriptions=None):
     """Build a profile describing what an operator does and its business impact.
 
@@ -114,6 +171,8 @@ def build_operator_profile(operator_info, csv_data=None, crd_field_descriptions=
 
     if crd_field_descriptions:
         profile["manages"] = [fd["description"] for fd in crd_field_descriptions if fd.get("description")][:10]
+
+    profile["data_flows"] = map_data_flows(operator_info)
 
     has_cluster_admin = any(
         "cluster-admin" in str(p).lower() or p.get("resources") == "*"
