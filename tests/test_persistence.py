@@ -217,6 +217,32 @@ class TestRemediationValidation:
         assert result["summary"]["new_count"] == 0
         assert result["summary"]["unchanged_count"] == 0
 
+    def test_reverification_included(self):
+        from kubectl_recon.analysis.remediation import compare_with_baseline
+
+        baseline = {
+            "findings": [
+                {"rule_id": "K8S-SEC-001", "severity": "CRITICAL", "namespace": "ns", "pod": "pod-1"},
+            ],
+            "metadata": {"scan_start": "2026-01-01"},
+        }
+        result = compare_with_baseline([], baseline)
+        assert "reverification" in result
+        assert len(result["reverification"]) == 1
+        assert result["reverification"][0]["rule_id"] == "K8S-SEC-001"
+
+    def test_reverification_confirmed_fixed_count(self):
+        from kubectl_recon.analysis.remediation import compare_with_baseline
+
+        baseline = {
+            "findings": [
+                {"rule_id": "K8S-SEC-006", "severity": "CRITICAL", "namespace": "ns", "pod": "pod-1"},
+            ],
+            "metadata": {"scan_start": "2026-01-01"},
+        }
+        result = compare_with_baseline([], baseline)
+        assert "confirmed_fixed" in result["summary"]
+
     def test_baseline_from_file(self, tmp_path):
         import json
 

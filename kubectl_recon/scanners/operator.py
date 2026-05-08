@@ -80,6 +80,12 @@ def build_operator_profile(operator_info, csv_data=None, crd_field_descriptions=
     signal_words.append(profile["description"].lower())
     for env_name in operator_info.get("all_env_vars", {}):
         signal_words.append(env_name.lower())
+    for label_val in operator_info.get("labels", {}).values():
+        signal_words.append(str(label_val).lower())
+    for label_val in operator_info.get("pod_labels", {}).values():
+        signal_words.append(str(label_val).lower())
+    for ann_key in operator_info.get("annotations", {}):
+        signal_words.append(ann_key.lower())
     if crd_field_descriptions:
         for fd in crd_field_descriptions:
             signal_words.append(fd.get("description", "").lower())
@@ -192,6 +198,11 @@ def discover_operator(operator_name):
             if name in ("WATCH_NAMESPACE", "NAMESPACE", "OPERATOR_NAMESPACE"):
                 env_vars[name] = value
 
+    dep_labels = match.get("metadata", {}).get("labels", {})
+    dep_annotations = match.get("metadata", {}).get("annotations", {})
+    pod_template_labels = match.get("spec", {}).get("template", {}).get("metadata", {}).get("labels", {})
+    pod_template_annotations = match.get("spec", {}).get("template", {}).get("metadata", {}).get("annotations", {})
+
     replicas = match.get("spec", {}).get("replicas", 1)
     containers = pod_spec.get("containers", [])
     has_resource_limits = all(c.get("resources", {}).get("limits") for c in containers)
@@ -215,6 +226,10 @@ def discover_operator(operator_name):
         "env_vars": env_vars,
         "all_env_vars": all_env_vars,
         "image": pod_spec.get("containers", [{}])[0].get("image", "unknown"),
+        "labels": dep_labels,
+        "annotations": dep_annotations,
+        "pod_labels": pod_template_labels,
+        "pod_annotations": pod_template_annotations,
         "availability": {
             "replicas": replicas,
             "has_pdb": has_pdb,

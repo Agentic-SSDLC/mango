@@ -158,6 +158,11 @@ class EngagementState:
         with open(state_file, "w") as f:
             json.dump(state, f, indent=2, default=str)
 
+        if self.evidence:
+            evidence_file = os.path.join(self.path, "evidence.json")
+            with open(evidence_file, "w") as f:
+                json.dump(self.evidence, f, indent=2, default=str)
+
         return state_file
 
     @classmethod

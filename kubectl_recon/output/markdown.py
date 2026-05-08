@@ -537,6 +537,17 @@ def _format_remediation_section(remediation_results):
             lines.append(f"| {f.get('rule_id', '?')} | {f.get('severity', '?')} | {msg} |")
         lines.append("")
 
+    reverification = remediation_results.get("reverification", [])
+    verified_items = [r for r in reverification if r.get("status") != "NOT_VERIFIED"]
+    if verified_items:
+        lines.append("### Fix Verification\n")
+        lines.append("| Rule | Status | Evidence |")
+        lines.append("|------|--------|----------|")
+        for r in verified_items:
+            status_str = "FIXED" if r["status"] == "CONFIRMED_FIXED" else "STILL PRESENT"
+            lines.append(f"| {r['rule_id']} | {status_str} | {r.get('evidence', '')} |")
+        lines.append("")
+
     return "\n".join(lines)
 
 

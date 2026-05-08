@@ -3,6 +3,8 @@
 import json
 import re
 
+from kubectl_recon.client import auth_can_i, get_single_json
+
 
 def _fingerprint_finding(finding):
     """Create a stable fingerprint for a finding that survives pod hash changes."""
@@ -63,6 +65,8 @@ def compare_with_baseline(current_findings, baseline_path):
             counts[sev] = counts.get(sev, 0) + 1
         return counts
 
+    reverification = _reverify_fixed(fixed)
+
     return {
         "baseline_file": baseline_path if isinstance(baseline_path, str) else "(in-memory)",
         "baseline_date": baseline_date,
@@ -71,13 +75,76 @@ def compare_with_baseline(current_findings, baseline_path):
             "new": new,
             "unchanged": unchanged,
         },
+        "reverification": reverification,
         "summary": {
             "fixed_count": len(fixed),
             "new_count": len(new),
             "unchanged_count": len(unchanged),
+            "confirmed_fixed": sum(1 for r in reverification if r["status"] == "CONFIRMED_FIXED"),
             "by_severity": {
                 "fixed": _count_by_severity(fixed),
                 "new": _count_by_severity(new),
             },
         },
     }
+
+
+RBAC_RULES = {"K8S-SEC-030", "K8S-SEC-031", "K8S-SEC-032", "K8S-SEC-033"}
+POD_RULES = {"K8S-SEC-001", "K8S-SEC-002", "K8S-SEC-003"}
+
+
+def _reverify_fixed(fixed_findings):
+    """Re-verify fixed findings to confirm the fix actually works."""
+    results = []
+    for f in fixed_findings:
+        rule_id = f.get("rule_id", "")
+        ns = f.get("namespace", "default")
+        pod = f.get("pod", "")
+        result = {"rule_id": rule_id, "namespace": ns, "pod": pod, "status": "NOT_VERIFIED", "evidence": ""}
+
+        if rule_id in RBAC_RULES:
+            sa_name = _extract_sa_name(f)
+            if sa_name:
+                verb = "list" if rule_id == "K8S-SEC-030" else "*"
+                resource = "secrets" if rule_id == "K8S-SEC-030" else "*"
+                still_has = auth_can_i(verb, resource, sa_namespace=ns, sa_name=sa_name)
+                if still_has:
+                    result["status"] = "STILL_PRESENT"
+                    result["evidence"] = f"SA '{sa_name}' still has {verb} {resource} access"
+                else:
+                    result["status"] = "CONFIRMED_FIXED"
+                    result["evidence"] = f"SA '{sa_name}' no longer has {verb} {resource} access"
+        elif rule_id in POD_RULES:
+            if pod:
+                pod_data = get_single_json("pod", pod, namespace=ns)
+                if not pod_data:
+                    result["status"] = "CONFIRMED_FIXED"
+                    result["evidence"] = f"Pod '{pod}' no longer exists"
+                else:
+                    spec = pod_data.get("spec", {})
+                    check_map = {
+                        "K8S-SEC-001": lambda s: any(
+                            c.get("securityContext", {}).get("privileged") for c in s.get("containers", [])
+                        ),
+                        "K8S-SEC-002": lambda s: s.get("hostNetwork", False),
+                        "K8S-SEC-003": lambda s: s.get("hostPID", False),
+                    }
+                    check_fn = check_map.get(rule_id)
+                    if check_fn and not check_fn(spec):
+                        result["status"] = "CONFIRMED_FIXED"
+                        result["evidence"] = f"Pod '{pod}' no longer has the vulnerable configuration"
+                    elif check_fn:
+                        result["status"] = "STILL_PRESENT"
+                        result["evidence"] = f"Pod '{pod}' still has the vulnerable configuration"
+
+        results.append(result)
+    return results
+
+
+def _extract_sa_name(finding):
+    """Extract service account name from a finding."""
+    msg = finding.get("message", "")
+    match = re.search(r"SA '([^']+)'|service account '([^']+)'|via role '([^']+)'", msg, re.IGNORECASE)
+    if match:
+        return match.group(1) or match.group(2) or match.group(3)
+    return None
