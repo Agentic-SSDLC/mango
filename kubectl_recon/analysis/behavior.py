@@ -1,8 +1,56 @@
 """Operator behavior observation -- capture what operators do during reconciliation."""
 
+import re
 import time
 
 from kubectl_recon.client import get_json, get_logs
+from kubectl_recon.security import DEFAULT_LOG_PATTERNS
+
+_RECONCILE_RE = re.compile(
+    r"(?i)(reconcil|sync(ing|ed)?|creat(e|ing|ed)|updat(e|ing|ed)|delet(e|ing|ed)|patch(ing|ed)?|apply|deploy|requeue|enqueue)"
+)
+_ERROR_RE = re.compile(r"(?i)(error|fail(ed|ure)?|denied|forbidden|refused|unauthorized|panic|fatal)")
+_API_REF_RE = re.compile(
+    r"(?i)\b(namespace|deployment|replicaset|pod|secret|configmap|service|role|binding|clusterrole|ingress|route)\b"
+)
+
+
+def analyze_operator_logs(log_lines):
+    """Classify operator log lines into categories for reconciliation analysis."""
+    result = {
+        "reconciliation_triggers": [],
+        "credential_access": [],
+        "errors": [],
+        "api_references": [],
+    }
+
+    compiled_cred_patterns = {name: re.compile(pattern) for name, pattern in DEFAULT_LOG_PATTERNS.items()}
+
+    for line in log_lines:
+        if _RECONCILE_RE.search(line):
+            result["reconciliation_triggers"].append(line.strip())
+        if _ERROR_RE.search(line):
+            result["errors"].append(line.strip())
+        if _API_REF_RE.search(line):
+            result["api_references"].append(line.strip())
+        for pattern_name, pattern in compiled_cred_patterns.items():
+            if pattern.search(line):
+                result["credential_access"].append(f"{pattern_name}: {line.strip()[:120]}")
+                break
+
+    parts = []
+    triggers = len(result["reconciliation_triggers"])
+    errors = len(result["errors"])
+    if triggers:
+        first = result["reconciliation_triggers"][0][:80]
+        parts.append(f"operator logged {triggers} reconciliation event(s) (first: '{first}')")
+    if errors:
+        parts.append(f"{errors} error(s)")
+    if result["credential_access"]:
+        parts.append(f"{len(result['credential_access'])} credential exposure(s) in logs")
+    result["summary"] = "; ".join(parts) if parts else "no notable log activity"
+
+    return result
 
 
 def capture_operator_state(operator_info):
@@ -57,14 +105,17 @@ def capture_operator_state(operator_info):
     }
 
 
-def observe_operator_behavior(operator_info, state_before):
+def observe_operator_behavior(operator_info, state_before, cr_name=None):
     """Compare post-action state to pre-action snapshot.
 
     Returns a behavior observation dict with:
-    - new_resources: resources created since the snapshot
+    - new_resources: resources created since the snapshot (with full security context)
     - operator_log_diff: new log lines from the operator pod
+    - log_analysis: structured analysis of new log lines
     - new_events: events generated since the snapshot
     - reconciliation_trace: human-readable summary of what happened
+    - reconciliation_narrative: single-string causal chain for reports
+    - reconciliation_duration_s: seconds since the pre-action snapshot
     """
     operator_ns = state_before["operator_ns"]
     all_ns = operator_info.get("all_namespaces", [operator_ns])
@@ -73,9 +124,17 @@ def observe_operator_behavior(operator_info, state_before):
     observation = {
         "new_resources": [],
         "operator_log_diff": [],
+        "log_analysis": {},
         "new_events": [],
         "reconciliation_trace": [],
+        "reconciliation_narrative": "",
+        "reconciliation_duration_s": round(time.time() - state_before.get("timestamp", time.time()), 1),
     }
+
+    narrative_steps = []
+    crd_kind = operator_info.get("crds_owned", [{}])[0].get("kind", "CR") if operator_info.get("crds_owned") else "CR"
+    if cr_name:
+        narrative_steps.append(f"Operator received {crd_kind} CR '{cr_name}'")
 
     if operator_pod:
         log_after = get_logs(operator_pod, operator_ns, tail=50)
@@ -89,6 +148,10 @@ def observe_operator_behavior(operator_info, state_before):
                 observation["reconciliation_trace"].append(
                     f"Operator pod '{operator_pod}' generated {len(new_lines)} new log line(s)"
                 )
+                observation["log_analysis"] = analyze_operator_logs(new_lines)
+                if observation["log_analysis"]["reconciliation_triggers"]:
+                    first_trigger = observation["log_analysis"]["reconciliation_triggers"][0][:80]
+                    narrative_steps.append(f"operator logged '{first_trigger}'")
 
     resources_before = state_before.get("resources_before", {})
     for ns in all_ns:
@@ -101,35 +164,74 @@ def observe_operator_behavior(operator_info, state_before):
             ns, {"pod_names": set(), "deployment_names": set(), "service_names": set(), "secret_names": set()}
         )
 
+        for dep in deployments_after:
+            name = dep.get("metadata", {}).get("name", "")
+            if name not in before.get("deployment_names", set()):
+                observation["new_resources"].append({"kind": "Deployment", "name": f"{ns}/{name}"})
+                observation["reconciliation_trace"].append(f"Created Deployment '{ns}/{name}'")
+                narrative_steps.append(f"operator created Deployment '{name}'")
+
         for pod in pods_after:
             name = pod.get("metadata", {}).get("name", "")
             if name not in before.get("pod_names", set()):
                 spec = pod.get("spec", {})
-                privileged = any(c.get("securityContext", {}).get("privileged") for c in spec.get("containers", []))
+                containers = spec.get("containers", [])
+                first_container = containers[0] if containers else {}
+                sec_ctx = first_container.get("securityContext", {})
+
+                privileged = any(c.get("securityContext", {}).get("privileged") for c in containers)
                 sa = spec.get("serviceAccountName", "default")
                 host_paths = [
                     v.get("hostPath", {}).get("path", "") for v in spec.get("volumes", []) if v.get("hostPath")
                 ]
+
+                security_context = {
+                    "privileged": privileged,
+                    "host_network": spec.get("hostNetwork", False),
+                    "host_pid": spec.get("hostPID", False),
+                    "run_as_user": sec_ctx.get("runAsUser"),
+                    "capabilities_add": sec_ctx.get("capabilities", {}).get("add", []),
+                    "image": first_container.get("image", ""),
+                    "node_name": spec.get("nodeName", ""),
+                    "service_account": sa,
+                    "host_paths": host_paths,
+                    "owner_references": [
+                        {"kind": ref.get("kind", ""), "name": ref.get("name", "")}
+                        for ref in pod.get("metadata", {}).get("ownerReferences", [])
+                    ],
+                }
+
                 resource_entry = {
                     "kind": "Pod",
                     "name": f"{ns}/{name}",
                     "privileged": privileged,
                     "service_account": sa,
                     "host_paths": host_paths,
+                    "security_context": security_context,
                 }
                 observation["new_resources"].append(resource_entry)
+
                 trace = f"Created Pod '{ns}/{name}'"
+                pod_details = []
                 if privileged:
                     trace += " [PRIVILEGED]"
+                    pod_details.append("privileged=true")
+                if security_context["host_network"]:
+                    pod_details.append("hostNetwork=true")
+                if security_context["host_pid"]:
+                    pod_details.append("hostPID=true")
                 if host_paths:
                     trace += f" [hostPath: {', '.join(host_paths)}]"
+                    pod_details.append(f"hostPath={', '.join(host_paths)}")
                 observation["reconciliation_trace"].append(trace)
 
-        for dep in deployments_after:
-            name = dep.get("metadata", {}).get("name", "")
-            if name not in before.get("deployment_names", set()):
-                observation["new_resources"].append({"kind": "Deployment", "name": f"{ns}/{name}"})
-                observation["reconciliation_trace"].append(f"Created Deployment '{ns}/{name}'")
+                pod_desc = f"Pod '{name}'"
+                if pod_details:
+                    pod_desc += f" with {', '.join(pod_details)}"
+                narrative_steps.append(f"Deployment created {pod_desc}")
+
+                if security_context["node_name"]:
+                    narrative_steps.append(f"Pod scheduled on node {security_context['node_name']}")
 
         for svc in services_after:
             name = svc.get("metadata", {}).get("name", "")
@@ -162,8 +264,20 @@ def observe_operator_behavior(operator_info, state_before):
                 )
                 observation["reconciliation_trace"].append(f"Event: {reason} on {obj_kind}/{obj_name}")
 
+    has_dangerous = any(
+        r.get("privileged") or r.get("host_paths") for r in observation["new_resources"] if r.get("kind") == "Pod"
+    )
+    if has_dangerous:
+        narrative_steps.append("CONFIRMED: Operator creates privileged workloads from untrusted CR input")
+    elif not observation["new_resources"] and not observation["reconciliation_trace"]:
+        narrative_steps.append("No observable changes detected")
+    elif observation["new_resources"] and not has_dangerous:
+        narrative_steps.append("Operator created resources (no privilege escalation detected)")
+
     if not observation["reconciliation_trace"]:
         observation["reconciliation_trace"].append("No observable changes detected within the observation window")
+
+    observation["reconciliation_narrative"] = " -> ".join(narrative_steps) if narrative_steps else ""
 
     return observation
 
