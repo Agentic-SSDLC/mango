@@ -28,7 +28,7 @@ oc recon -n production --active-recon --recon-timeout 300
 3. **Exec** — runs each check as a separate `oc exec` command, capturing stdout
 4. **Cleanup** — deletes the pod in a `finally` block so it's always removed, even on errors
 
-## Checks Performed (17 total: 8 network + 6 privesc + 3 operator-specific)
+## Checks Performed (23 total: 8 network + 12 privesc/runtime + 3 operator-specific)
 
 ### 1. Cloud Metadata Service
 
@@ -188,6 +188,54 @@ env | grep -iE 'pass|key|token|secret|cred' | wc -l
 ```
 
 Counts credential-related environment variables visible from inside the container. Complements the static log scanning by checking what's actually accessible at runtime.
+
+### 18. SELinux Context
+
+```bash
+cat /proc/self/attr/current
+```
+
+Reads the container's SELinux label. `spc_t` (super privileged container) means full host access with no SELinux confinement. `container_t` is the restricted default. OpenShift-specific — vanilla Kubernetes typically doesn't use SELinux.
+
+### 19. Seccomp Profile
+
+```bash
+grep Seccomp /proc/self/status
+```
+
+Checks if a seccomp filter is active. Mode 0 = disabled (all syscalls available), mode 2 = filter active. Disabled seccomp combined with dangerous capabilities significantly increases escape risk.
+
+### 20. Host Process Visibility
+
+```bash
+ls /proc/*/cmdline | wc -l
+```
+
+Counts visible processes. If hostPID is enabled, the container sees all host processes (typically 50+). Confirms hostPID at runtime and enables credential harvesting from process environments.
+
+### 21. Host Network Exposure
+
+```bash
+cat /proc/net/tcp | wc -l
+```
+
+Counts visible TCP connections. High count indicates hostNetwork is active, confirming the container shares the node's network stack for traffic interception.
+
+### 22. SA Token Type
+
+```bash
+cat /var/run/secrets/kubernetes.io/serviceaccount/token | head -c 20
+```
+
+Identifies whether the mounted SA token is a legacy long-lived token (JWT starting with `eyJ`) or a bound/projected token with audience and expiry restrictions.
+
+### 23. Container Runtime Detection
+
+```bash
+cat /proc/1/cgroup | head -3
+```
+
+Identifies the container runtime (CRI-O, containerd, Docker) from cgroup paths. OpenShift uses CRI-O — knowing the runtime version enables targeted CVE lookup for container escape vulnerabilities.
 
 ### 9. CR Creation Permissions (operator-specific)
 

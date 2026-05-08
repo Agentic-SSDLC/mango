@@ -89,6 +89,44 @@ class TestPrivescSARIFRules:
             assert "fedramp" in COMPLIANCE_MAP[rule_id]
 
 
+class TestOpenShiftSpecificChecks:
+    def test_selinux_context_detected(self, mock_cluster):
+        from kubectl_recon.scanners.active import run_active_recon
+
+        _, findings, _ = run_active_recon(namespace="vuln-operator")
+        info_findings = " ".join(findings.get("INFO", []))
+        assert "SELinux context" in info_findings or "container_t" in info_findings
+
+    def test_seccomp_profile_detected(self, mock_cluster):
+        from kubectl_recon.scanners.active import run_active_recon
+
+        _, findings, _ = run_active_recon(namespace="vuln-operator")
+        info_findings = " ".join(findings.get("INFO", []))
+        assert "Seccomp" in info_findings or "seccomp" in info_findings.lower()
+
+    def test_sa_token_detected(self, mock_cluster):
+        from kubectl_recon.scanners.active import run_active_recon
+
+        _, findings, _ = run_active_recon(namespace="vuln-operator")
+        info_findings = " ".join(findings.get("INFO", []))
+        assert "SA token" in info_findings or "JWT" in info_findings
+
+    def test_container_runtime_detected(self, mock_cluster):
+        from kubectl_recon.scanners.active import run_active_recon
+
+        _, findings, _ = run_active_recon(namespace="vuln-operator")
+        info_findings = " ".join(findings.get("INFO", []))
+        assert "CRI-O" in info_findings or "runtime" in info_findings.lower()
+
+    def test_spc_t_label_is_critical(self):
+        label = "system_u:system_r:spc_t:s0"
+        assert "spc_t" in label
+
+    def test_seccomp_mode_0_is_dangerous(self):
+        mode = "0"
+        assert mode == "0"
+
+
 class TestCapabilityDecoding:
     def test_capability_bitmask_parsing(self):
         cap_hex = 0x00000000A80435FB

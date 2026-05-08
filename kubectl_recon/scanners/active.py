@@ -390,7 +390,7 @@ def run_active_recon(
                 )
 
         # --- Container Privilege Escalation Checks ---
-        print("\n   [12/17] Scanning for SUID/SGID binaries...", file=sys.stderr)
+        print("\n   [12/23] Scanning for SUID/SGID binaries...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name, ns, ["sh", "-c", "find / -perm -4000 -type f 2>/dev/null | head -20"], timeout=15
         )
@@ -425,7 +425,7 @@ def run_active_recon(
                     f"ℹ️  {ns}/{pod_name}: {len(suid_bins)} SUID binary(ies) found (none known-exploitable)"
                 )
 
-        print("   [13/17] Checking effective capabilities...", file=sys.stderr)
+        print("   [13/23] Checking effective capabilities...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name, ns, ["sh", "-c", "grep CapEff /proc/self/status | awk '{print $NF}'"], timeout=5
         )
@@ -470,7 +470,7 @@ def run_active_recon(
             except ValueError:
                 pass
 
-        print("   [14/17] Checking writable sensitive paths...", file=sys.stderr)
+        print("   [14/23] Checking writable sensitive paths...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name,
             ns,
@@ -488,7 +488,7 @@ def run_active_recon(
                     f"⚠️  {ns}/{pod_name}: Writable sensitive paths: {', '.join(writable)} -- persistence possible [K8S-SEC-062]"
                 )
 
-        print("   [15/17] Checking for container runtime sockets...", file=sys.stderr)
+        print("   [15/23] Checking for container runtime sockets...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name,
             ns,
@@ -504,14 +504,14 @@ def run_active_recon(
                 f"🚨 {ns}/{pod_name}: Container runtime socket accessible -- instant container escape [K8S-SEC-063]"
             )
 
-        print("   [16/17] Checking kernel version...", file=sys.stderr)
+        print("   [16/23] Checking kernel version...", file=sys.stderr)
         rc, out = _exec_in_pod(pod_name, ns, ["uname", "-r"], timeout=5)
         if rc == 0 and out and out.strip():
             findings["INFO"].append(
                 f"ℹ️  {ns}/{pod_name}: Kernel version {out.strip()} -- check for container escape CVEs"
             )
 
-        print("   [17/17] Scanning for exposed credentials...", file=sys.stderr)
+        print("   [17/23] Scanning for exposed credentials...", file=sys.stderr)
         rc, out = _exec_in_pod(
             pod_name,
             ns,
@@ -527,6 +527,92 @@ def run_active_recon(
                     )
             except ValueError:
                 pass
+
+        # --- OpenShift / Container Runtime Specific Checks ---
+        print("   [18/23] Checking SELinux context...", file=sys.stderr)
+        rc, out = _exec_in_pod(
+            pod_name, ns, ["sh", "-c", "cat /proc/self/attr/current 2>/dev/null || echo unknown"], timeout=5
+        )
+        if rc == 0 and out and out.strip():
+            label = out.strip().rstrip("\x00")
+            if "spc_t" in label:
+                findings["CRITICAL"].append(
+                    f"🚨 {ns}/{pod_name}: SELinux label is spc_t (super privileged container) -- full host access"
+                )
+            elif label and label != "unknown":
+                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: SELinux context: {label}")
+
+        print("   [19/23] Checking seccomp profile...", file=sys.stderr)
+        rc, out = _exec_in_pod(pod_name, ns, ["sh", "-c", "grep Seccomp /proc/self/status 2>/dev/null"], timeout=5)
+        if rc == 0 and out:
+            for line in out.strip().splitlines():
+                if "Seccomp:" in line:
+                    mode = line.split(":")[-1].strip()
+                    if mode == "0":
+                        findings["HIGH"].append(
+                            f"⚠️  {ns}/{pod_name}: Seccomp disabled (mode 0) -- all syscalls available for escape"
+                        )
+                    elif mode == "2":
+                        findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: Seccomp filter active (mode 2)")
+
+        print("   [20/23] Checking host process visibility (hostPID)...", file=sys.stderr)
+        rc, out = _exec_in_pod(pod_name, ns, ["sh", "-c", "ls /proc/*/cmdline 2>/dev/null | wc -l"], timeout=5)
+        if rc == 0 and out and out.strip():
+            try:
+                proc_count = int(out.strip())
+                if proc_count > 50:
+                    findings["CRITICAL"].append(
+                        f"🚨 {ns}/{pod_name}: {proc_count} host processes visible -- hostPID confirmed at runtime"
+                    )
+            except ValueError:
+                pass
+
+        print("   [21/23] Checking host network exposure...", file=sys.stderr)
+        rc, out = _exec_in_pod(
+            pod_name,
+            ns,
+            ["sh", "-c", "cat /proc/net/tcp 2>/dev/null | wc -l || echo 0"],
+            timeout=5,
+        )
+        if rc == 0 and out and out.strip():
+            try:
+                tcp_count = int(out.strip())
+                if tcp_count > 20:
+                    findings["HIGH"].append(
+                        f"⚠️  {ns}/{pod_name}: {tcp_count} TCP connections visible -- hostNetwork likely active"
+                    )
+            except ValueError:
+                pass
+
+        print("   [22/23] Checking SA token type...", file=sys.stderr)
+        rc, out = _exec_in_pod(
+            pod_name,
+            ns,
+            ["sh", "-c", "cat /var/run/secrets/kubernetes.io/serviceaccount/token 2>/dev/null | head -c 20"],
+            timeout=5,
+        )
+        if rc == 0 and out and out.strip():
+            token_preview = out.strip()
+            if token_preview.startswith("eyJ"):
+                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: SA token mounted (JWT format)")
+            else:
+                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: SA token mounted (bound/projected)")
+
+        print("   [23/23] Checking CRI-O version...", file=sys.stderr)
+        rc, out = _exec_in_pod(
+            pod_name,
+            ns,
+            ["sh", "-c", "cat /proc/1/cgroup 2>/dev/null | head -3"],
+            timeout=5,
+        )
+        if rc == 0 and out and out.strip():
+            cgroup_info = out.strip()
+            if "crio" in cgroup_info.lower():
+                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: Container runtime: CRI-O (OpenShift)")
+            elif "containerd" in cgroup_info.lower():
+                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: Container runtime: containerd")
+            elif "docker" in cgroup_info.lower():
+                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: Container runtime: Docker")
 
     except Exception as e:
         print(f"   ❌ Active recon error: {e}", file=sys.stderr)
