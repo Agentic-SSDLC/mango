@@ -325,6 +325,14 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
         rbac, operator_info["crds_owned"], operator_info["webhooks"], operator_info["operand_namespaces"]
     )
 
+    from kubectl_recon.scanners.operator import build_operator_profile
+    from kubectl_recon.scanners.operator_exploit import extract_crd_descriptions
+
+    crd_descs = []
+    for crd in operator_info["crds_owned"]:
+        crd_descs.extend(extract_crd_descriptions(crd["name"]))
+    operator_info["operator_profile"] = build_operator_profile(operator_info, csv_data, crd_descs)
+
     all_ns = set()
     all_ns.add(operator_info["namespace"])
     all_ns.update(operator_info["operand_namespaces"])

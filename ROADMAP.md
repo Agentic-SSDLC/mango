@@ -24,7 +24,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **Multi-session engagement state** with auto-save on crash, multi-cluster tracking, and investigation trail
 - **Structured reports** with executive summary, evidence trail, compliance refs (NIST 800-53, FedRAMP, CIS)
 - **AI analysis** via Claude (MCP, 15 tools) or Gemini (API, 2.5 Pro)
-- **393 tests**, 80% coverage, ruff-enforced code quality
+- **410 tests**, 80% coverage, ruff-enforced code quality
 
 ---
 
@@ -136,30 +136,27 @@ All items completed:
 
 ---
 
-## Phase 7: Operator Understanding
+## Phase 7: Operator Understanding -- IMPLEMENTED
 
 **Goal:** Understand what the operator *does*, not just how it's configured.
 
-**Impact: MEDIUM -- enables business-impact assessment and smarter hypotheses**
+**IMPLEMENTED**
 
-### Operator Purpose Inference
-Extract context about what the operator manages:
-- CSV `description`, `displayName`, `keywords` from OLM metadata
-- Container image labels and annotations
-- CRD field names and descriptions (infer: "this manages databases" from fields like `databaseSize`, `backupSchedule`)
-- Mounted ConfigMaps/Secrets (infer: "this connects to external APIs" from API key mounts)
+Operator profile inference from multiple data sources:
+- CSV metadata: `displayName`, `description`, `keywords`, `provider`, `maturity`, `links` extracted from OLM ClusterServiceVersions
+- CRD field descriptions: OpenAPI schema `description` fields reveal what the operator manages
+- Container image name parsing: "postgres-operator" → database category
+- Environment variable analysis: `DATABASE_URL`, `KAFKA_BROKER` etc. reveal data flows
+- Purpose inference maps to 10 categories (database, messaging, certificate, monitoring, logging, storage, networking, security, ci_cd, virtualization)
+- Data sensitivity and business impact auto-generated: "Compromise gives access to application databases and stored credentials (operator has cluster-admin privileges)"
+- Operator Profile section in both markdown and ASCII reports
+- Profile included in MCP `analyze()` and `scan_operator()` responses for AI context
+- Non-OLM operators still get profiles inferred from image name, env vars, and CRD fields
 
-### Business Impact Assessment
-Map technical findings to business impact:
-- "This operator manages PostgreSQL databases -- compromise means customer data breach"
-- "This operator handles TLS certificates -- compromise means MitM on all internal traffic"
-- Impact rating beyond CRITICAL/HIGH/MEDIUM -- actual business consequence
-
-### Data Flow Mapping
-Trace what data flows through the operator:
-- What secrets does the operator read and what does it do with them?
-- What external endpoints does it connect to?
-- What data do the operand workloads handle?
+**Not yet implemented:**
+- Container image label/annotation extraction
+- Operator knowledge base (curated profiles for well-known operators)
+- Full data flow mapping (which secrets are consumed, what external APIs are called)
 
 ---
 
