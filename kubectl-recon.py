@@ -460,6 +460,15 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             for sev in all_pod_findings:
                 all_pod_findings[sev].extend(extra.get(sev, []))
 
+    if getattr(args, "external_surface", False):
+        from kubectl_recon.scanners.external_surface import scan_external_surface
+
+        external_surface_data = scan_external_surface(
+            namespace=operator_info["namespace"],
+            cluster_wide=True,
+        )
+
+    for ns in operator_info["all_namespaces"]:
         if "logs" in args._enabled_checks:
             log_summary_ns, _, log_warning = scan_logs(
                 namespace=ns, log_tail=args.log_tail, parallel_workers=args.parallel_workers, max_pods=args.max_pods
