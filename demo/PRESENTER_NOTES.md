@@ -65,20 +65,22 @@ brew install agg  # or: cargo install agg
 
 ### 2. Discover & Scan the Operator
 - "Point it at an operator name -- it discovers everything automatically"
-- "Found 2 namespaces, mapped the RBAC graph, ran 46 checks -- one command"
+- "Found 2 namespaces, mapped the RBAC graph, ran 88 checks -- one command"
 - **Key moment:** The findings count -- "50+ findings across pods, RBAC, network, SCC"
 
 ### 3. Structured Report
 - **Key moment:** Operator access map with markdown tables -- blast radius is CRITICAL
+- **Key moment:** Exploitability overview table -- shows which findings matter from each attacker perspective
 - **Key moment:** Executive summary that characterizes posture, not just counts
-- "Every finding: description, attack scenario, remediation YAML, compliance refs"
-- Compliance: "NIST 800-53 controls with FedRAMP baseline levels on every finding"
+- "Every finding: description, attack scenario, exploitability context, remediation YAML, compliance refs"
+- Compliance: "7 frameworks: NIST 800-53, FedRAMP, CIS, NSA/CISA, PCI DSS 4.0, HIPAA, SOC 2"
 
 ### 4. Active Reconnaissance
 - "Deploys an ephemeral pod inside the cluster to test REAL exploitability"
-- "11 checks: 8 baseline (metadata, SA token, egress, kubelet, cross-namespace, TLS, plaintext, ports) + 3 operator-specific"
-- **Key moment:** "Not theoretical -- these are real network requests"
-- "This is what turns POTENTIAL findings into CONFIRMED findings"
+- "26 checks: 8 network (metadata, SA token, egress, kubelet, cross-namespace, TLS, plaintext, ports) + 15 privesc (SUID with GTFOBins enrichment, capabilities, escape vectors, kernel CVE correlation) + 3 operator-specific"
+- **Key moment:** "Not theoretical -- these are real network requests and real kernel CVE matches"
+- "Kernel version is correlated against 13 known container escape CVEs -- Dirty Pipe, nf_tables, OverlayFS"
+- "SUID binaries checked against 100+ GTFOBins entries with exploitation techniques"
 
 ### 5. Operator Exploitation Analysis
 - "Beyond config scanning -- the tool analyzes CRD schemas for fields that enable privilege escalation"
@@ -95,10 +97,11 @@ brew install agg  # or: cargo install agg
 
 ### 7. Agentic Pentesting with Claude (THE SHOWSTOPPER)
 - "This is what makes this tool different from anything else out there"
-- "Claude acts as the pentester -- 16 MCP tools at its disposal"
+- "Claude acts as the pentester -- 20 MCP tools at its disposal"
 - "It decides what to verify, runs active recon when it sees network risks"
+- "Tests tenant isolation on shared clusters -- deploys a simulated attacker pod"
 - "The final report has CONFIRMED findings with evidence -- maximum credibility"
-- "New: test_operator_escalation and prove_exploit -- Claude can demonstrate exploitation chains with evidence"
+- "New: scan_tenant_isolation, scan_external_surface, kernel CVE enrichment"
 - **The pitch:** "One command to Claude: 'Analyze vuln-operator.' It does the rest."
 - **If live demo possible:** Run it in Claude Code and show the iterative process
 
@@ -119,18 +122,25 @@ brew install agg  # or: cargo install agg
 > "We built a tool that automates the tedious part of operator security assessments.
 > A pentester points it at an operator, and it maps the blast radius, finds
 > misconfigurations, tests exploitability from inside the cluster, and produces
-> an audit-ready report with FedRAMP compliance mapping.
+> an audit-ready report with compliance mapping across 7 frameworks.
+>
+> Every finding includes exploitability context -- which attacker profile can exploit
+> it and what prerequisites are needed. Kernel versions are correlated against known
+> container escape CVEs. SUID binaries are matched against GTFOBins.
+>
+> For shared clusters, it tests tenant isolation by deploying a simulated attacker
+> pod and proving whether namespace boundaries hold.
 >
 > With Claude Code integration, the AI iterates like a senior pentester --
-> verifying findings, running active recon, and producing a report that's
-> indistinguishable from a manual assessment. What used to take days takes minutes."
+> verifying findings, running active recon, testing isolation, and producing a report
+> that's indistinguishable from a manual assessment. What used to take days takes minutes."
 
 ---
 
 ## Anticipated Questions
 
 **Q: How does this compare to Falco/Trivy/kube-bench?**
-A: Complementary. Trivy = CVE scanning. Falco = runtime monitoring. kube-bench = CIS node benchmarks. kubectl-recon = live cluster state analysis + operator blast radius + AI-enhanced pentest reports. Use them together.
+A: Complementary. Trivy = CVE scanning. Falco = runtime monitoring. kube-bench = CIS node benchmarks. kubectl-recon = live cluster state analysis + operator blast radius + tenant isolation testing + AI-enhanced pentest reports. Use them together.
 
 **Q: Does it need cluster-admin?**
 A: No. Works with namespace-level RBAC and gracefully degrades. Tells you what it couldn't access.
@@ -139,10 +149,16 @@ A: No. Works with namespace-level RBAC and gracefully degrades. Tells you what i
 A: Secrets are redacted (replaced with `<REDACTED>`) before any AI processing. Log content is never sent -- only pattern match metadata.
 
 **Q: Can it run air-gapped?**
-A: Yes. `--offline-only` = zero external connectivity. All 46 checks, structured reports, SARIF/JSON.
+A: Yes. `--offline-only` = zero external connectivity. All 88 checks, kernel CVE correlation (static dataset), GTFOBins matching, structured reports, SARIF/JSON. Optional `--online-enrich` queries OSV.dev for additional CVEs when network is available.
 
 **Q: How long does a full scan take?**
-A: Offline: 5-15s. AI-enhanced: 30-60s. Active recon: 60-90s.
+A: Offline: 5-15s. AI-enhanced: 30-60s. Active recon: 60-90s. Tenant isolation: 10-30s.
 
 **Q: Is this FedRAMP-ready for audit evidence?**
-A: Every finding maps to NIST 800-53 controls with FedRAMP baseline levels. SARIF output for dashboards. Scan metadata and methodology included.
+A: Every finding maps to 7 compliance frameworks including NIST 800-53 with FedRAMP baseline levels, PCI DSS 4.0 Req 11.4 for pentest/segmentation, HIPAA Security Rule, and SOC 2 TSC. SARIF output for dashboards. Scan metadata and methodology included in PTES-aligned reports.
+
+**Q: What about multi-tenancy?**
+A: `--tenant-isolation` runs 6 passive checks including an SA isolation matrix (tests every SA for cross-namespace access). `--tenant-test` deploys a real attacker pod in a neighbor namespace and proves whether isolation holds. 11 dedicated SARIF rules (K8S-SEC-084 through K8S-SEC-094).
+
+**Q: What's the exploitability metadata?**
+A: Every finding is tagged with which attacker profiles can exploit it (external, malicious tenant, compromised pod, insider) and what prerequisites are needed (pod compromise, SA token theft, etc.). The report includes an Exploitability Overview table so pentesters can filter by their current access level.
