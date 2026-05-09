@@ -190,6 +190,8 @@ def _route_get(resource, namespace, all_ns, cmd_str, cmd=None):
         return json.dumps({"spec": {"httpProxy": "", "httpsProxy": "", "noProxy": ""}}).encode()
     if "ingresscontroller" in resource:
         return json.dumps({"items": [{"metadata": {"name": "default"}, "spec": {}}]}).encode()
+    if "console" in resource and "cluster" in cmd_str:
+        return json.dumps({"status": {"consoleURL": "https://console.test.example.com"}}).encode()
     if "oauth" in resource:
         return json.dumps(
             {

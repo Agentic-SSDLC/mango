@@ -181,6 +181,12 @@ CI/CD:
         help="Test whether compromised operator SAs can establish persistent access (RBAC backdoors, webhook injection, subscription tampering, hostPath persistence).",
     )
     parser.add_argument(
+        "--external-surface",
+        action="store_true",
+        help="Gather cluster-wide external attack surface intelligence (Routes, NodePorts, LBs, API server, console, OAuth). "
+        "Automatically included with -A. Outputs tool-ready formats (hostnames, nmap, Burp URLs).",
+    )
+    parser.add_argument(
         "--quick",
         action="store_true",
         help="Quick recon mode: fast attack surface enumeration with testing guidance. Equivalent to --checks recon --offline-only --target-brief.",
@@ -1634,6 +1640,15 @@ def _run_scan_dispatch(args, api_key, config, model, scan_metadata):
     if "network" in args._enabled_checks:
         _merge_findings(*scan_dns_interception(namespace=ns_arg, all_namespaces=ns_all))
         _merge_findings(*scan_external_connections(namespace=ns_arg, all_namespaces=ns_all))
+
+    if getattr(args, "external_surface", False) or args.all_namespaces:
+        from kubectl_recon.scanners.external_surface import scan_external_surface
+
+        external_surface_data = scan_external_surface(
+            namespace=ns_arg,
+            all_namespaces=ns_all,
+            cluster_wide=getattr(args, "external_surface", False),
+        )
 
     if "active" in args._enabled_checks:
         if args.dry_run:

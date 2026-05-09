@@ -222,6 +222,7 @@ Active Recon:
   --quick                  Quick recon: fast attack surface enumeration with testing guidance
   --full                   Full assessment: verify + attack-paths + active-recon + target-brief + all formats
   --exploit                Exploitation testing: prove-exploit + test-persistence
+  --external-surface       Gather cluster-wide external attack surface (Routes, NodePorts, LBs, API server, console)
   --auto-engage            Full autonomous pentest (scan + verify + active-recon + exploit + persistence + report)
 
 Analysis:

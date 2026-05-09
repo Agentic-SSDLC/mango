@@ -29,6 +29,7 @@ def format_full_report(
     engagement=None,
     persistence_results=None,
     remediation_results=None,
+    external_surface=None,
 ):
     """Assemble a complete structured markdown report from scan results.
 
@@ -125,6 +126,12 @@ def format_full_report(
 
     if remediation_results:
         sections.append(_format_remediation_section(remediation_results))
+
+    if external_surface:
+        from kubectl_recon.scanners.external_surface import format_external_surface, format_for_tools
+
+        sections.append(format_external_surface(external_surface))
+        sections.append(format_for_tools(external_surface))
 
     # Evidence trail from the global collector
     from kubectl_recon.evidence import get_collector

@@ -28,7 +28,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **Workflow aliases** (`--quick`, `--full`, `--exploit`, `--auto-engage`)
 - **Remediation validation** (`--baseline` with re-verification of fixed findings)
 - **AI analysis** via Claude (MCP, 17 tools) or Gemini (API, 2.5 Pro) with shared PTES report structure
-- **529 tests**, ruff-enforced code quality
+- **537 tests**, ruff-enforced code quality
 
 ---
 
@@ -198,17 +198,14 @@ Also implemented: live persistence testing (creates/cleans test CRB and webhook 
 - Image registry redirect (K8S-SEC-079)
 - Monitoring injection (K8S-SEC-080)
 
-### 2. External Attack Surface Intelligence
+### 2. External Attack Surface Intelligence — IMPLEMENTED
 
-**Impact: HIGH — feeds external testing tools, prevents noisy scanning**
-
-Gather intelligence from inside the cluster for targeted external testing. Don't replicate Nmap/Nuclei — make them surgical.
-
-**New data:** API server accessibility, node external IPs, LB external IPs, TLS cert SANs, OAuth metadata, console URL, registry exposure, metrics endpoint exposure.
-
-**Scope-aware:** namespace/operator scope shows only in-scope exposure. `-A` or `--external-surface` shows cluster-wide.
-
-**Output formats:** hostname list (Nuclei/ffuf), IP:port (nmap), URL list (Burp), technology-specific unauthenticated endpoint lists.
+`--external-surface` flag (or automatic with `-A`) gathers external attack surface from inside the cluster:
+- Routes, Ingresses, NodePort/LoadBalancer services with actual external IPs
+- Cluster-wide endpoints: API server, console, OAuth server, image registry
+- Technology-specific unauthenticated endpoint lists (Prometheus, Grafana, Alertmanager, Kibana, ArgoCD, Jenkins)
+- Tool-ready output: hostname list (Nuclei/ffuf), nmap command, URL list (Burp)
+- Scope-aware: namespace scope shows only in-scope exposure, cluster-wide with `-A` or `--external-surface`
 
 ### 3. Multi-Tenancy Isolation Assessment
 
