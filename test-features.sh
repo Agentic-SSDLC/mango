@@ -163,7 +163,7 @@ echo ""
 echo "--- MCP Server ---"
 if python3 -c "import mcp" 2>/dev/null; then
     run_test "mcp-tools-register" \
-        "python3 -c \"from mcp_server import mcp; assert len(mcp._tool_manager._tools) == 12\""
+        "python3 -c \"from mcp_server import mcp; assert len(mcp._tool_manager._tools) >= 20, f'Expected 20+ tools, got {len(mcp._tool_manager._tools)}'\""
 
     run_test "mcp-scan-pods" \
         "python3 -c \"import json; from mcp_server import scan_pods; r=json.loads(scan_pods(namespace='$NS')); assert r['data']['total_findings'] > 0\""

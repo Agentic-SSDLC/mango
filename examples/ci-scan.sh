@@ -30,9 +30,9 @@ mkdir -p "$OUTPUT_DIR"
 
 # Check if kubectl-recon.py exists
 if [ ! -f "kubectl-recon.py" ]; then
-    echo "Downloading kubectl-recon.py..."
-    curl -O https://raw.githubusercontent.com/yourrepo/kubectl-recon.py
-    chmod +x kubectl-recon.py
+    echo "Error: kubectl-recon.py not found in current directory"
+    echo "Clone the repo or copy kubectl-recon.py to this directory"
+    exit 1
 fi
 
 # Run security scan — produces SARIF, JSON, and markdown in a single pass (nmap -oA style)

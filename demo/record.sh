@@ -210,7 +210,7 @@ cd "$(dirname "$0")/../.."
 echo ""
 echo "# Agentic Penetration Testing with Claude Code"
 echo ""
-echo "# kubectl-recon is an MCP plugin with 12 tools."
+echo "# kubectl-recon is an MCP plugin with 20 tools."
 echo "# Claude acts as the pentester -- iterating to build the best report."
 echo ""
 sleep 5
@@ -221,7 +221,7 @@ echo "  1. Claude calls analyze(operator_name='vuln-operator')"
 echo "     -> Gets structured findings + compliance context + analysis framework"
 echo ""
 sleep 4
-echo "  2. Claude reviews findings, identifies CRITICAL/HIGH risks"
+echo "  2. Claude reviews findings, identifies Critical/Important risks"
 echo "     -> Decides which findings need verification"
 echo ""
 sleep 4
@@ -249,7 +249,7 @@ tools = mcp._tool_manager._tools
 for name in sorted(tools.keys()):
     desc = (tools[name].description or '').split('.')[0]
     print(f'  {name:<20} {desc}')
-" 2>/dev/null || echo "  (12 tools: analyze, verify, active_recon, scan_operator, scan_pods, ...)"
+" 2>/dev/null || echo "  (20 tools: analyze, verify, active_recon, scan_operator, scan_tenant_isolation, ...)"
 
 sleep 6
 echo ""
@@ -338,7 +338,7 @@ python kubectl-recon.py --operator vuln-operator --offline-only --verify --attac
 
 sleep 6
 echo ""
-echo "# 33 security checks | NIST 800-53 & FedRAMP compliance | AI-enhanced reports"
+echo "# 88 SARIF rules | 7 compliance frameworks | AI-enhanced reports"
 echo "# Active recon | Attack path chaining | Pipeline gating (--fail-on)"
 echo ""
 echo "# Works as: oc plugin | Claude Code MCP plugin | Gemini CLI | Standalone"
