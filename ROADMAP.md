@@ -308,15 +308,31 @@ Checks an expert pentester would expect that we don't yet perform:
 
 **Impact: HIGH — kube-bench can't run on ROSA/ARO managed control planes**
 
-Query OpenShift API for control plane configuration that pentesters can't access via node:
+On managed clusters (ROSA, ARO), the attack surface shifts from "compromise the node" to "abuse the managed service configuration." These are all API-queryable without node access.
+
+**Control plane configuration checks:**
 - API server audit logging enabled and shipped (`oc get apiserver cluster`)
 - OAuth provider configuration (insecure providers, token lifetimes)
 - API server public accessibility vs VPN restriction
 - Encryption at rest status (`spec.encryption`)
 - Proxy configuration and egress restrictions
 - Ingress controller TLS configuration
+- Console/OAuth server exposure without MFA
 
-These are API-queryable without node access — exactly what's needed for managed clusters.
+**Managed service attack scenarios (auth_can_i checks on operator/workload SAs):**
+- OAuth client injection — can SA create OAuthClients to harvest user tokens?
+- MachineConfig tampering — can SA modify MachineConfig to plant SSH keys/cron on nodes at next reboot?
+- ClusterVersion/channel manipulation — can SA force a downgrade or change update channel?
+- Alertmanager suppression — can SA create Silences to hide ongoing compromise?
+- Ingress controller abuse — can SA modify IngressController, add wildcard certs, change default backend?
+- Image registry redirect — can SA modify `image.config.openshift.io/cluster` to add insecure registries?
+- Infrastructure resource modification — can SA change cloud provider settings?
+- Monitoring injection — can SA modify PrometheusRule/ServiceMonitor to scrape credentials?
+
+**Cloud-specific identity checks (deeper integration):**
+- ROSA STS role trust policy analysis — is trust too broad (any SA can assume cloud role)?
+- ARO managed identity scope — is it overly permissive?
+- OIDC provider trust relationship validation
 
 ### Additional Compliance Frameworks
 
