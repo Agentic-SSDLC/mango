@@ -14,7 +14,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 
 ## Current State (v1.4.0)
 
-- **56 SARIF rules** with compliance mapping (NIST 800-53, FedRAMP, CIS, NSA/CISA)
+- **66 SARIF rules** with compliance mapping (NIST 800-53, FedRAMP, CIS, NSA/CISA)
 - **17 MCP tools** for Claude agentic workflows
 - **14 attack path templates** including persistence chains
 - **26 active recon checks** (8 network + 15 privesc/runtime on target pods + 3 operator-specific)
@@ -28,7 +28,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **Workflow aliases** (`--quick`, `--full`, `--exploit`, `--auto-engage`)
 - **Remediation validation** (`--baseline` with re-verification of fixed findings)
 - **AI analysis** via Claude (MCP, 17 tools) or Gemini (API, 2.5 Pro) with shared PTES report structure
-- **499 tests** (83% coverage), ruff-enforced code quality
+- **519 tests** (83% coverage), ruff-enforced code quality
 
 ---
 
@@ -264,33 +264,19 @@ New scan mode: `--tenant-isolation` (or `--multi-tenancy`) that systematically t
 - Clean up namespace after test
 - `--tenant-ns NAME` to use an existing namespace instead of creating one
 
-### 4. Additional Security Checks
+### 4. Additional Security Checks — IMPLEMENTED
 
-**Impact: HIGH — OWASP K8s Top 10 / CIS / MITRE ATT&CK gaps**
-
-**OWASP K03 — Secrets Management:**
-- Secret rotation/expiry detection (stale secrets never rotated)
+**K8S-SEC-064 through K8S-SEC-073 (10 new rules):**
+- CronJob creation permissions (T1053.007 — scheduled persistence)
+- Image registry write access (T1525 — supply chain)
+- Build capability (T1612 — OpenShift Builds)
+- Audit log deletion permissions (T1070 — cover tracks)
+- Impersonation permissions (CIS 5.1.8)
 - Unused/orphaned secrets not referenced by any pod
-
-**OWASP K04 — Policy Enforcement:**
-- Admission controller enforcement verification (are PSA/webhooks actually enforcing, not just configured?)
-
-**OWASP K09 — Authentication:**
-- OAuth configuration audit (insecure providers, anonymous auth)
-- Token lifetime and rotation policies
-
-**MITRE ATT&CK gaps:**
-- CronJob/Job creation permissions (T1053.007 — scheduled persistence)
-- Image registry write access (T1525 — can SAs push backdoored images?)
-- Build capability (T1612 — can SAs run OpenShift Builds or buildah?)
-- Audit log deletion permissions (T1070 — can SAs cover tracks?)
-- Crypto mining indicators (T1496 — unusual resource requests, known mining images)
-
-**Other:**
-- Impersonation permission analysis (specific `impersonate` verb)
 - Secret encryption at rest validation
-- World-writable files in target containers
-- Sudo/sudoers configuration inside target pods
+- Admission controller enforcement (PSA warn-only vs enforce)
+- OAuth configuration audit (HTPasswd, mappingMethod, token lifetime)
+- Legacy long-lived SA tokens (non-expiring secret-based tokens)
 
 ### 5. HTML/PDF Report Output
 
@@ -329,13 +315,24 @@ PCI-DSS, HIPAA, SOC2 control mappings added to existing `COMPLIANCE_MAP`. No new
 - Config file profiles (`--profile segmentation`)
 - Advanced active recon: mTLS enforcement, etcd probing, `--recon-namespace`
 
-### 10. Safe Privesc Demonstration
+### 10. Destructive Testing Mode (Staging Only)
 
 **Impact: MEDIUM — proves vectors exploitable, not just present**
 
+Optional `--destructive` flag for staging clusters with explicit permission. Disabled by default, requires confirmation prompt.
+
+**Safe demonstrations (current):**
 - Demonstrate `ss` vs declared containerPorts, capability decode vs pod spec
 - Writable path file creation test (create + delete)
-- Destructive demos stay as guidance only
+
+**Destructive tests (new, staging only):**
+- Resource exhaustion / DoS: deploy pods that consume all available CPU/memory to prove ResourceQuota gaps
+- Fork bomb in container to test cgroup limits
+- CRD creation flood to test rate limiting
+- Large ConfigMap/Secret creation to test etcd size limits
+- Network flood between namespaces to test NetworkPolicy enforcement under load
+
+Must include: confirmation prompt, auto-cleanup, time-limited execution, and clear warnings in the report that these tests were performed.
 
 ---
 

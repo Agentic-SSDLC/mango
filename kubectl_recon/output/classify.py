@@ -93,6 +93,20 @@ def classify_finding(message):
         or "RUNTIME SOCKET" in msg_upper
     ):
         return "K8S-SEC-063"
+    elif "CRONJOB" in msg_upper and ("CREATE" in msg_upper or "PERSISTENCE" in msg_upper):
+        return "K8S-SEC-064"
+    elif "IMAGE" in msg_upper and ("PUSH" in msg_upper or "REGISTRY" in msg_upper) and "WRITE" in msg_upper:
+        return "K8S-SEC-065"
+    elif "BUILD" in msg_upper and ("CREATE" in msg_upper or "BUILDCONFIG" in msg_upper):
+        return "K8S-SEC-066"
+    elif "AUDIT" in msg_upper and ("DELETE" in msg_upper or "COVER" in msg_upper):
+        return "K8S-SEC-067"
+    elif "IMPERSONAT" in msg_upper:
+        return "K8S-SEC-068"
+    elif "UNUSED" in msg_upper and "SECRET" in msg_upper:
+        return "K8S-SEC-069"
+    elif "ENCRYPTION" in msg_upper and "REST" in msg_upper:
+        return "K8S-SEC-070"
     return "K8S-SEC-999"
 
 

@@ -2,7 +2,7 @@
 
 This document maps kubectl-recon's capabilities against industry-standard security frameworks. Use it to demonstrate coverage to leadership and auditors, and to identify where complementary tools are needed.
 
-**Last updated:** 2026-05-09 | **Version:** 1.4.0
+**Last updated:** 2026-05-09 | **Version:** 1.4.0 | **SARIF Rules:** 66 | **Tests:** 519
 
 ## OWASP Kubernetes Top 10 (2025)
 
@@ -12,13 +12,13 @@ Source: [owasp.org/www-project-kubernetes-top-ten](https://owasp.org/www-project
 |------|----------|-------------------|----------------|
 | **K01** Insecure Workload Configurations | **Excellent** | 32 pod security checks: privileged, hostNetwork, hostPID, root, capabilities, hostPath, image security, resource limits, probes, secrets in env vars, seccomp/SELinux/AppArmor profiles | — |
 | **K02** Overly Permissive Authorization | **Excellent** | 12 RBAC checks: cluster-admin, wildcard roles, escalation verbs, group bindings, aggregate roles, SA permissions | — |
-| **K03** Secrets Management Failures | **Good** | Secrets in env vars (K8S-SEC-009), credentials in logs (K8S-SEC-010), sensitive data in ConfigMaps (K8S-SEC-052/053), credential env vars inside target pods via exec | Roadmap: secret rotation/expiry detection, unused/orphaned secrets |
-| **K04** Lack of Policy Enforcement | **Partial** | PSA label enforcement checked, SCC usage analyzed (8 SCC types), webhook existence detected | Roadmap: admission controller enforcement verification (are webhooks actually blocking?) |
+| **K03** Secrets Management Failures | **Excellent** | Secrets in env vars (K8S-SEC-009), credentials in logs (K8S-SEC-010), sensitive data in ConfigMaps (K8S-SEC-052/053), unused/orphaned secrets (K8S-SEC-069), encryption at rest (K8S-SEC-070), credential env vars inside target pods | — |
+| **K04** Lack of Policy Enforcement | **Good** | PSA enforcement vs warn-only (K8S-SEC-071), SCC usage analyzed (8 types), webhook existence + effectiveness testing | — |
 | **K05** Missing Network Segmentation | **Excellent** | NetworkPolicy coverage, default-deny detection, active cross-namespace access testing, DNS interception, port scanning | — |
 | **K06** Overly Exposed Components | **Good** | Routes, Ingresses, NodePort/LoadBalancer services, metadata service probing, plaintext HTTP detection, TLS validation | Roadmap: external attack surface intelligence (API server accessibility, console/OAuth exposure, node external IPs) |
 | **K07** Misconfigured Cluster Components | **Partial** | Operator blast radius, supply chain (OLM auto-approval), RBAC drift detection | Roadmap: managed control plane checks (audit logging, encryption at rest, proxy config) |
 | **K08** Cluster-to-Cloud Lateral Movement | **Partial** | Cloud metadata service probing (AWS/Azure/GCP), external connection mapping with cloud service detection | Roadmap: ROSA STS role trust analysis, ARO managed identity scope, OIDC trust validation |
-| **K09** Broken Authentication | **Minimal** | Default SA usage flagged, SA token type detection (JWT vs bound) | Roadmap: OAuth config audit, anonymous auth check, token lifetime policies |
+| **K09** Broken Authentication | **Good** | OAuth config audit (K8S-SEC-072), legacy SA tokens (K8S-SEC-073), impersonation (K8S-SEC-068), default SA usage flagged, SA token type detection | — |
 | **K10** Inadequate Logging/Monitoring | **Minimal** | N/A (point-in-time assessment, not continuous monitoring) | Roadmap: audit logging detection. Runtime monitoring out of scope (Falco) |
 
 ## MITRE ATT&CK for Containers (v19)
@@ -39,7 +39,7 @@ Source: [attack.mitre.org/matrices/enterprise/containers](https://attack.mitre.o
 |-----------|----|----------|---------|
 | Container Administration Command | T1609 | **Covered** | Pod exec permissions checked (auth can-i create pods/exec) |
 | Deploy Container | T1610 | **Covered** | CR creation permissions tested against operator CRDs |
-| Container Orchestration Job | T1053.007 | **Roadmap** | CronJob/Job creation permissions not yet checked |
+| Container Orchestration Job | T1053.007 | **Covered** | CronJob creation permissions checked (K8S-SEC-064) |
 
 ### Persistence
 
@@ -48,8 +48,8 @@ Source: [attack.mitre.org/matrices/enterprise/containers](https://attack.mitre.o
 | RBAC Manipulation | — | **Covered** | ClusterRoleBinding creation (K8S-SEC-056), webhook injection (K8S-SEC-057) |
 | Subscription Tampering | — | **Covered** | OLM Subscription modification (K8S-SEC-058) |
 | HostPath Persistence | — | **Covered** | Writable hostPath to sensitive dirs (K8S-SEC-059) |
-| Implant Internal Image | T1525 | **Roadmap** | Image registry write access not yet checked |
-| Scheduled Task | T1053.007 | **Roadmap** | CronJob creation permissions not yet checked |
+| Implant Internal Image | T1525 | **Covered** | Image registry write access checked (K8S-SEC-065) |
+| Scheduled Task | T1053.007 | **Covered** | CronJob creation permissions checked (K8S-SEC-064) |
 
 ### Privilege Escalation
 
@@ -62,9 +62,9 @@ Source: [attack.mitre.org/matrices/enterprise/containers](https://attack.mitre.o
 
 | Technique | ID | Coverage | Details |
 |-----------|----|----------|---------|
-| Build Image on Host | T1612 | **Roadmap** | OpenShift Build / buildah access not yet checked |
+| Build Image on Host | T1612 | **Covered** | OpenShift Build/BuildConfig creation checked (K8S-SEC-066) |
 | Impair Defenses | T1562 | **Roadmap** | Alertmanager suppression, monitoring injection on roadmap |
-| Indicator Removal | T1070 | **Roadmap** | Audit log deletion permissions not yet checked |
+| Indicator Removal | T1070 | **Covered** | Event deletion permissions checked (K8S-SEC-067) |
 
 ### Credential Access
 
@@ -100,9 +100,9 @@ Source: [NSA/CISA Kubernetes Hardening Guidance](https://media.defense.gov/2022/
 |---------|----------|---------|
 | **Pod Security** | **Excellent** | Privileged containers, root execution, capabilities, host namespaces, hostPath mounts, read-only filesystem, security contexts |
 | **Network Separation** | **Excellent** | NetworkPolicy coverage, default-deny, cross-namespace testing, DNS interception, TLS validation |
-| **Authentication & Authorization** | **Good** | RBAC analysis, cluster-admin detection, SA permissions, escalation verbs. Roadmap: OAuth audit |
+| **Authentication & Authorization** | **Excellent** | RBAC analysis, cluster-admin detection, SA permissions, escalation verbs, impersonation (K8S-SEC-068), OAuth audit (K8S-SEC-072), token lifetime (K8S-SEC-073) |
 | **Audit Logging** | **Roadmap** | Audit logging detection on roadmap for managed control planes |
-| **Secrets Management** | **Good** | Env var secrets, ConfigMap content, log scanning. Roadmap: encryption at rest |
+| **Secrets Management** | **Excellent** | Env var secrets, ConfigMap content, log scanning, encryption at rest (K8S-SEC-070), unused secrets (K8S-SEC-069) |
 | **Supply Chain** | **Good** | OLM auto-approval, image tag/digest pinning, operator RBAC drift |
 | **Control Plane Hardening** | **Roadmap** | Managed control plane checks on roadmap (API server config, OAuth, encryption) |
 
@@ -118,9 +118,10 @@ Compliance mappings are inline with every finding via `COMPLIANCE_MAP`. Coverage
 | 5.2 — Pod Security | **Excellent** |
 | 5.3 — Network Policies | **Good** |
 | 5.4 — Secrets & ConfigMaps | **Good** |
-| 5.5 — Pod Security Standards | **Partial** |
+| 5.1 — RBAC & SA | **Excellent** | Impersonation (K8S-SEC-068), token lifetime (K8S-SEC-073) added |
+| 5.5 — Pod Security Standards | **Good** | PSA enforcement validation (K8S-SEC-071) |
 | 2.x — Control Plane | **Roadmap** (managed clusters) |
-| 4.x — Admission Controllers | **Roadmap** |
+| 4.x — Admission Controllers | **Good** | PSA enforcement checked (K8S-SEC-071) |
 
 ## OpenShift-Specific Coverage
 
@@ -168,10 +169,10 @@ Every finding includes inline compliance references to:
 
 | Framework | Fully Covered | Partially Covered | On Roadmap | Out of Scope |
 |-----------|--------------|-------------------|------------|--------------|
-| OWASP K8s Top 10 | K01, K02, K05 | K03, K06, K07, K08 | K04, K09, K10 | — |
-| MITRE ATT&CK Containers | 10 techniques | 3 techniques | 6 techniques | — |
-| NSA/CISA v1.2 | 4 sections | 2 sections | 1 section | — |
-| CIS Benchmark v1.10 | 3 sections | 2 sections | 2 sections | — |
+| OWASP K8s Top 10 | K01, K02, K03, K04, K05, K09 | K06, K07, K08 | K10 | — |
+| MITRE ATT&CK Containers | 15 techniques | 2 techniques | 2 techniques | — |
+| NSA/CISA v1.2 | 5 sections | 1 section | 1 section | — |
+| CIS Benchmark v1.10 | 5 sections | 1 section | 1 section | — |
 
 **Complementary tools for areas we don't cover:**
 - Runtime behavior monitoring → Falco
