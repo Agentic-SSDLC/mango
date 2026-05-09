@@ -7,28 +7,9 @@ import sys
 from kubectl_recon.client import delete_pod as _client_delete_pod
 from kubectl_recon.client import exec_in_pod as _exec_in_pod
 from kubectl_recon.client import get_json, run_pod, wait_for_pod
+from kubectl_recon.enrichment import match_gtfobins, match_kernel_cves
 
 DEFAULT_RECON_IMAGE = "alpine/curl:latest"
-
-GTFOBINS = {
-    "find",
-    "vim",
-    "python",
-    "python3",
-    "perl",
-    "nmap",
-    "bash",
-    "sh",
-    "env",
-    "awk",
-    "cp",
-    "mv",
-    "less",
-    "more",
-    "nano",
-    "tar",
-    "zip",
-}
 
 CAP_MAP = {
     0: "CAP_CHOWN",
@@ -89,19 +70,31 @@ def _run_privesc_on_pod(target_pod, target_ns, findings):
 
     print(f"     Scanning {pod_id}...", file=sys.stderr)
 
-    # SUID/SGID binaries
+    # SUID/SGID binaries (enriched via GTFOBins database)
     rc, out = _exec_in_pod(
         target_pod, target_ns, ["sh", "-c", "find / -perm -4000 -type f 2>/dev/null | head -20"], timeout=15
     )
     if rc == 0 and out and out.strip():
         suid_bins = [b.strip() for b in out.strip().splitlines() if b.strip()]
-        dangerous = [b for b in suid_bins if any(g in b.split("/")[-1] for g in GTFOBINS)]
-        if dangerous:
-            findings["IMPORTANT"].append(
-                f"⚠️  {pod_id}: SUID binaries enabling privesc: {', '.join(dangerous[:5])} [K8S-SEC-060]"
-            )
+        enriched = []
+        for b in suid_bins:
+            gtfo = match_gtfobins(b)
+            if gtfo and gtfo["category"] != "info":
+                enriched.append((b, gtfo))
+        if enriched:
+            shell_bins = [(p, g) for p, g in enriched if g["category"] == "shell"]
+            if shell_bins:
+                details = ", ".join(f"{p.split('/')[-1]}" for p, _ in shell_bins[:5])
+                findings["IMPORTANT"].append(
+                    f"⚠️  {pod_id}: SUID binaries with GTFOBins shell exploits: {details} [K8S-SEC-060]"
+                )
+            else:
+                details = ", ".join(f"{p.split('/')[-1]}" for p, _ in enriched[:5])
+                findings["MODERATE"].append(
+                    f"⚠️  {pod_id}: SUID binaries with GTFOBins exploits ({enriched[0][1]['category']}): {details} [K8S-SEC-060]"
+                )
         elif suid_bins:
-            findings["INFO"].append(f"ℹ️  {pod_id}: {len(suid_bins)} SUID binary(ies) found (none known-exploitable)")
+            findings["INFO"].append(f"ℹ️  {pod_id}: {len(suid_bins)} SUID binary(ies) found (none in GTFOBins)")
 
     # Effective capabilities
     rc, out = _exec_in_pod(
@@ -234,10 +227,19 @@ def _run_privesc_on_pod(target_pod, target_ns, findings):
         if port_lines:
             findings["INFO"].append(f"ℹ️  {pod_id}: {len(port_lines)} listening port(s) detected via ss/netstat")
 
-    # Kernel version
+    # Kernel version + CVE correlation
     rc, out = _exec_in_pod(target_pod, target_ns, ["uname", "-r"], timeout=5)
     if rc == 0 and out and out.strip():
-        findings["INFO"].append(f"ℹ️  {pod_id}: Kernel version {out.strip()}")
+        kernel = out.strip()
+        cves = match_kernel_cves(kernel)
+        if cves:
+            top_cve = max(cves, key=lambda c: c["cvss"])
+            findings["CRITICAL"].append(
+                f"🚨 {pod_id}: Kernel {kernel} vulnerable to {len(cves)} container escape CVE(s) "
+                f"— {top_cve['id']} ({top_cve['name']}, CVSS {top_cve['cvss']}) [K8S-SEC-095]"
+            )
+        else:
+            findings["INFO"].append(f"ℹ️  {pod_id}: Kernel version {kernel} (no known container escape CVEs)")
 
     # Credential env vars
     rc, out = _exec_in_pod(

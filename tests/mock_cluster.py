@@ -110,7 +110,7 @@ def _mock_check_output(cmd, **kwargs):
         if "kubernetes.default" in cmd_str:
             return b'{"kind":"Status","code":403}'
         if "find / -perm -4000" in cmd_str:
-            return b"/usr/bin/passwd\n/usr/bin/su\n"
+            return b"/usr/bin/passwd\n/usr/bin/su\n/usr/bin/find\n/usr/bin/vim\n"
         if "CapEff" in cmd_str:
             return b"00000000a80435fb\n"
         if "WRITABLE:" in cmd_str:
@@ -118,7 +118,7 @@ def _mock_check_output(cmd, **kwargs):
         if "docker.sock" in cmd_str or "crio.sock" in cmd_str:
             return b""
         if "uname" in cmd_str:
-            return b"6.19.14-200.fc43.x86_64\n"
+            return b"5.15.0-1234.el8.x86_64\n"
         if "pass|key|token" in cmd_str or "PASS|KEY|TOKEN" in cmd_str.upper():
             return b"3\n"
         if "ESCAPE:" in cmd_str:

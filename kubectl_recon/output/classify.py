@@ -129,6 +129,8 @@ def classify_finding(message):
         return "K8S-SEC-093"
     elif "CROSS-TENANT" in msg_upper and "NETWORK" in msg_upper and "ALLOWED" in msg_upper:
         return "K8S-SEC-094"
+    elif "KERNEL" in msg_upper and ("CVE" in msg_upper or "CONTAINER ESCAPE" in msg_upper):
+        return "K8S-SEC-095"
     return "K8S-SEC-999"
 
 
@@ -209,4 +211,5 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-092": "IngressAnnotationInterference",
     "K8S-SEC-093": "MissingDefaultDenyPerTenant",
     "K8S-SEC-094": "CrossTenantNetworkAllowed",
+    "K8S-SEC-095": "KernelContainerEscapeCVE",
 }

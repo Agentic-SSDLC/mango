@@ -14,19 +14,19 @@ class TestPrivescActiveRecon:
         finding_text = " ".join(all_findings)
         assert "SUID" in finding_text or "Kernel version" in finding_text or "credential" in finding_text
 
-    def test_suid_detection_in_mock(self, mock_cluster):
+    def test_suid_detection_with_gtfobins(self, mock_cluster):
         from kubectl_recon.scanners.active import run_active_recon
 
         summary, findings, _ = run_active_recon(namespace="vuln-operator")
-        info_findings = " ".join(findings.get("INFO", []))
-        assert "SUID" in info_findings
+        important = " ".join(findings.get("IMPORTANT", []))
+        assert "GTFOBins" in important and "find" in important
 
-    def test_kernel_version_reported(self, mock_cluster):
+    def test_kernel_cve_correlation(self, mock_cluster):
         from kubectl_recon.scanners.active import run_active_recon
 
         _, findings, _ = run_active_recon(namespace="vuln-operator")
-        info_findings = " ".join(findings.get("INFO", []))
-        assert "Kernel version" in info_findings or "6.19" in info_findings
+        crit = " ".join(findings.get("CRITICAL", []))
+        assert "CVE" in crit and "K8S-SEC-095" in crit
 
     def test_credential_exposure_detected(self, mock_cluster):
         from kubectl_recon.scanners.active import run_active_recon

@@ -585,6 +585,12 @@ FINDING_DETAILS = {
         "attack": "1. NetworkPolicy allows ingress from tenant B's namespace\n2. Attacker compromises pod in tenant B\n3. Attacker uses allowed network path to reach tenant A's services\n4. Lateral movement between tenants via explicit network allow rule",
         "remediation": "Review cross-namespace NetworkPolicy allow rules. Ensure they are intentional and well-scoped. Prefer namespace labels over broad selectors.",
     },
+    "K8S-SEC-095": {
+        "title": "Kernel Container Escape CVE",
+        "description": "The container's kernel version is affected by known container escape CVEs. An attacker with code execution inside the container can exploit these vulnerabilities to escape to the host.",
+        "attack": "1. Compromise a pod via application vulnerability\n2. Identify kernel version via uname -r\n3. Exploit known container escape CVE (Dirty Pipe, nf_tables UAF, OverlayFS, etc.)\n4. Gain root access on the underlying node\n5. Access all pods on the node, read secrets from kubelet, pivot to other nodes",
+        "remediation": "Update the node's kernel to a version that patches the identified CVEs. On managed platforms (ROSA/ARO), ensure the cluster is running the latest supported version. On self-managed clusters, apply kernel patches and reboot nodes.",
+    },
     "K8S-SEC-999": {
         "title": "Unclassified Finding",
         "description": "This finding does not match a known rule pattern. Review the finding message for details.",
