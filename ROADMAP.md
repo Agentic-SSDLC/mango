@@ -14,10 +14,10 @@ The tool exists at the intersection of three capabilities no other tool combines
 
 ## Current State (v1.4.0)
 
-- **52 SARIF rules** with compliance mapping (NIST 800-53, FedRAMP, CIS, NSA/CISA)
+- **56 SARIF rules** with compliance mapping (NIST 800-53, FedRAMP, CIS, NSA/CISA)
 - **17 MCP tools** for Claude agentic workflows
 - **14 attack path templates** including persistence chains
-- **11 active recon checks** with configurable port scan scope
+- **26 active recon checks** (8 network + 15 privesc/runtime on target pods + 3 operator-specific)
 - **10 investigation hypotheses** auto-generated from findings, ranked by realistic impact
 - **PTES-aligned reports** with scope & methodology, executive summary, compliance mapping, remediation roadmap
 - **Safe exploit demonstration** via `prove_exploit` with reconciliation tracing and behavior observation
@@ -28,7 +28,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **Workflow aliases** (`--quick`, `--full`, `--exploit`, `--auto-engage`)
 - **Remediation validation** (`--baseline` with re-verification of fixed findings)
 - **AI analysis** via Claude (MCP, 17 tools) or Gemini (API, 2.5 Pro) with shared PTES report structure
-- **474 tests**, ruff-enforced code quality
+- **473 tests**, ruff-enforced code quality
 
 ---
 

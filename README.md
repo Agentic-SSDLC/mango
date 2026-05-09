@@ -1,6 +1,6 @@
 # kubectl-recon
 
-OpenShift/Kubernetes security scanner for pentesters, security auditors, and DevSecOps teams. AI-powered analysis via Claude (MCP plugin) or Gemini (API).
+AI-powered penetration testing platform for OpenShift/Kubernetes operators. Autonomous scanning, operator exploitation testing, container privilege escalation detection, persistence analysis, and PTES-aligned reporting. Works with Claude (MCP plugin) or Gemini (API), on ROSA, ARO, or any Kubernetes cluster.
 
 ![kubectl-recon demo](demo/recordings/00-highlight.gif)
 
@@ -81,14 +81,24 @@ Deploys an ephemeral pod inside the cluster and probes from the attacker's persp
 | TLS validation | Expired certs, weak ciphers on internal services | K8S-SEC-021 |
 | Plaintext | Internal services accepting unencrypted HTTP | K8S-SEC-025 |
 | Undeclared ports | Open ports not in container spec (nmap scan) | — |
-| SUID binaries | Exploitable SUID/SGID binaries (linPEAS-style) | K8S-SEC-060 |
-| Capabilities | Dangerous effective Linux capabilities at runtime | K8S-SEC-061 |
-| Writable paths | Writable cron, sudoers, SSH dirs for persistence | K8S-SEC-062 |
-| Runtime sockets | Docker/CRI-O/containerd socket accessible | K8S-SEC-063 |
+
+**Container Privesc (exec into target pods):**
+
+| Check | What it detects | SARIF Rules |
+|-------|----------------|-------------|
+| SUID binaries | Exploitable SUID/SGID binaries (GTFOBins cross-reference) | K8S-SEC-060 |
+| Capabilities | Effective capabilities decoded from /proc (escape vs network vs privesc) | K8S-SEC-061 |
+| Writable auth files | Writable /etc/passwd, /etc/shadow (add root user) | K8S-SEC-062 |
+| Writable persistence | Writable cron, sudoers, SSH, systemd dirs | K8S-SEC-062 |
+| Container escape vectors | core_pattern, sysrq, ld.so.preload, cgroup release_agent | K8S-SEC-062/063 |
+| Block devices | Host /dev/sda, /dev/nvme accessible | K8S-SEC-063 |
+| Runtime sockets | Docker/CRI-O/containerd socket mounted | K8S-SEC-063 |
+| Listening ports | ss/netstat from inside target pod (undeclared listeners) | — |
 | Kernel version | Kernel version for container escape CVE lookup | — |
 | Credentials | Credential env vars exposed inside container | — |
 | SELinux context | SELinux label (spc_t = full host access) | — |
 | Seccomp profile | Seccomp filter status (disabled = all syscalls) | — |
+| Writable bind mounts | Mounts without nosuid (SUID binary planting) | — |
 | Host PID/Network | Runtime confirmation of host namespace access | — |
 | SA token type | Legacy vs bound/projected token | — |
 | Runtime detection | CRI-O/containerd/Docker identification | — |
@@ -138,7 +148,7 @@ AP-001 [CRITICAL] Container Escape via Privileged + Host Filesystem
   Impact: Full node compromise
 ```
 
-12 templates covering container escape, network pivoting, secret exfiltration, RBAC escalation, lateral movement, and 4 operator-specific attack
+14 templates covering container escape, network pivoting, secret exfiltration, RBAC escalation, lateral movement, persistence, and 6 operator-specific attack
 paths (CR privilege escalation, CRD schema abuse, exposed SA chaining, config injection).
 
 ## Output

@@ -2,7 +2,7 @@
 
 import shutil
 
-VERSION = "1.1.0"
+VERSION = "1.4.0"
 DEFAULT_CONFIG_PATH = "~/.kubectl-recon.yaml"
 DEFAULT_MODEL = "gemini-2.5-pro"
 ENV_API_KEY = "GEMINI_API_KEY"

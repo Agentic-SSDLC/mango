@@ -129,6 +129,31 @@ oc recon -n production --save-engagement --engagement-dir ./engagements/client-a
 
 If the cluster dies or you Ctrl-C mid-scan, engagement state is auto-saved. Resume with `--resume` to pick up from where you left off.
 
+## Engagement Notes
+
+```bash
+# Add pre-engagement context from engineering
+oc recon --operator target-operator --save-engagement --note "Engineering confirmed vuln-operator-sa cluster-admin is expected for migration"
+
+# Add scope clarification
+oc recon -n production --save-engagement --note "Only testing vuln-operator, not cluster-monitoring"
+
+# Add accepted risk during assessment
+oc recon --operator target-operator --save-engagement --resume --note "K8S-SEC-031 accepted risk per JIRA-1234"
+```
+
+Notes are persisted in the engagement state and rendered in the investigation trail.
+
+## Output Filtering
+
+```bash
+# Show only CRITICAL findings in console (doesn't affect file output)
+oc recon --operator target-operator --offline-only --min-severity CRITICAL
+
+# Show CRITICAL and HIGH only
+oc recon -n production --offline-only --min-severity HIGH
+```
+
 ## CI/CD Integration
 
 ```bash
