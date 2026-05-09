@@ -399,6 +399,48 @@ FINDING_DETAILS = {
         "attack": "1. Attacker gains shell inside container\n2. Discovers mounted runtime socket (e.g., /var/run/docker.sock)\n3. Uses socket to create a privileged container with host mounts\n4. Escapes to the host node with full root access",
         "remediation": "Never mount container runtime sockets into application containers. If operators need container management, use a dedicated controller with restricted RBAC.",
     },
+    "K8S-SEC-064": {
+        "title": "CronJob Persistence",
+        "description": "Service account can create CronJobs, enabling scheduled persistence. An attacker can create a CronJob that runs periodically to maintain access, exfiltrate data, or re-establish backdoors.",
+        "attack": "1. Compromise SA with CronJob creation permissions\n2. Create CronJob that runs every hour to check and re-create backdoor ClusterRoleBinding\n3. Persistence survives manual cleanup — attacker access is restored on next CronJob execution",
+        "remediation": "Remove create verb on cronjobs and jobs from service account roles unless explicitly required for the operator's function.",
+    },
+    "K8S-SEC-065": {
+        "title": "Image Registry Write Access",
+        "description": "Service account can push images to the internal container registry. An attacker can replace legitimate images with backdoored versions that will be deployed on next pod restart.",
+        "attack": "1. Compromise SA with image push permissions\n2. Build backdoored version of operator image\n3. Push to internal registry, overwriting legitimate tag\n4. On next pod restart, backdoored image is deployed",
+        "remediation": "Restrict image push permissions to CI/CD service accounts only. Use image signature verification.",
+    },
+    "K8S-SEC-066": {
+        "title": "Build Capability",
+        "description": "Service account can create OpenShift Builds or BuildConfigs. An attacker can create a build that executes arbitrary code during the build process with elevated privileges.",
+        "attack": "1. Compromise SA with build creation permissions\n2. Create BuildConfig with custom strategy running attacker code\n3. Build runs with builder SA privileges — potentially higher than the compromised SA\n4. Exfiltrate secrets or establish persistence during build execution",
+        "remediation": "Restrict build creation to CI/CD namespaces. Disable custom strategy builds. Use pipeline strategy only.",
+    },
+    "K8S-SEC-067": {
+        "title": "Audit Log Deletion",
+        "description": "Service account can delete or modify audit logs, enabling an attacker to cover their tracks after compromise.",
+        "attack": "1. Compromise SA with audit log modification permissions\n2. Delete or truncate audit log entries showing unauthorized access\n3. Security team cannot detect or investigate the breach",
+        "remediation": "Send audit logs to an external SIEM. Restrict delete permissions on audit-related resources.",
+    },
+    "K8S-SEC-068": {
+        "title": "Impersonation Permission",
+        "description": "Service account has impersonate permissions, allowing it to act as any other user or service account. This enables privilege escalation to any identity in the cluster.",
+        "attack": "1. Compromise SA with impersonate permissions\n2. Impersonate cluster-admin user or a highly privileged SA\n3. Perform any action in the cluster as the impersonated identity\n4. Difficult to trace — audit logs show the impersonated identity, not the attacker",
+        "remediation": "Remove impersonate verb from service account roles. If impersonation is required, restrict to specific users/groups via RBAC.",
+    },
+    "K8S-SEC-069": {
+        "title": "Unused Secret",
+        "description": "Secrets exist that are not referenced by any pod, service account, or other resource. Unused secrets increase attack surface and may contain stale credentials that were never rotated.",
+        "attack": "1. Attacker gains read access to secrets in a namespace\n2. Discovers unused secrets with stale but valid credentials\n3. Uses credentials to access external services (databases, APIs)\n4. Credentials were never rotated because the secret was forgotten",
+        "remediation": "Audit and remove unused secrets. Implement secret rotation policies. Use external secret management (Vault, AWS Secrets Manager).",
+    },
+    "K8S-SEC-070": {
+        "title": "Secret Encryption at Rest Disabled",
+        "description": "Cluster does not have encryption at rest enabled for secrets. Secrets are stored in plaintext in etcd, accessible to anyone with etcd access or etcd backups.",
+        "attack": "1. Attacker gains access to etcd backup or etcd data directory\n2. Reads all secrets in plaintext — SA tokens, TLS keys, database passwords\n3. Uses credentials for cluster-wide compromise",
+        "remediation": "Enable encryption at rest via EncryptionConfig. On OpenShift, configure via apiserver resource spec.encryption.",
+    },
     "K8S-SEC-999": {
         "title": "Unclassified Finding",
         "description": "This finding does not match a known rule pattern. Review the finding message for details.",

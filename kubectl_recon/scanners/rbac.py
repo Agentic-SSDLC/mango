@@ -1,6 +1,6 @@
 """RBAC scanning for overpermissioned service accounts."""
 
-from kubectl_recon.client import get_json
+from kubectl_recon.client import auth_can_i, get_json, get_single_json
 
 
 def scan_rbac(namespace=None, all_namespaces=False):
@@ -300,4 +300,112 @@ def scan_finalizers_and_leases(namespace=None, all_namespaces=False):
     return summary, findings, None
 
 
-DEFAULT_RECON_IMAGE = "alpine/curl:latest"
+def scan_advanced_permissions(namespace=None, all_namespaces=False):
+    """Check for MITRE ATT&CK-relevant permissions: CronJob, image push, builds, audit, impersonation."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+
+    namespaces_to_check = [namespace] if namespace and not all_namespaces else []
+    if all_namespaces:
+        ns_list = get_json("namespaces")
+        namespaces_to_check = [ns.get("metadata", {}).get("name", "") for ns in ns_list]
+
+    for ns in namespaces_to_check or [namespace or "default"]:
+        sas = get_json("serviceaccounts", namespace=ns)
+        for sa_obj in sas:
+            sa_name = sa_obj.get("metadata", {}).get("name", "")
+            if sa_name == "default":
+                continue
+
+            if auth_can_i("create", "cronjobs", sa_namespace=ns, sa_name=sa_name):
+                findings["HIGH"].append(
+                    f"⚠️  {ns}/{sa_name}: SA can create CronJobs -- scheduled persistence possible [K8S-SEC-064]"
+                )
+
+            if auth_can_i("create", "builds", sa_namespace=ns, sa_name=sa_name) or auth_can_i(
+                "create", "buildconfigs", sa_namespace=ns, sa_name=sa_name
+            ):
+                findings["HIGH"].append(
+                    f"⚠️  {ns}/{sa_name}: SA can create Builds/BuildConfigs -- code execution during build [K8S-SEC-066]"
+                )
+
+            if auth_can_i("impersonate", "users", sa_namespace=ns, sa_name=sa_name) or auth_can_i(
+                "impersonate", "serviceaccounts", sa_namespace=ns, sa_name=sa_name
+            ):
+                findings["CRITICAL"].append(
+                    f"🚨 {ns}/{sa_name}: SA has impersonation permissions -- can act as any identity [K8S-SEC-068]"
+                )
+
+    if auth_can_i("push", "imagestreams/layers", sa_namespace=namespace):
+        findings["HIGH"].append(
+            f"⚠️  {namespace or 'cluster'}: SA can push images to internal registry -- supply chain risk [K8S-SEC-065]"
+        )
+
+    if auth_can_i("delete", "events", sa_namespace=namespace):
+        findings["HIGH"].append(f"⚠️  {namespace or 'cluster'}: SA can delete events -- can cover tracks [K8S-SEC-067]")
+
+    total = sum(len(v) for v in findings.values())
+    summary = "--- ADVANCED PERMISSION SCAN ---\n"
+    if total:
+        summary += f"Found {total} MITRE ATT&CK-relevant permission(s)\n"
+    else:
+        summary += "No dangerous advanced permissions found\n"
+    return summary, findings, None
+
+
+def scan_cluster_security(namespace=None, all_namespaces=False):
+    """Check cluster-level security: encryption at rest, unused secrets."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+
+    apiserver = get_single_json("apiserver", "cluster")
+    if apiserver:
+        encryption = apiserver.get("spec", {}).get("encryption", {})
+        enc_type = encryption.get("type", "")
+        if not enc_type or enc_type == "identity":
+            findings["HIGH"].append(
+                "⚠️  Cluster: Secret encryption at rest is not enabled -- secrets stored in plaintext in etcd [K8S-SEC-070]"
+            )
+        elif enc_type:
+            findings["INFO"].append(f"ℹ️  Cluster: Encryption at rest enabled (type: {enc_type})")
+
+    target_ns = namespace or "default"
+    if not all_namespaces:
+        ns_list = [target_ns]
+    else:
+        ns_list = [ns.get("metadata", {}).get("name", "") for ns in get_json("namespaces")]
+
+    for ns in ns_list:
+        secrets = get_json("secrets", namespace=ns)
+        pods = get_json("pods", namespace=ns)
+
+        referenced_secrets = set()
+        for pod in pods:
+            spec = pod.get("spec", {})
+            for vol in spec.get("volumes", []):
+                if vol.get("secret"):
+                    referenced_secrets.add(vol["secret"].get("secretName", ""))
+            for container in spec.get("containers", []):
+                for env in container.get("env", []):
+                    ref = env.get("valueFrom", {}).get("secretKeyRef", {})
+                    if ref.get("name"):
+                        referenced_secrets.add(ref["name"])
+                for src in container.get("envFrom", []):
+                    if src.get("secretRef"):
+                        referenced_secrets.add(src["secretRef"].get("name", ""))
+
+        for secret in secrets:
+            secret_name = secret.get("metadata", {}).get("name", "")
+            secret_type = secret.get("type", "")
+            if "service-account-token" in secret_type or "dockercfg" in secret_type:
+                continue
+            if secret_name not in referenced_secrets:
+                findings["LOW"].append(
+                    f"ℹ️  {ns}/{secret_name}: Secret not referenced by any pod -- may be stale [K8S-SEC-069]"
+                )
+
+    total = sum(len(v) for v in findings.values())
+    summary = "--- CLUSTER SECURITY SCAN ---\n"
+    if total:
+        summary += f"Found {total} cluster security issue(s)\n"
+    else:
+        summary += "No cluster security issues found\n"
+    return summary, findings, None

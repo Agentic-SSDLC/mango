@@ -2,7 +2,7 @@
 
 This document maps kubectl-recon's capabilities against industry-standard security frameworks. Use it to demonstrate coverage to leadership and auditors, and to identify where complementary tools are needed.
 
-**Last updated:** 2026-05-09 | **Version:** 1.4.0
+**Last updated:** 2026-05-09 | **Version:** 1.4.0 | **SARIF Rules:** 63 | **Tests:** 511
 
 ## OWASP Kubernetes Top 10 (2025)
 
@@ -39,7 +39,7 @@ Source: [attack.mitre.org/matrices/enterprise/containers](https://attack.mitre.o
 |-----------|----|----------|---------|
 | Container Administration Command | T1609 | **Covered** | Pod exec permissions checked (auth can-i create pods/exec) |
 | Deploy Container | T1610 | **Covered** | CR creation permissions tested against operator CRDs |
-| Container Orchestration Job | T1053.007 | **Roadmap** | CronJob/Job creation permissions not yet checked |
+| Container Orchestration Job | T1053.007 | **Covered** | CronJob creation permissions checked (K8S-SEC-064) |
 
 ### Persistence
 
@@ -48,8 +48,8 @@ Source: [attack.mitre.org/matrices/enterprise/containers](https://attack.mitre.o
 | RBAC Manipulation | — | **Covered** | ClusterRoleBinding creation (K8S-SEC-056), webhook injection (K8S-SEC-057) |
 | Subscription Tampering | — | **Covered** | OLM Subscription modification (K8S-SEC-058) |
 | HostPath Persistence | — | **Covered** | Writable hostPath to sensitive dirs (K8S-SEC-059) |
-| Implant Internal Image | T1525 | **Roadmap** | Image registry write access not yet checked |
-| Scheduled Task | T1053.007 | **Roadmap** | CronJob creation permissions not yet checked |
+| Implant Internal Image | T1525 | **Covered** | Image registry write access checked (K8S-SEC-065) |
+| Scheduled Task | T1053.007 | **Covered** | CronJob creation permissions checked (K8S-SEC-064) |
 
 ### Privilege Escalation
 
@@ -62,9 +62,9 @@ Source: [attack.mitre.org/matrices/enterprise/containers](https://attack.mitre.o
 
 | Technique | ID | Coverage | Details |
 |-----------|----|----------|---------|
-| Build Image on Host | T1612 | **Roadmap** | OpenShift Build / buildah access not yet checked |
+| Build Image on Host | T1612 | **Covered** | OpenShift Build/BuildConfig creation checked (K8S-SEC-066) |
 | Impair Defenses | T1562 | **Roadmap** | Alertmanager suppression, monitoring injection on roadmap |
-| Indicator Removal | T1070 | **Roadmap** | Audit log deletion permissions not yet checked |
+| Indicator Removal | T1070 | **Covered** | Event deletion permissions checked (K8S-SEC-067) |
 
 ### Credential Access
 

@@ -68,4 +68,11 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-061": "DangerousEffectiveCapabilities",
     "K8S-SEC-062": "WritableSensitivePaths",
     "K8S-SEC-063": "ContainerRuntimeSocket",
+    "K8S-SEC-064": "CronJobPersistence",
+    "K8S-SEC-065": "ImageRegistryWriteAccess",
+    "K8S-SEC-066": "BuildCapability",
+    "K8S-SEC-067": "AuditLogDeletion",
+    "K8S-SEC-068": "ImpersonationPermission",
+    "K8S-SEC-069": "UnusedSecret",
+    "K8S-SEC-070": "SecretEncryptionAtRest",
 }
