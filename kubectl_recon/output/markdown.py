@@ -413,6 +413,12 @@ def _format_findings_section(structured, full_output=False):
                 refs.append(f"FedRAMP: {compliance['fedramp'][0]}")
             if compliance.get("nist_800_53"):
                 refs.append(f"NIST 800-53: {compliance['nist_800_53'][0]}")
+            if compliance.get("pci_dss"):
+                refs.append(f"PCI DSS: {compliance['pci_dss'][0]}")
+            if compliance.get("hipaa"):
+                refs.append(f"HIPAA: {compliance['hipaa'][0]}")
+            if compliance.get("soc2"):
+                refs.append(f"SOC 2: {compliance['soc2'][0]}")
             if refs:
                 lines.append(f"**Compliance:** {' | '.join(refs)}\n")
 
@@ -428,6 +434,9 @@ def _format_compliance_summary(structured):
         "NIST 800-53": defaultdict(list),
         "FedRAMP": defaultdict(list),
         "NSA/CISA": defaultdict(list),
+        "PCI DSS 4.0": defaultdict(list),
+        "HIPAA": defaultdict(list),
+        "SOC 2": defaultdict(list),
     }
 
     for rule_id, group in structured.items():
@@ -440,6 +449,12 @@ def _format_compliance_summary(structured):
             framework_findings["NIST 800-53"][ref].append((rule_id, title, group["severity"]))
         for ref in compliance.get("fedramp", []):
             framework_findings["FedRAMP"][ref].append((rule_id, title, group["severity"]))
+        for ref in compliance.get("pci_dss", []):
+            framework_findings["PCI DSS 4.0"][ref].append((rule_id, title, group["severity"]))
+        for ref in compliance.get("hipaa", []):
+            framework_findings["HIPAA"][ref].append((rule_id, title, group["severity"]))
+        for ref in compliance.get("soc2", []):
+            framework_findings["SOC 2"][ref].append((rule_id, title, group["severity"]))
         for ref in compliance.get("nsa_cisa", []):
             framework_findings["NSA/CISA"][ref].append((rule_id, title, group["severity"]))
 
