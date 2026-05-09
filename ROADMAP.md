@@ -28,7 +28,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **Workflow aliases** (`--quick`, `--full`, `--exploit`, `--auto-engage`)
 - **Remediation validation** (`--baseline` with re-verification of fixed findings)
 - **AI analysis** via Claude (MCP, 17 tools) or Gemini (API, 2.5 Pro) with shared PTES report structure
-- **440 tests**, ruff-enforced code quality
+- **474 tests**, ruff-enforced code quality
 
 ---
 
@@ -187,22 +187,20 @@ Also implemented: live persistence testing (creates/cleans test CRB and webhook 
 - `--fail-on` only triggers on new unacknowledged findings (currently triggers on all)
 - Finding deduplication across runs — same finding reported differently across namespaces counted once
 
-### Container Privilege Escalation Scanning
+### Container Privilege Escalation Scanning -- IMPLEMENTED
 
-**Impact: HIGH — linPEAS-style checks from inside the cluster**
+**linPEAS-style checks from inside the cluster**
 
-From the active recon pod (or any compromised pod), scan for local privilege escalation vectors:
-- Writable sensitive paths (/etc/cron.d, /etc/sudoers.d, /root/.ssh)
-- SUID/SGID binaries that enable escape (find, vim, python, perl, nmap)
-- **Dynamic CVE correlation via OSV.dev API** — query kernel version (`uname -r`) and container runtime version against the OSV database (free, no key) for known container escape CVEs. Minimal static fallback list for air-gapped clusters.
-- Mounted Docker/CRI-O sockets (/var/run/docker.sock, /var/run/crio/crio.sock)
-- Writable /proc/sysrq-trigger or /proc/*/mem
-- AWS/GCP/Azure IMDS tokens accessible from pod
-- Capabilities that enable escape (SYS_ADMIN, SYS_PTRACE, DAC_OVERRIDE)
-- Kubernetes service account token permissions from inside the pod
-- Environment variables and mounted secrets with credentials
+6 active recon checks (12-17) run from inside the recon pod:
+- SUID/SGID binary scan with GTFOBins cross-reference (K8S-SEC-060)
+- Effective capabilities decoded from /proc/self/status bitmask (K8S-SEC-061)
+- Writable sensitive paths: cron, sudoers, SSH, systemd (K8S-SEC-062)
+- Container runtime socket detection: Docker, CRI-O, containerd (K8S-SEC-063)
+- Kernel version reporting for CVE lookup
+- Credential environment variable exposure
 
-This is the "what can I do from inside this container?" check — the missing piece between "this pod is privileged" (static finding) and "here's how to escape" (exploitation guidance).
+**Not yet implemented:**
+- Dynamic CVE correlation via OSV.dev API (future — query kernel/runtime version for known escape CVEs)
 
 ### HTML/PDF Report Output
 

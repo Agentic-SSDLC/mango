@@ -28,7 +28,7 @@ oc recon -n production --active-recon --recon-timeout 300
 3. **Exec** — runs each check as a separate `oc exec` command, capturing stdout
 4. **Cleanup** — deletes the pod in a `finally` block so it's always removed, even on errors
 
-## Checks Performed (11 total: 8 baseline + 3 operator-specific)
+## Checks Performed (26 total: 8 network + 15 privesc/runtime + 3 operator-specific)
 
 ### 1. Cloud Metadata Service
 
@@ -131,6 +131,165 @@ oc recon -n production --active-recon --port-scan none
 
 **Requires nmap** in the recon image (the default `alpine/curl` does not have it; use `nicolaka/netshoot` or the project's `Containerfile.recon`).
 
+### 12. SUID/SGID Binary Scan
+
+```bash
+find / -perm -4000 -type f 2>/dev/null | head -20
+```
+
+Scans for binaries with the SUID bit set that could enable privilege escalation. Flags known-exploitable binaries (find, vim, python, bash, env, awk, etc) that appear in GTFOBins.
+
+**SARIF Rule:** K8S-SEC-060 (HIGH)
+
+### 13. Effective Capabilities
+
+```bash
+grep CapEff /proc/self/status
+```
+
+Reads the container's effective Linux capabilities from /proc and decodes the bitmask. Flags escape capabilities (SYS_ADMIN, SYS_PTRACE, SYS_MODULE) as CRITICAL and network/privesc capabilities (NET_RAW, SETUID, DAC_OVERRIDE) as HIGH.
+
+**SARIF Rule:** K8S-SEC-061 (CRITICAL for escape caps, HIGH for others)
+
+### 14. Writable Sensitive Paths
+
+```bash
+# Auth files (CRITICAL — add root user without password)
+test -w /etc/passwd && echo "WRITABLE:/etc/passwd"
+
+# Persistence dirs (HIGH — cron jobs, SSH keys, sudoers)
+test -w /etc/cron.d && echo "WRITABLE:/etc/cron.d"
+```
+
+Checks writable auth files (`/etc/passwd`, `/etc/shadow`, `/etc/group`, `/etc/sudoers`) as CRITICAL — an attacker can add a root user. Also checks persistence directories (cron.d, sudoers.d, .ssh, systemd) as HIGH.
+
+**SARIF Rule:** K8S-SEC-062 (CRITICAL for auth files, HIGH for persistence dirs)
+
+### 15. Container Escape Vectors
+
+```bash
+# Core pattern — execute commands as root on segfault
+test -w /proc/sys/kernel/core_pattern
+
+# Cgroup release_agent — classic Felix Wilhelm container escape
+test -w /sys/fs/cgroup/*/release_agent
+
+# LD_PRELOAD injection — every new process loads attacker library
+test -w /etc/ld.so.preload
+
+# Kernel panic trigger
+test -w /proc/sysrq-trigger
+
+# Host block devices — read/write entire host disk
+ls /dev/sda* /dev/vda* /dev/nvme*
+
+# Debug filesystems — kernel debugging access
+mount | grep -E 'debugfs|tracefs'
+
+# Kernel addresses — KASLR bypass
+dmesg | head -1
+```
+
+Checks for classic container escape and privilege escalation vectors. Each sub-check targets a specific technique used in real-world container breakouts.
+
+**SARIF Rule:** K8S-SEC-062 (CRITICAL for escape vectors), K8S-SEC-063 (CRITICAL for block devices)
+
+### 16. Container Runtime Sockets
+
+```bash
+ls /var/run/docker.sock /var/run/crio/crio.sock /run/containerd/containerd.sock
+```
+
+Checks if container runtime sockets are accessible. A mounted runtime socket enables instant container escape and full node compromise.
+
+**SARIF Rule:** K8S-SEC-063 (CRITICAL)
+
+### 17. Kernel Version
+
+```bash
+uname -r
+```
+
+Reports the kernel version for manual CVE lookup. Future: dynamic correlation via OSV.dev API for known container escape CVEs (Dirty Pipe, runc, CRI-O).
+
+**SARIF Rule:** INFO (reported for reference)
+
+### 18. Credential Exposure
+
+```bash
+env | grep -iE 'pass|key|token|secret|cred' | wc -l
+```
+
+Counts credential-related environment variables visible from inside the container. Complements the static log scanning by checking what's actually accessible at runtime.
+
+### 19. SELinux Context
+
+```bash
+cat /proc/self/attr/current
+```
+
+Reads the container's SELinux label. `spc_t` (super privileged container) means full host access with no SELinux confinement. `container_t` is the restricted default. OpenShift-specific — vanilla Kubernetes typically doesn't use SELinux.
+
+### 20. Seccomp Profile
+
+```bash
+grep Seccomp /proc/self/status
+```
+
+Checks if a seccomp filter is active. Mode 0 = disabled (all syscalls available), mode 2 = filter active. Disabled seccomp combined with dangerous capabilities significantly increases escape risk.
+
+### 21. AppArmor Profile (vanilla K8s only)
+
+```bash
+cat /proc/self/attr/apparmor/current
+```
+
+Only runs on vanilla Kubernetes (skipped on OpenShift where SELinux is used). Checks if the AppArmor profile is `unconfined` — meaning no mandatory access control enforcement. OpenShift uses SELinux instead (check 19).
+
+**SARIF Rule:** HIGH (when unconfined)
+
+### 22. Writable Bind Mounts Without nosuid
+
+```bash
+mount | grep -v 'nosuid' | grep -E 'rw,' | grep -v 'proc|sys|dev|tmpfs|cgroup'
+```
+
+Detects writable host directory mounts that lack the `nosuid` flag. An attacker with root inside the container can plant a SUID binary on the shared mount and execute it from the host to obtain root. This is a common real-world misconfiguration (added to linPEAS in 2025).
+
+**SARIF Rule:** HIGH
+
+### 23. Host Process Visibility
+
+```bash
+ls /proc/*/cmdline | wc -l
+```
+
+Counts visible processes. If hostPID is enabled, the container sees all host processes (typically 50+). Confirms hostPID at runtime and enables credential harvesting from process environments.
+
+### 24. Host Network Exposure
+
+```bash
+cat /proc/net/tcp | wc -l
+```
+
+Counts visible TCP connections. High count indicates hostNetwork is active, confirming the container shares the node's network stack for traffic interception.
+
+### 25. SA Token Type
+
+```bash
+cat /var/run/secrets/kubernetes.io/serviceaccount/token | head -c 20
+```
+
+Identifies whether the mounted SA token is a legacy long-lived token (JWT starting with `eyJ`) or a bound/projected token with audience and expiry restrictions.
+
+### 26. Container Runtime Detection
+
+```bash
+cat /proc/1/cgroup | head -3
+```
+
+Identifies the container runtime (CRI-O, containerd, Docker) from cgroup paths. OpenShift uses CRI-O — knowing the runtime version enables targeted CVE lookup for container escape vulnerabilities.
+
 ### 9. CR Creation Permissions (operator-specific)
 
 ```bash
@@ -193,21 +352,30 @@ podman build -f Containerfile.recon -t kubectl-recon:latest .
 
 ```
 🎯 Deploying active recon pod 'recon-86705' in namespace 'default'...
-   [1/11] Probing cloud metadata service...
-   [2/11] Testing service account token permissions...
-   [3/11] Testing egress (internet access)...
-   [4/11] Probing kubelet API on nodes...
-   [5/11] Testing cross-namespace access (3 services)...
-   [6/11] Checking TLS on local services (4 services)...
-   [7/11] Checking for plaintext services...
-   [8/11] Scanning for undeclared open ports (12 pods)...
-   [9/11] Testing CR creation permissions on operator CRDs...
-   [10/11] Testing operator config writability...
-   [11/11] Testing operator pod exec access...
+   [1/8] Probing cloud metadata service...
+   [2/8] Testing service account token permissions...
+   [3/8] Testing egress (internet access)...
+   [4/8] Probing kubelet API on nodes...
+   [5/8] Testing cross-namespace access (3 services)...
+   [6/8] Checking TLS on local services (4 services)...
+   [7/8] Checking for plaintext services...
+   [8/8] Scanning for undeclared open ports (12 pods)...
+   [9/11] Discovering services via DNS enumeration...
+
+   [12/17] Scanning for SUID/SGID binaries...
+   [13/17] Checking effective capabilities...
+   [14/17] Checking writable sensitive paths...
+   [15/17] Checking for container runtime sockets...
+   [16/17] Checking kernel version...
+   [17/17] Scanning for exposed credentials...
+
    🧹 Cleaning up recon pod 'recon-86705'...
    ✅ Recon pod deleted
 
 Findings:
-  MEDIUM  K8S-SEC-027  Unrestricted egress - Pod can reach internet (IP: 34.196.240.194)
-  MEDIUM  K8S-SEC-024  Cross-namespace access to default/kubernetes:443 reachable (HTTP 400)
+  MEDIUM  K8S-SEC-027  Unrestricted egress - Pod can reach internet
+  INFO    K8S-SEC-060  2 SUID binaries found (none known-exploitable)
+  HIGH    K8S-SEC-061  Dangerous effective capabilities: CAP_NET_RAW, CAP_SETUID
+  INFO               Kernel version 6.19.14-200.fc43.x86_64
+  HIGH               3 credential-related environment variables exposed
 ```

@@ -81,6 +81,17 @@ Deploys an ephemeral pod inside the cluster and probes from the attacker's persp
 | TLS validation | Expired certs, weak ciphers on internal services | K8S-SEC-021 |
 | Plaintext | Internal services accepting unencrypted HTTP | K8S-SEC-025 |
 | Undeclared ports | Open ports not in container spec (nmap scan) | — |
+| SUID binaries | Exploitable SUID/SGID binaries (linPEAS-style) | K8S-SEC-060 |
+| Capabilities | Dangerous effective Linux capabilities at runtime | K8S-SEC-061 |
+| Writable paths | Writable cron, sudoers, SSH dirs for persistence | K8S-SEC-062 |
+| Runtime sockets | Docker/CRI-O/containerd socket accessible | K8S-SEC-063 |
+| Kernel version | Kernel version for container escape CVE lookup | — |
+| Credentials | Credential env vars exposed inside container | — |
+| SELinux context | SELinux label (spc_t = full host access) | — |
+| Seccomp profile | Seccomp filter status (disabled = all syscalls) | — |
+| Host PID/Network | Runtime confirmation of host namespace access | — |
+| SA token type | Legacy vs bound/projected token | — |
+| Runtime detection | CRI-O/containerd/Docker identification | — |
 
 Use `--dry-run` to preview without deploying. Use `--recon-image` to specify a custom image.
 

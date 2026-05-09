@@ -93,6 +93,42 @@ def _mock_check_output(cmd, **kwargs):
             return b"1.2.3.4"
         if "kubernetes.default" in cmd_str:
             return b'{"kind":"Status","code":403}'
+        if "find / -perm -4000" in cmd_str:
+            return b"/usr/bin/passwd\n/usr/bin/su\n"
+        if "CapEff" in cmd_str:
+            return b"00000000a80435fb\n"
+        if "WRITABLE:" in cmd_str:
+            return b""
+        if "docker.sock" in cmd_str or "crio.sock" in cmd_str:
+            return b""
+        if "uname" in cmd_str:
+            return b"6.19.14-200.fc43.x86_64\n"
+        if "pass|key|token" in cmd_str or "PASS|KEY|TOKEN" in cmd_str.upper():
+            return b"3\n"
+        if "ESCAPE:" in cmd_str:
+            return b""
+        if "/dev/sda" in cmd_str or "/dev/vda" in cmd_str:
+            return b""
+        if "debugfs" in cmd_str or "tracefs" in cmd_str:
+            return b""
+        if "dmesg" in cmd_str:
+            return b""
+        if "release_agent" in cmd_str:
+            return b""
+        if "nosuid" in cmd_str:
+            return b""
+        if "/proc/self/attr/current" in cmd_str:
+            return b"system_u:system_r:container_t:s0:c1,c2\x00"
+        if "Seccomp" in cmd_str:
+            return b"Seccomp:\t2\nSeccomp_filters:\t1\n"
+        if "/proc/*/cmdline" in cmd_str:
+            return b"15\n"
+        if "/proc/net/tcp" in cmd_str:
+            return b"5\n"
+        if "serviceaccount/token" in cmd_str:
+            return b"eyJhbGciOiJSUzI1NiIs"
+        if "/proc/1/cgroup" in cmd_str:
+            return b"0::/kubepods.slice/kubepods-burstable.slice/crio-abc123.scope\n"
         return b""
 
     raise subprocess.CalledProcessError(1, cmd, output=b"", stderr=b"mock: unknown command")

@@ -64,4 +64,8 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-057": "WebhookInjection",
     "K8S-SEC-058": "SubscriptionTampering",
     "K8S-SEC-059": "HostPathPersistence",
+    "K8S-SEC-060": "SUIDPrivilegeEscalation",
+    "K8S-SEC-061": "DangerousEffectiveCapabilities",
+    "K8S-SEC-062": "WritableSensitivePaths",
+    "K8S-SEC-063": "ContainerRuntimeSocket",
 }
