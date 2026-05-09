@@ -194,7 +194,7 @@ def gather_recon_data(namespace=None, all_namespaces=False):
             {
                 "vector": "External Services",
                 "count": len(recon["exposed_services"]),
-                "risk": "HIGH",
+                "risk": "IMPORTANT",
                 "description": "LoadBalancer/NodePort services exposed to network",
             }
         )
@@ -204,7 +204,7 @@ def gather_recon_data(namespace=None, all_namespaces=False):
             {
                 "vector": "HTTP/HTTPS Endpoints",
                 "count": len(recon["ingresses_routes"]),
-                "risk": "HIGH",
+                "risk": "IMPORTANT",
                 "description": "Web applications accessible via Ingress/Route",
             }
         )
@@ -214,7 +214,7 @@ def gather_recon_data(namespace=None, all_namespaces=False):
             {
                 "vector": "Secrets",
                 "count": len(recon["secrets"]),
-                "risk": "MEDIUM",
+                "risk": "MODERATE",
                 "description": "Kubernetes secrets that may contain credentials",
             }
         )

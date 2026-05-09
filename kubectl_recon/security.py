@@ -69,11 +69,11 @@ UNTRUSTED_REGISTRIES = [
 # OpenShift SCCs that grant elevated privileges
 PERMISSIVE_SCCS = {
     "privileged": "CRITICAL",
-    "anyuid": "HIGH",
-    "hostaccess": "HIGH",
-    "hostmount-anyuid": "HIGH",
-    "hostmount-anyuid-v2": "HIGH",
-    "hostnetwork": "MEDIUM",
-    "hostnetwork-v2": "MEDIUM",
+    "anyuid": "IMPORTANT",
+    "hostaccess": "IMPORTANT",
+    "hostmount-anyuid": "IMPORTANT",
+    "hostmount-anyuid-v2": "IMPORTANT",
+    "hostnetwork": "MODERATE",
+    "hostnetwork-v2": "MODERATE",
     "node-exporter": "CRITICAL",
 }

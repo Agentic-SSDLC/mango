@@ -42,7 +42,7 @@ class TestMetadataPlatformDetection:
         from kubectl_recon.output.metadata import add_scan_stats
 
         metadata = {}
-        findings = {"CRITICAL": ["f1", "f2"], "HIGH": ["f3"], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": ["f1", "f2"], "IMPORTANT": ["f3"], "MODERATE": [], "LOW": [], "INFO": []}
         add_scan_stats(metadata, findings, ["ns1", "ns2"])
         assert metadata["total_findings"] == 3
         assert metadata["namespaces_scanned"] == 2

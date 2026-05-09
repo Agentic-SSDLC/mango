@@ -41,8 +41,8 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
     # Security findings organized by severity
     findings = {
         "CRITICAL": [],
-        "HIGH": [],
-        "MEDIUM": [],
+        "IMPORTANT": [],
+        "MODERATE": [],
         "LOW": [],
         "INFO": [],
     }
@@ -83,7 +83,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
             )
 
         if spec.get("hostIPC"):
-            findings["HIGH"].append(f"⚠️  {pod_id}: Uses HOST IPC namespace - Can access shared memory on the host")
+            findings["IMPORTANT"].append(f"⚠️  {pod_id}: Uses HOST IPC namespace - Can access shared memory on the host")
 
         # Check containers
         containers = spec.get("containers", []) + spec.get("initContainers", [])
@@ -104,20 +104,20 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
             # CRITICAL: Running as root (UID 0)
             run_as_user = container_sec_ctx.get("runAsUser")
             if run_as_user == 0:
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {container_id}: Running as ROOT (UID 0) - Compromise could lead to container escape"
                 )
             elif run_as_user is None and not pod_security_context.get("runAsUser"):
-                findings["MEDIUM"].append(f"⚠️  {container_id}: No runAsUser specified - May default to root")
+                findings["MODERATE"].append(f"⚠️  {container_id}: No runAsUser specified - May default to root")
 
             # HIGH: Privilege escalation allowed
             allow_priv_esc = container_sec_ctx.get("allowPrivilegeEscalation")
             if allow_priv_esc is True:
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {container_id}: Privilege escalation ALLOWED - Process can gain more privileges than parent"
                 )
             elif allow_priv_esc is None:
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  {container_id}: allowPrivilegeEscalation not set - Defaults to true if running as root"
                 )
 
@@ -141,7 +141,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
 
             # Check if capabilities are dropped
             if "ALL" not in dropped_caps:
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  {container_id}: Capabilities not dropped - Consider dropping ALL and adding only required ones"
                 )
 
@@ -151,20 +151,20 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
 
             # Check for :latest tag
             if image.endswith(":latest") or ":" not in image.split("/")[-1]:
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {container_id}: Using ':latest' or untagged image '{image}' - Unpredictable and irreproducible deployments"
                 )
 
             # Check for image digest
             if "@sha256:" not in image:
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  {container_id}: Image '{image}' not pinned by digest - Tags can be overwritten"
                 )
 
             # Check for untrusted registries
             for registry in UNTRUSTED_REGISTRIES:
                 if image.startswith(registry) or image.startswith(f"//{registry}"):
-                    findings["MEDIUM"].append(
+                    findings["MODERATE"].append(
                         f"⚠️  {container_id}: Using public registry '{registry}' - Consider using private/trusted registry"
                     )
                     break
@@ -176,7 +176,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
             has_mutable_tag = image.endswith(":latest") or ":" not in image.split("/")[-1]
 
             if pull_policy == "Never":
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  {container_id}: imagePullPolicy 'Never' - Container will never pull security updates"
                 )
             elif pull_policy == "IfNotPresent" and has_mutable_tag and not has_digest:
@@ -191,12 +191,12 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
             requests = resources.get("requests", {})
 
             if not limits:
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  {container_id}: No resource LIMITS set - Can consume unlimited CPU/memory (DoS risk)"
                 )
             else:
                 if "memory" not in limits:
-                    findings["MEDIUM"].append(f"⚠️  {container_id}: No memory limit - Can consume all available memory")
+                    findings["MODERATE"].append(f"⚠️  {container_id}: No memory limit - Can consume all available memory")
                 if "cpu" not in limits:
                     findings["LOW"].append(f"ℹ️  {container_id}: No CPU limit - Can consume all available CPU")
 
@@ -222,13 +222,13 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
                 env_name = env.get("name", "")
                 if env.get("value"):  # Direct value, not from secret/configmap
                     if any(keyword in env_name.lower() for keyword in ["password", "secret", "token", "key", "api"]):
-                        findings["HIGH"].append(
+                        findings["IMPORTANT"].append(
                             f"⚠️  {container_id}: Potentially sensitive env var '{env_name}' set as plain value - Use secrets instead"
                         )
 
                 # Check for secrets mounted as env vars (less secure than volume mounts)
                 if env.get("valueFrom", {}).get("secretKeyRef"):
-                    findings["MEDIUM"].append(
+                    findings["MODERATE"].append(
                         f"⚠️  {container_id}: Secret '{env.get('valueFrom', {}).get('secretKeyRef', {}).get('name')}' mounted as env var - Volume mounts are more secure"
                     )
 
@@ -252,13 +252,13 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
                         )
                         break
                 else:
-                    findings["HIGH"].append(f"⚠️  {pod_id}: Mounts host path '{path}' - Breaks container isolation")
+                    findings["IMPORTANT"].append(f"⚠️  {pod_id}: Mounts host path '{path}' - Breaks container isolation")
 
             # Check for emptyDir with memory medium
             empty_dir = volume.get("emptyDir", {})
             if empty_dir and empty_dir.get("medium") == "Memory":
                 if not empty_dir.get("sizeLimit"):
-                    findings["MEDIUM"].append(
+                    findings["MODERATE"].append(
                         f"⚠️  {pod_id}: EmptyDir volume '{vol_name}' uses memory without size limit - Can consume all node memory"
                     )
 
@@ -266,7 +266,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
 
         service_account = spec.get("serviceAccountName") or spec.get("serviceAccount")
         if not service_account or service_account == "default":
-            findings["MEDIUM"].append(
+            findings["MODERATE"].append(
                 f"⚠️  {pod_id}: Using 'default' service account - Consider dedicated service account with minimal RBAC"
             )
 
@@ -312,7 +312,7 @@ def scan_pod_security(namespace=None, all_namespaces=False, full_output=False, m
     summary += f"Scanned {scanned_pods} of {total_pods} pods. Found {total_findings} potential security issues:\n\n"
 
     # Add findings by severity
-    for severity in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+    for severity in ["CRITICAL", "IMPORTANT", "MODERATE", "LOW", "INFO"]:
         if findings[severity]:
             summary += f"\n### {severity} ({len(findings[severity])} issues)\n"
 

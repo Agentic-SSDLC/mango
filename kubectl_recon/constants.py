@@ -9,7 +9,7 @@ ENV_API_KEY = "GEMINI_API_KEY"
 
 OC = "oc" if shutil.which("oc") else "kubectl"
 
-SEVERITY_ORDER = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+SEVERITY_ORDER = ["LOW", "MODERATE", "IMPORTANT", "CRITICAL"]
 
 SARIF_RULE_NAMES = {
     "K8S-SEC-001": "PrivilegedContainer",

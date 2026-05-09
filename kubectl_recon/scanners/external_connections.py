@@ -32,7 +32,7 @@ def scan_external_connections(namespace=None, all_namespaces=False, operator_inf
 
     Returns (summary, findings_dict, warning)
     """
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     connections = []
 
     namespaces_to_scan = []

@@ -30,8 +30,8 @@ class TestBuildComplianceContext:
     def test_with_findings(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod: PRIVILEGED container"],
-            "HIGH": [],
-            "MEDIUM": [],
+            "IMPORTANT": [],
+            "MODERATE": [],
             "LOW": [],
             "INFO": [],
         }
@@ -48,8 +48,8 @@ class TestBuildComplianceContext:
     def test_filters_to_relevant_rules(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod: Uses HOST NETWORK"],
-            "HIGH": [],
-            "MEDIUM": [],
+            "IMPORTANT": [],
+            "MODERATE": [],
             "LOW": [],
             "INFO": [],
         }

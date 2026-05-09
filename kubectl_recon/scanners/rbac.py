@@ -5,7 +5,7 @@ from kubectl_recon.client import auth_can_i, get_json, get_single_json
 
 def scan_rbac(namespace=None, all_namespaces=False):
     """Scan RBAC for overpermissioned service accounts, cluster-admin bindings, and wildcard roles."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     target_ns = namespace or "default"
 
@@ -58,7 +58,7 @@ def scan_rbac(namespace=None, all_namespaces=False):
                 verbs = rule.get("verbs", [])
 
                 if "*" in resources and "*" in verbs:
-                    findings["HIGH"].append(
+                    findings["IMPORTANT"].append(
                         f"⚠️  {sa_id}: Wildcard RBAC role '{role_name}' grants * resources and * verbs via ClusterRoleBinding"
                     )
                     break
@@ -68,7 +68,7 @@ def scan_rbac(namespace=None, all_namespaces=False):
                 verbs = rule.get("verbs", [])
 
                 if "secrets" in resources and any(v in verbs for v in ["get", "list", "watch"]):
-                    findings["HIGH"].append(
+                    findings["IMPORTANT"].append(
                         f"⚠️  {sa_id}: SA has cluster-wide secret read access via role '{role_name}'"
                     )
                     break
@@ -78,14 +78,14 @@ def scan_rbac(namespace=None, all_namespaces=False):
                 verbs = rule.get("verbs", [])
 
                 if any(r in resources for r in ["pods/exec", "pods/attach"]):
-                    findings["HIGH"].append(f"⚠️  {sa_id}: SA has pod exec/attach access via role '{role_name}'")
+                    findings["IMPORTANT"].append(f"⚠️  {sa_id}: SA has pod exec/attach access via role '{role_name}'")
                     break
 
             for rule in rules:
                 verbs = rule.get("verbs", [])
                 if any(v in verbs for v in ["bind", "impersonate", "escalate"]):
                     esc_verbs = [v for v in verbs if v in ("bind", "impersonate", "escalate")]
-                    findings["MEDIUM"].append(
+                    findings["MODERATE"].append(
                         f"⚠️  {sa_id}: SA has RBAC escalation verbs ({', '.join(esc_verbs)}) via role '{role_name}'"
                     )
                     break
@@ -114,7 +114,7 @@ def scan_rbac(namespace=None, all_namespaces=False):
             s_ns = subject.get("namespace", rb_ns)
             if s_name == "default" and (s_ns, s_name) in sa_names:
                 if role_name not in ("system:image-puller", "system:deployer", "system:image-builder"):
-                    findings["MEDIUM"].append(
+                    findings["MODERATE"].append(
                         f"⚠️  {s_ns}/default: Default SA has non-default RoleBinding '{rb_name}' to role '{role_name}'"
                     )
 
@@ -142,18 +142,18 @@ def scan_rbac(namespace=None, all_namespaces=False):
                         f"- Every authenticated user has full cluster access"
                     )
                 elif has_write:
-                    findings["HIGH"].append(
+                    findings["IMPORTANT"].append(
                         f"⚠️  Group '{s_name}': Bound to role '{role_name}' via ClusterRoleBinding '{crb_name}' "
                         f"- Broad group has write permissions cluster-wide"
                     )
                 elif s_name == "system:unauthenticated":
-                    findings["HIGH"].append(
+                    findings["IMPORTANT"].append(
                         f"⚠️  Group 'system:unauthenticated': Bound to role '{role_name}' via '{crb_name}' "
                         f"- Unauthenticated users have cluster access"
                     )
 
             elif s_kind == "User" and role_name == "cluster-admin":
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  User '{s_name}': Bound to cluster-admin via ClusterRoleBinding '{crb_name}'"
                 )
 
@@ -169,7 +169,7 @@ def scan_rbac(namespace=None, all_namespaces=False):
             s_name = subject.get("name", "")
 
             if s_kind == "Group" and s_name in dangerous_groups:
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  Group '{s_name}': Bound to role '{role_name}' via RoleBinding '{rb_name}' in {rb_ns} "
                     f"- Broad group has namespace-level access"
                 )
@@ -185,7 +185,7 @@ def scan_rbac(namespace=None, all_namespaces=False):
                 "*" in (rule.get("resources") or []) or "*" in (rule.get("verbs") or []) for rule in effective_rules
             )
             if has_dangerous:
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  ClusterRole '{cr_name}': Aggregate role with {len(selectors)} selector(s) "
                     f"-- Inherits permissions from matching roles. Effective rules include wildcard access. "
                     f"Adding a new ClusterRole with matching labels silently expands this role's permissions."
@@ -202,7 +202,7 @@ def scan_rbac(namespace=None, all_namespaces=False):
 
 def scan_configmap_content(namespace=None, all_namespaces=False):
     """Scan ConfigMap content for sensitive data, connection strings, and architecture reveals."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     configmaps = get_json("configmaps", namespace=namespace, all_namespaces=all_namespaces)
 
@@ -241,11 +241,11 @@ def scan_configmap_content(namespace=None, all_namespaces=False):
                     if "://" in value and any(
                         proto in value.lower() for proto in ["postgres", "mysql", "mongodb", "redis", "amqp", "jdbc"]
                     ):
-                        findings["HIGH"].append(
+                        findings["IMPORTANT"].append(
                             f"⚠️  {cm_id}: ConfigMap key '{key}' contains database/service connection string ({label})"
                         )
                     elif pattern in key.lower() and value.strip():
-                        findings["MEDIUM"].append(
+                        findings["MODERATE"].append(
                             f"⚠️  {cm_id}: ConfigMap key '{key}' may contain sensitive data ({label}) "
                             f"- Should be in a Secret, not ConfigMap"
                         )
@@ -262,7 +262,7 @@ def scan_configmap_content(namespace=None, all_namespaces=False):
 
 def scan_finalizers_and_leases(namespace=None, all_namespaces=False):
     """Check for finalizer abuse potential and leader election leases."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     pods = get_json("pods", namespace=namespace, all_namespaces=all_namespaces)
     for pod in pods:
@@ -302,7 +302,7 @@ def scan_finalizers_and_leases(namespace=None, all_namespaces=False):
 
 def scan_advanced_permissions(namespace=None, all_namespaces=False):
     """Check for MITRE ATT&CK-relevant permissions: CronJob, image push, builds, audit, impersonation."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     namespaces_to_check = [namespace] if namespace and not all_namespaces else []
     if all_namespaces:
@@ -317,14 +317,14 @@ def scan_advanced_permissions(namespace=None, all_namespaces=False):
                 continue
 
             if auth_can_i("create", "cronjobs", sa_namespace=ns, sa_name=sa_name):
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {ns}/{sa_name}: SA can create CronJobs -- scheduled persistence possible [K8S-SEC-064]"
                 )
 
             if auth_can_i("create", "builds", sa_namespace=ns, sa_name=sa_name) or auth_can_i(
                 "create", "buildconfigs", sa_namespace=ns, sa_name=sa_name
             ):
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {ns}/{sa_name}: SA can create Builds/BuildConfigs -- code execution during build [K8S-SEC-066]"
                 )
 
@@ -336,12 +336,12 @@ def scan_advanced_permissions(namespace=None, all_namespaces=False):
                 )
 
     if auth_can_i("push", "imagestreams/layers", sa_namespace=namespace):
-        findings["HIGH"].append(
+        findings["IMPORTANT"].append(
             f"⚠️  {namespace or 'cluster'}: SA can push images to internal registry -- supply chain risk [K8S-SEC-065]"
         )
 
     if auth_can_i("delete", "events", sa_namespace=namespace):
-        findings["HIGH"].append(f"⚠️  {namespace or 'cluster'}: SA can delete events -- can cover tracks [K8S-SEC-067]")
+        findings["IMPORTANT"].append(f"⚠️  {namespace or 'cluster'}: SA can delete events -- can cover tracks [K8S-SEC-067]")
 
     total = sum(len(v) for v in findings.values())
     summary = "--- ADVANCED PERMISSION SCAN ---\n"
@@ -354,14 +354,14 @@ def scan_advanced_permissions(namespace=None, all_namespaces=False):
 
 def scan_cluster_security(namespace=None, all_namespaces=False):
     """Check cluster-level security: encryption at rest, unused secrets."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     apiserver = get_single_json("apiserver", "cluster")
     if apiserver:
         encryption = apiserver.get("spec", {}).get("encryption", {})
         enc_type = encryption.get("type", "")
         if not enc_type or enc_type == "identity":
-            findings["HIGH"].append(
+            findings["IMPORTANT"].append(
                 "⚠️  Cluster: Secret encryption at rest is not enabled -- secrets stored in plaintext in etcd [K8S-SEC-070]"
             )
         elif enc_type:
@@ -413,7 +413,7 @@ def scan_cluster_security(namespace=None, all_namespaces=False):
 
 def scan_admission_enforcement(namespace=None, all_namespaces=False):
     """Check if admission controls are actually enforcing, not just warning."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     ns_list = []
     if all_namespaces:
@@ -432,17 +432,17 @@ def scan_admission_enforcement(namespace=None, all_namespaces=False):
             audit = labels.get("pod-security.kubernetes.io/audit", "")
 
             if warn and not enforce:
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {ns_name}: PSA set to warn ({warn}) but not enforce "
                     f"-- dangerous pods allowed, only logged [K8S-SEC-071]"
                 )
             elif audit and not enforce:
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  {ns_name}: PSA set to audit ({audit}) but not enforce "
                     f"-- dangerous pods allowed silently [K8S-SEC-071]"
                 )
             elif enforce == "privileged":
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  {ns_name}: PSA enforce=privileged -- effectively no restriction [K8S-SEC-071]"
                 )
             break
@@ -455,7 +455,7 @@ def scan_admission_enforcement(namespace=None, all_namespaces=False):
 
 def scan_oauth_config():
     """Check OpenShift OAuth server configuration for insecure settings."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     oauth = get_single_json("oauth", "cluster")
     if not oauth:
@@ -465,7 +465,7 @@ def scan_oauth_config():
     identity_providers = spec.get("identityProviders", [])
 
     if not identity_providers:
-        findings["HIGH"].append(
+        findings["IMPORTANT"].append(
             "⚠️  OAuth: No identity providers configured -- cluster may allow anonymous or default auth [K8S-SEC-072]"
         )
     else:
@@ -475,12 +475,12 @@ def scan_oauth_config():
             mapping = idp.get("mappingMethod", "claim")
 
             if idp_type == "HTPasswd":
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  OAuth: HTPasswd identity provider '{idp_name}' -- "
                     f"local password file, no federation or MFA [K8S-SEC-072]"
                 )
             if mapping == "add":
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  OAuth: Identity provider '{idp_name}' uses mappingMethod=add "
                     f"-- automatically provisions users on first login [K8S-SEC-072]"
                 )
@@ -488,7 +488,7 @@ def scan_oauth_config():
     token_config = spec.get("tokenConfig", {})
     access_token_max = token_config.get("accessTokenMaxAgeSeconds", 0)
     if access_token_max == 0 or access_token_max > 86400:
-        findings["MEDIUM"].append(
+        findings["MODERATE"].append(
             "⚠️  OAuth: Access token max age is >24h or unlimited -- "
             "stolen tokens remain valid for extended periods [K8S-SEC-072]"
         )
@@ -501,7 +501,7 @@ def scan_oauth_config():
 
 def scan_token_lifetime(namespace=None, all_namespaces=False):
     """Check for legacy long-lived SA tokens that don't expire."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     ns_list = []
     if all_namespaces:
@@ -518,7 +518,7 @@ def scan_token_lifetime(namespace=None, all_namespaces=False):
 
             if secret_type == "kubernetes.io/service-account-token":
                 sa_name = annotations.get("kubernetes.io/service-account.name", "unknown")
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  {ns}/{secret_name}: Legacy non-expiring SA token for '{sa_name}' "
                     f"-- stolen tokens valid indefinitely [K8S-SEC-073]"
                 )

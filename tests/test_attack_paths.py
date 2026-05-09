@@ -72,9 +72,9 @@ class TestBuildAttackPaths:
                 "pod": "pod1",
                 "message": "SENSITIVE HOST PATH /",
             },
-            {"severity": "HIGH", "rule_id": "K8S-SEC-004", "namespace": "ns", "pod": "pod2", "message": "ROOT (UID 0)"},
+            {"severity": "IMPORTANT", "rule_id": "K8S-SEC-004", "namespace": "ns", "pod": "pod2", "message": "ROOT (UID 0)"},
             {
-                "severity": "HIGH",
+                "severity": "IMPORTANT",
                 "rule_id": "K8S-SEC-030",
                 "namespace": "ns",
                 "pod": "pod2",
@@ -83,7 +83,7 @@ class TestBuildAttackPaths:
         ]
         paths = build_attack_paths(findings)
         if len(paths) >= 2:
-            severity_order = {"CRITICAL": 0, "HIGH": 1}
+            severity_order = {"CRITICAL": 0, "IMPORTANT": 1}
             for i in range(len(paths) - 1):
                 assert severity_order.get(paths[i]["risk_score"], 9) <= severity_order.get(
                     paths[i + 1]["risk_score"], 9

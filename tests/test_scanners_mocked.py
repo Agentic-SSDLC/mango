@@ -95,7 +95,7 @@ class TestNetworkScannerMocked:
         total = sum(len(v) for v in findings.values())
         # Both vuln-operator and vuln-workloads lack enforce label, so at least 2 HIGH findings
         assert total >= 2, f"Expected at least 2 PSA findings across namespaces, got {total}"
-        assert len(findings["HIGH"]) >= 2
+        assert len(findings["IMPORTANT"]) >= 2
 
     def test_scc_finds_permissive(self):
         """scan_scc_usage detects multiple permissive SCC types via pods_cache."""
@@ -125,13 +125,13 @@ class TestNetworkScannerMocked:
             },
         ]
         summary, findings, _ = scan_scc_usage(pods_cache=pods_cache)
-        assert len(findings["HIGH"]) >= 1, "Expected HIGH finding for anyuid SCC"
-        assert any("anyuid" in f for f in findings["HIGH"])
-        assert len(findings["MEDIUM"]) >= 1, "Expected MEDIUM finding for hostnetwork SCC"
-        assert any("hostnetwork" in f for f in findings["MEDIUM"])
+        assert len(findings["IMPORTANT"]) >= 1, "Expected HIGH finding for anyuid SCC"
+        assert any("anyuid" in f for f in findings["IMPORTANT"])
+        assert len(findings["MODERATE"]) >= 1, "Expected MEDIUM finding for hostnetwork SCC"
+        assert any("hostnetwork" in f for f in findings["MODERATE"])
         # restricted SCC should NOT appear in any severity
         all_findings_text = " ".join(
-            f for sev_list in [findings["CRITICAL"], findings["HIGH"], findings["MEDIUM"]] for f in sev_list
+            f for sev_list in [findings["CRITICAL"], findings["IMPORTANT"], findings["MODERATE"]] for f in sev_list
         )
         assert "restricted-pod" not in all_findings_text
         assert "SCC" in summary
@@ -153,8 +153,8 @@ class TestNetworkScannerMocked:
         with patch("kubectl_recon.scanners.network.get_json", return_value=mock_policies):
             summary, findings, _ = scan_network_policies(namespace="test")
 
-        assert len(findings["MEDIUM"]) >= 1
-        assert any("default-deny" in f for f in findings["MEDIUM"])
+        assert len(findings["MODERATE"]) >= 1
+        assert any("default-deny" in f for f in findings["MODERATE"])
 
     def test_network_policies_with_default_deny(self):
         """A policy with empty podSelector is treated as default-deny -- no findings."""
@@ -184,7 +184,7 @@ class TestNetworkScannerMocked:
         with patch("kubectl_recon.scanners.network.get_json", return_value=[]):
             summary, findings, _ = scan_network_policies(all_namespaces=True)
 
-        assert any("cluster" in f for f in findings["MEDIUM"])
+        assert any("cluster" in f for f in findings["MODERATE"])
 
     def test_psa_privileged_enforce(self):
         """Namespace with enforce='privileged' triggers MEDIUM finding."""
@@ -200,8 +200,8 @@ class TestNetworkScannerMocked:
         with patch("kubectl_recon.scanners.network.get_single_json", return_value=mock_ns):
             summary, findings, _ = scan_psa_labels(namespace="risky-ns")
 
-        assert len(findings["MEDIUM"]) >= 1
-        assert any("privileged" in f for f in findings["MEDIUM"])
+        assert len(findings["MODERATE"]) >= 1
+        assert any("privileged" in f for f in findings["MODERATE"])
 
     def test_psa_baseline_enforce(self):
         """Namespace with enforce='baseline' triggers LOW finding."""
@@ -242,15 +242,15 @@ class TestRBACScannerMocked:
         from kubectl_recon.scanners.rbac import scan_rbac
 
         _, findings, _ = scan_rbac(namespace="vuln-operator")
-        assert len(findings["HIGH"]) >= 1
-        assert any("Wildcard" in f for f in findings["HIGH"])
+        assert len(findings["IMPORTANT"]) >= 1
+        assert any("Wildcard" in f for f in findings["IMPORTANT"])
 
     def test_rbac_escalation_verbs(self, mock_cluster):
         from kubectl_recon.scanners.rbac import scan_rbac
 
         _, findings, _ = scan_rbac(namespace="vuln-operator")
-        assert len(findings["MEDIUM"]) >= 1
-        assert any("escalat" in f.lower() for f in findings["MEDIUM"])
+        assert len(findings["MODERATE"]) >= 1
+        assert any("escalat" in f.lower() for f in findings["MODERATE"])
 
 
 class TestEventScannerMocked:
@@ -436,7 +436,7 @@ class TestEnhanceMocked:
     def test_enhance_empty_findings(self):
         from kubectl_recon.analysis.enhance import enhance_offline_findings
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         enhanced = enhance_offline_findings(findings)
         assert enhanced == ""
 
@@ -460,7 +460,7 @@ class TestEnhanceMocked:
     def test_check_fail_on_clean(self):
         from kubectl_recon.analysis.enhance import check_fail_on_policy
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         should_fail, msg = check_fail_on_policy("CRITICAL", findings)
         assert not should_fail
         assert msg == ""

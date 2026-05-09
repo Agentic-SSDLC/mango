@@ -28,10 +28,10 @@ class TestEngagementState:
     def test_add_findings_dedup(self):
         eng = EngagementState(path="/tmp/test-engagement")
         eng.start_session(cluster_context={})
-        eng.add_findings({"CRITICAL": ["finding 1", "finding 2"], "HIGH": []})
-        eng.add_findings({"CRITICAL": ["finding 1", "finding 3"], "HIGH": ["finding 4"]})
+        eng.add_findings({"CRITICAL": ["finding 1", "finding 2"], "IMPORTANT": []})
+        eng.add_findings({"CRITICAL": ["finding 1", "finding 3"], "IMPORTANT": ["finding 4"]})
         assert len(eng.findings["CRITICAL"]) == 3
-        assert len(eng.findings["HIGH"]) == 1
+        assert len(eng.findings["IMPORTANT"]) == 1
 
     def test_add_evidence(self):
         eng = EngagementState(path="/tmp/test-engagement")
@@ -54,7 +54,7 @@ class TestEngagementState:
     def test_save_and_load(self, tmp_path):
         eng = EngagementState(path=str(tmp_path / "engagement"))
         eng.start_session(target="vuln-operator", cluster_context={})
-        eng.add_findings({"CRITICAL": ["finding 1"], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []})
+        eng.add_findings({"CRITICAL": ["finding 1"], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []})
         eng.add_evidence([{"action": "test", "status": "CONFIRMED"}])
         eng.record_hypothesis_tested("Test Hypothesis", "CONFIRMED")
         eng.end_session()
@@ -76,13 +76,13 @@ class TestEngagementState:
     def test_multi_session(self, tmp_path):
         eng = EngagementState(path=str(tmp_path / "engagement"))
         eng.start_session(target="session1", cluster_context={})
-        eng.add_findings({"CRITICAL": ["finding 1"], "HIGH": []})
+        eng.add_findings({"CRITICAL": ["finding 1"], "IMPORTANT": []})
         eng.end_session()
         eng.save()
 
         eng2 = EngagementState.load(str(tmp_path / "engagement"))
         eng2.start_session(target="session2", cluster_context={})
-        eng2.add_findings({"CRITICAL": ["finding 2"], "HIGH": ["finding 3"]})
+        eng2.add_findings({"CRITICAL": ["finding 2"], "IMPORTANT": ["finding 3"]})
         eng2.end_session()
         eng2.save()
 
@@ -94,7 +94,7 @@ class TestEngagementState:
     def test_summary(self):
         eng = EngagementState(path="/tmp/test-engagement")
         eng.start_session(target="test", cluster_context={})
-        eng.add_findings({"CRITICAL": ["f1"], "HIGH": ["f2", "f3"]})
+        eng.add_findings({"CRITICAL": ["f1"], "IMPORTANT": ["f2", "f3"]})
         eng.add_evidence([{"status": "CONFIRMED"}, {"status": "POTENTIAL"}])
 
         s = eng.summary()

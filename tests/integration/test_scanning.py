@@ -17,7 +17,7 @@ class TestPodScanning:
         summary, findings, warning = scan_pod_security(namespace=namespace)
         assert isinstance(findings, dict)
         assert "CRITICAL" in findings
-        assert "HIGH" in findings
+        assert "IMPORTANT" in findings
 
     def test_scan_logs(self, namespace):
         from kubectl_recon.scanners.logs import scan_logs

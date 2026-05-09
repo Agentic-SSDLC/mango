@@ -33,7 +33,7 @@ class TestGenerateHypotheses:
         assert "Exposed Pod to Cluster Compromise" in names
 
     def test_rbac_self_escalation(self):
-        findings = [{"rule_id": "K8S-SEC-033", "severity": "HIGH", "namespace": "ns", "pod": "p"}]
+        findings = [{"rule_id": "K8S-SEC-033", "severity": "IMPORTANT", "namespace": "ns", "pod": "p"}]
         result = generate_hypotheses(findings)
         names = [h["name"] for h in result]
         assert "RBAC Self-Escalation to Cluster Admin" in names
@@ -57,22 +57,22 @@ class TestGenerateHypotheses:
         assert "Network Sniffing via Host Network" in names
 
     def test_config_injection(self):
-        findings = [{"rule_id": "K8S-SEC-045", "severity": "HIGH", "namespace": "ns", "pod": "p"}]
+        findings = [{"rule_id": "K8S-SEC-045", "severity": "IMPORTANT", "namespace": "ns", "pod": "p"}]
         result = generate_hypotheses(findings)
         names = [h["name"] for h in result]
         assert "Operator Config Injection" in names
 
     def test_secret_exfiltration(self):
         findings = [
-            {"rule_id": "K8S-SEC-030", "severity": "HIGH", "namespace": "ns", "pod": "p"},
-            {"rule_id": "K8S-SEC-011", "severity": "MEDIUM", "namespace": "ns", "pod": "p"},
+            {"rule_id": "K8S-SEC-030", "severity": "IMPORTANT", "namespace": "ns", "pod": "p"},
+            {"rule_id": "K8S-SEC-011", "severity": "MODERATE", "namespace": "ns", "pod": "p"},
         ]
         result = generate_hypotheses(findings)
         names = [h["name"] for h in result]
         assert "Secret Exfiltration via Egress" in names
 
     def test_supply_chain(self):
-        findings = [{"rule_id": "K8S-SEC-019", "severity": "MEDIUM", "namespace": "ns", "pod": "p"}]
+        findings = [{"rule_id": "K8S-SEC-019", "severity": "MODERATE", "namespace": "ns", "pod": "p"}]
         operator_info = {"operator_name": "test-op", "namespace": "ns"}
         result = generate_hypotheses(findings, operator_info=operator_info)
         names = [h["name"] for h in result]
@@ -82,8 +82,8 @@ class TestGenerateHypotheses:
         findings = [
             {"rule_id": "K8S-SEC-001", "severity": "CRITICAL", "namespace": "ns", "pod": "p"},
             {"rule_id": "K8S-SEC-006", "severity": "CRITICAL", "namespace": "ns", "pod": "p"},
-            {"rule_id": "K8S-SEC-033", "severity": "HIGH", "namespace": "ns", "pod": "p"},
-            {"rule_id": "K8S-SEC-045", "severity": "HIGH", "namespace": "ns", "pod": "p"},
+            {"rule_id": "K8S-SEC-033", "severity": "IMPORTANT", "namespace": "ns", "pod": "p"},
+            {"rule_id": "K8S-SEC-045", "severity": "IMPORTANT", "namespace": "ns", "pod": "p"},
         ]
         result = generate_hypotheses(findings)
         priorities = [h["priority"] for h in result]
@@ -125,7 +125,7 @@ class TestFormatHypotheses:
                 "id": "H-002",
                 "name": "Test2",
                 "description": "d",
-                "realistic_impact": "HIGH",
+                "realistic_impact": "IMPORTANT",
                 "test_actions": ["Action 1"],
                 "priority": 2,
                 "triggered_by": [],
@@ -134,7 +134,7 @@ class TestFormatHypotheses:
                 "id": "H-003",
                 "name": "Test3",
                 "description": "d",
-                "realistic_impact": "HIGH",
+                "realistic_impact": "IMPORTANT",
                 "test_actions": ["Action 1"],
                 "priority": 3,
                 "triggered_by": [],

@@ -12,7 +12,7 @@ class TestConstants:
         assert all(p.isdigit() for p in parts)
 
     def test_severity_order(self):
-        assert SEVERITY_ORDER == ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+        assert SEVERITY_ORDER == ["LOW", "MODERATE", "IMPORTANT", "CRITICAL"]
 
     def test_dangerous_capabilities_not_empty(self):
         assert len(DANGEROUS_CAPABILITIES) > 5

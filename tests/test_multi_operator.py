@@ -36,7 +36,7 @@ class TestCrossOperatorRisks:
                 "namespace": "ns-a",
                 "sa": ["sa-a"],
                 "crds": [],
-                "blast_radius": "HIGH",
+                "blast_radius": "IMPORTANT",
                 "all_namespaces": ["ns-a", "shared-ns"],
             },
             {
@@ -44,16 +44,16 @@ class TestCrossOperatorRisks:
                 "namespace": "ns-b",
                 "sa": ["sa-b"],
                 "crds": [],
-                "blast_radius": "HIGH",
+                "blast_radius": "IMPORTANT",
                 "all_namespaces": ["ns-b", "shared-ns"],
             },
         ]
         namespace_map = {"ns-a": ["op-a"], "ns-b": ["op-b"], "shared-ns": ["op-a", "op-b"]}
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
         _find_cross_operator_risks(profiles, namespace_map, findings)
-        assert len(findings["MEDIUM"]) >= 1
-        assert any("shared-ns" in f and "Shared" in f for f in findings["MEDIUM"])
+        assert len(findings["MODERATE"]) >= 1
+        assert any("shared-ns" in f and "Shared" in f for f in findings["MODERATE"])
 
     def test_multiple_cluster_admins(self):
         from kubectl_recon.scanners.multi_operator import _find_cross_operator_risks
@@ -77,11 +77,11 @@ class TestCrossOperatorRisks:
             },
         ]
         namespace_map = {"ns-a": ["op-a"], "ns-b": ["op-b"]}
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
         _find_cross_operator_risks(profiles, namespace_map, findings)
-        assert len(findings["HIGH"]) >= 1
-        assert any("Multiple operators" in f for f in findings["HIGH"])
+        assert len(findings["IMPORTANT"]) >= 1
+        assert any("Multiple operators" in f for f in findings["IMPORTANT"])
 
 
 class TestFormatReport:
@@ -100,8 +100,8 @@ class TestFormatReport:
         ]
         findings = {
             "CRITICAL": ["🚨 Cross-operator: op-a can CREATE CRs for op-b"],
-            "HIGH": [],
-            "MEDIUM": [],
+            "IMPORTANT": [],
+            "MODERATE": [],
             "LOW": [],
             "INFO": [],
         }

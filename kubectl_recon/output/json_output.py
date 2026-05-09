@@ -9,6 +9,7 @@ from kubectl_recon.analysis.attack_paths import build_attack_paths
 from kubectl_recon.analysis.verify import verify_findings
 from kubectl_recon.compliance import COMPLIANCE_MAP, get_compliance_context
 from kubectl_recon.constants import SARIF_RULE_NAMES
+from kubectl_recon.exploitability import EXPLOITABILITY_MAP
 from kubectl_recon.output.classify import classify_finding, parse_finding_location
 
 
@@ -48,6 +49,8 @@ def convert_to_json(pod_security_findings, log_summary, namespace_info, scan_met
                         entry["compliance_details"] = [
                             c for c in controls if c["title"] not in seen and not seen.add(c["title"])
                         ]
+                if rule_id in EXPLOITABILITY_MAP:
+                    entry["exploitability"] = EXPLOITABILITY_MAP[rule_id]
                 findings.append(entry)
 
     if log_summary:

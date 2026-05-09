@@ -282,7 +282,7 @@ def scan_network_policies(
     if scc_warning:
         warnings.append(scc_warning)
 
-    all_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    all_findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     for extra in [netpol_findings, psa_findings, scc_findings]:
         for sev in all_findings:
             all_findings[sev].extend(extra.get(sev, []))
@@ -463,7 +463,7 @@ def full_scan(
 
     # Policy checks
     critical_fail, critical_msg = check_fail_on_policy("CRITICAL", pod_findings, log_summary)
-    high_fail, high_msg = check_fail_on_policy("HIGH", pod_findings, log_summary)
+    high_fail, high_msg = check_fail_on_policy("IMPORTANT", pod_findings, log_summary)
 
     data = {
         "pod_security": {
@@ -579,7 +579,7 @@ def analyze(
         scan_namespaces = [namespace or "default"]
 
     # Run all scans across target namespaces
-    all_pod_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    all_pod_findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     all_log_exposures = []
     event_summary = ""
 
@@ -808,7 +808,7 @@ def scan_operator(
     metadata["scope"] = f"operator: {operator_name}"
     metadata["operator_namespaces"] = operator_info["all_namespaces"]
 
-    all_pod_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    all_pod_findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     all_log_exposures = []
 
     for ns in operator_info["all_namespaces"]:

@@ -30,16 +30,16 @@ PURPOSE_KEYWORDS = {
 }
 
 DATA_SENSITIVITY_MAP = {
-    "database": ("HIGH", "Compromise gives access to application databases and stored credentials"),
-    "messaging": ("HIGH", "Compromise enables message interception and injection across services"),
+    "database": ("IMPORTANT", "Compromise gives access to application databases and stored credentials"),
+    "messaging": ("IMPORTANT", "Compromise enables message interception and injection across services"),
     "certificate": ("CRITICAL", "Compromise enables MitM on all TLS-protected internal traffic"),
-    "monitoring": ("MEDIUM", "Compromise enables reconnaissance of all workloads and infrastructure metrics"),
-    "logging": ("MEDIUM", "Compromise exposes application logs potentially containing sensitive data"),
-    "storage": ("HIGH", "Compromise gives access to persistent data across applications"),
-    "networking": ("HIGH", "Compromise enables traffic interception and routing manipulation"),
+    "monitoring": ("MODERATE", "Compromise enables reconnaissance of all workloads and infrastructure metrics"),
+    "logging": ("MODERATE", "Compromise exposes application logs potentially containing sensitive data"),
+    "storage": ("IMPORTANT", "Compromise gives access to persistent data across applications"),
+    "networking": ("IMPORTANT", "Compromise enables traffic interception and routing manipulation"),
     "security": ("CRITICAL", "Compromise undermines authentication/authorization for the entire cluster"),
-    "ci_cd": ("HIGH", "Compromise enables supply chain attacks through pipeline manipulation"),
-    "virtualization": ("HIGH", "Compromise gives access to virtual machine workloads and their data"),
+    "ci_cd": ("IMPORTANT", "Compromise enables supply chain attacks through pipeline manipulation"),
+    "virtualization": ("IMPORTANT", "Compromise gives access to virtual machine workloads and their data"),
 }
 
 
@@ -161,12 +161,12 @@ def build_operator_profile(operator_info, csv_data=None, crd_field_descriptions=
     if best_category:
         profile["inferred_category"] = best_category
         profile["inferred_purpose"] = best_category.replace("_", "/").title()
-        sensitivity, impact = DATA_SENSITIVITY_MAP.get(best_category, ("MEDIUM", ""))
+        sensitivity, impact = DATA_SENSITIVITY_MAP.get(best_category, ("MODERATE", ""))
         profile["data_sensitivity"] = sensitivity
         profile["business_impact"] = impact
     else:
         profile["inferred_purpose"] = "General workload management"
-        profile["data_sensitivity"] = "MEDIUM"
+        profile["data_sensitivity"] = "MODERATE"
         profile["business_impact"] = "Compromise gives attacker control over operator-managed workloads"
 
     if crd_field_descriptions:
@@ -354,7 +354,7 @@ def map_operator_rbac(service_accounts, operator_namespace):
                                     "resource": res,
                                     "verbs": verbs,
                                     "scope": "cluster-wide",
-                                    "severity": "HIGH",
+                                    "severity": "IMPORTANT",
                                     "reason": "RBAC manipulation",
                                 }
                             )
@@ -364,7 +364,7 @@ def map_operator_rbac(service_accounts, operator_namespace):
                                     "resource": res,
                                     "verbs": verbs,
                                     "scope": "cluster-wide",
-                                    "severity": "HIGH",
+                                    "severity": "IMPORTANT",
                                     "reason": "Cluster-wide secret read access",
                                 }
                             )
@@ -374,7 +374,7 @@ def map_operator_rbac(service_accounts, operator_namespace):
                                     "resource": res,
                                     "verbs": verbs,
                                     "scope": "cluster-wide",
-                                    "severity": "HIGH",
+                                    "severity": "IMPORTANT",
                                     "reason": "Pod exec/attach access",
                                 }
                             )
@@ -513,7 +513,7 @@ def assess_blast_radius(rbac, crds, webhooks, operand_namespaces):
     """Rate the operator's blast radius."""
     dangerous = rbac.get("dangerous_permissions", [])
     has_critical = any(d["severity"] == "CRITICAL" for d in dangerous)
-    has_high = any(d["severity"] == "HIGH" for d in dangerous)
+    has_high = any(d["severity"] == "IMPORTANT" for d in dangerous)
     cluster_scoped_crds = [c for c in crds if c.get("scope") == "Cluster"]
     has_webhooks = len(webhooks.get("validating", []) + webhooks.get("mutating", [])) > 0
     ns_count = len(operand_namespaces)
@@ -521,15 +521,15 @@ def assess_blast_radius(rbac, crds, webhooks, operand_namespaces):
     if has_critical or (has_high and cluster_scoped_crds) or (has_high and has_webhooks):
         return "CRITICAL"
     elif has_high or ns_count > 3 or cluster_scoped_crds:
-        return "HIGH"
+        return "IMPORTANT"
     elif ns_count > 1:
-        return "MEDIUM"
+        return "MODERATE"
     return "LOW"
 
 
 def generate_operator_findings(operator_info):
     """Convert operator analysis into the standard findings dict format."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     ns = operator_info.get("namespace", "unknown")
     dep = operator_info.get("deployment", "unknown")
     op_id = f"{ns}/{dep}"
@@ -545,29 +545,29 @@ def generate_operator_findings(operator_info):
         elif res.lower() in ("clusterrolebindings", "clusterroles") and any(
             v in perm["verbs"] for v in ["create", "patch", "update"]
         ):
-            findings["HIGH"].append(f"⚠️  {op_id}: Operator SA can modify ClusterRoleBindings - RBAC manipulation risk")
+            findings["IMPORTANT"].append(f"⚠️  {op_id}: Operator SA can modify ClusterRoleBindings - RBAC manipulation risk")
         elif perm["severity"] == "CRITICAL":
             findings["CRITICAL"].append(f"🚨 {op_id}: Operator SA has {reason} on {res} ({verbs}) {scope}")
-        elif perm["severity"] == "HIGH":
-            findings["HIGH"].append(f"⚠️  {op_id}: Operator SA has {reason} on {res} ({verbs}) {scope}")
+        elif perm["severity"] == "IMPORTANT":
+            findings["IMPORTANT"].append(f"⚠️  {op_id}: Operator SA has {reason} on {res} ({verbs}) {scope}")
 
     for crd in operator_info.get("crds_owned", []):
         if crd.get("scope") == "Cluster":
-            findings["MEDIUM"].append(f"⚠️  {op_id}: Manages cluster-scoped CRD '{crd['name']}' - Cluster-wide impact")
+            findings["MODERATE"].append(f"⚠️  {op_id}: Manages cluster-scoped CRD '{crd['name']}' - Cluster-wide impact")
 
     for drift in operator_info.get("rbac_drift", [])[:10]:
-        findings["HIGH"].append(
+        findings["IMPORTANT"].append(
             f"⚠️  {op_id}: RBAC drift - Undeclared permission: {drift['verb']} {drift['resource']} (not in CSV)"
         )
 
     sub = operator_info.get("supply_chain", {})
     if sub.get("install_plan_approval") == "Automatic":
-        findings["MEDIUM"].append(f"⚠️  {op_id}: OLM InstallPlan approval is Automatic - Untrusted upgrades auto-deploy")
+        findings["MODERATE"].append(f"⚠️  {op_id}: OLM InstallPlan approval is Automatic - Untrusted upgrades auto-deploy")
 
     avail = operator_info.get("availability", {})
     if avail:
         if avail.get("replicas", 1) <= 1:
-            findings["MEDIUM"].append(
+            findings["MODERATE"].append(
                 f"⚠️  {op_id}: Operator has {avail.get('replicas', 1)} replica - Single point of failure (DoS risk)"
             )
         if not avail.get("has_pdb"):
@@ -575,7 +575,7 @@ def generate_operator_findings(operator_info):
                 f"ℹ️  {op_id}: No PodDisruptionBudget - Operator can be evicted during node maintenance"
             )
         if not avail.get("has_resource_limits"):
-            findings["MEDIUM"].append(f"⚠️  {op_id}: Operator pod has no resource limits - Resource starvation DoS risk")
+            findings["MODERATE"].append(f"⚠️  {op_id}: Operator pod has no resource limits - Resource starvation DoS risk")
         if not avail.get("has_liveness_probe"):
             findings["LOW"].append(
                 f"ℹ️  {op_id}: Operator has no liveness probe - Cluster cannot detect and restart unhealthy operator"

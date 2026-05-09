@@ -32,7 +32,7 @@ class TestPrivescActiveRecon:
         from kubectl_recon.scanners.active import run_active_recon
 
         _, findings, _ = run_active_recon(namespace="vuln-operator")
-        high_findings = " ".join(findings.get("HIGH", []))
+        high_findings = " ".join(findings.get("IMPORTANT", []))
         assert "credential" in high_findings.lower() or "environment variable" in high_findings.lower()
 
 
@@ -163,7 +163,7 @@ class TestPrivescEdgeCases:
 
         with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
             _, findings, _ = run_active_recon(namespace="vuln-operator")
-        high = " ".join(findings.get("HIGH", []))
+        high = " ".join(findings.get("IMPORTANT", []))
         assert "SUID" in high and "find" in high
 
     def test_writable_passwd_critical(self, mock_cluster):
@@ -199,7 +199,7 @@ class TestPrivescEdgeCases:
 
         with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
             _, findings, _ = run_active_recon(namespace="vuln-operator")
-        high = " ".join(findings.get("HIGH", []))
+        high = " ".join(findings.get("IMPORTANT", []))
         assert "Writable" in high and "cron" in high
 
     def test_runtime_socket_critical(self, mock_cluster):
@@ -253,7 +253,7 @@ class TestPrivescEdgeCases:
 
         with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
             _, findings, _ = run_active_recon(namespace="vuln-operator")
-        high = " ".join(findings.get("HIGH", []))
+        high = " ".join(findings.get("IMPORTANT", []))
         assert "Seccomp disabled" in high or "mode 0" in high
 
     def test_hostpid_confirmed_by_proc_count(self, mock_cluster):
@@ -361,7 +361,7 @@ class TestPrivescEdgeCases:
 
         with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
             _, findings, _ = run_active_recon(namespace="vuln-operator")
-        high = " ".join(findings.get("HIGH", []))
+        high = " ".join(findings.get("IMPORTANT", []))
         assert "nosuid" in high.lower() or "SUID binary planting" in high
 
     def test_hostnetwork_confirmed_by_tcp_count(self, mock_cluster):
@@ -379,7 +379,7 @@ class TestPrivescEdgeCases:
 
         with patch("kubectl_recon.scanners.active._exec_in_pod", side_effect=custom_exec):
             _, findings, _ = run_active_recon(namespace="vuln-operator")
-        high = " ".join(findings.get("HIGH", []))
+        high = " ".join(findings.get("IMPORTANT", []))
         assert "TCP connections" in high or "hostNetwork" in high
 
 

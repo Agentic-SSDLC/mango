@@ -86,7 +86,7 @@ def _has_custom_bindings(sa_name, namespace):
 
 def scan_sa_isolation_matrix(target_ns, tenant_namespaces):
     """Test cross-namespace resource access for every SA in each tenant namespace."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     all_ns = [target_ns] + tenant_namespaces
     matrix = {}
@@ -128,7 +128,7 @@ def scan_sa_isolation_matrix(target_ns, tenant_namespaces):
                         f"— can access: {', '.join(accessible)} [K8S-SEC-084]"
                     )
                 else:
-                    findings["HIGH"].append(
+                    findings["IMPORTANT"].append(
                         f"⚠️  {src_ns}/{sa_name}: Cross-tenant resource access to {dst_ns} "
                         f"— can access: {', '.join(accessible)} [K8S-SEC-084]"
                     )
@@ -177,7 +177,7 @@ def _format_isolation_matrix(matrix, all_ns):
 
 def scan_webhook_tenant_scope(tenant_namespaces):
     """Check if webhooks from tenant namespaces apply cluster-wide."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     tenant_set = set(tenant_namespaces)
 
@@ -208,7 +208,7 @@ def scan_webhook_tenant_scope(tenant_namespaces):
                         f"— can mutate pods in all namespaces [K8S-SEC-087]"
                     )
                 else:
-                    findings["HIGH"].append(
+                    findings["IMPORTANT"].append(
                         f"⚠️  {svc_ns}: {severity_label}Webhook '{hook_name}' has cluster-wide tenant scope "
                         f"— can block deployments in all namespaces [K8S-SEC-087]"
                     )
@@ -224,12 +224,12 @@ def scan_webhook_tenant_scope(tenant_namespaces):
 
 def scan_resource_quotas(tenant_namespaces):
     """Check ResourceQuota and LimitRange for each tenant namespace."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     for ns in tenant_namespaces:
         quotas = get_json("resourcequotas", namespace=ns)
         if not quotas:
-            findings["MEDIUM"].append(
+            findings["MODERATE"].append(
                 f"⚠️  {ns}: No ResourceQuota configured — resource exhaustion possible [K8S-SEC-088]"
             )
         else:
@@ -261,7 +261,7 @@ def scan_resource_quotas(tenant_namespaces):
 
 def scan_node_scheduling_isolation(tenant_namespaces):
     """Check if tenant pods have node scheduling constraints."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     for ns in tenant_namespaces:
         pods = get_json("pods", namespace=ns)
@@ -276,7 +276,7 @@ def scan_node_scheduling_isolation(tenant_namespaces):
                 break
 
         if not has_constraints and pods:
-            findings["MEDIUM"].append(
+            findings["MODERATE"].append(
                 f"⚠️  {ns}: No node scheduling isolation — pods have no nodeSelector or nodeAffinity "
                 f"constraints and may co-schedule with other tenants [K8S-SEC-090]"
             )
@@ -292,14 +292,14 @@ def scan_node_scheduling_isolation(tenant_namespaces):
 
 def scan_data_plane_isolation(tenant_namespaces):
     """Check NetworkPolicy default-deny and cross-tenant allow rules per namespace."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     tenant_set = set(tenant_namespaces)
 
     for ns in tenant_namespaces:
         policies = get_json("networkpolicies", namespace=ns)
 
         if not policies:
-            findings["HIGH"].append(
+            findings["IMPORTANT"].append(
                 f"⚠️  {ns}: No default-deny NetworkPolicy for tenant — "
                 f"all namespaces can reach this tenant's pods [K8S-SEC-093]"
             )
@@ -315,7 +315,7 @@ def scan_data_plane_isolation(tenant_namespaces):
                     break
 
         if not has_default_deny:
-            findings["HIGH"].append(
+            findings["IMPORTANT"].append(
                 f"⚠️  {ns}: No default-deny NetworkPolicy for tenant — "
                 f"pods without matching policies have unrestricted ingress [K8S-SEC-093]"
             )
@@ -328,7 +328,7 @@ def scan_data_plane_isolation(tenant_namespaces):
                         continue
                     match_labels = ns_selector.get("matchLabels", {})
                     if not match_labels:
-                        findings["MEDIUM"].append(
+                        findings["MODERATE"].append(
                             f"⚠️  {ns}: NetworkPolicy allows cross-tenant network traffic "
                             f"from all namespaces (empty namespaceSelector) [K8S-SEC-094]"
                         )
@@ -344,7 +344,7 @@ def scan_data_plane_isolation(tenant_namespaces):
 
 def scan_cross_namespace_references(tenant_namespaces):
     """Scan Ingresses for cross-namespace references and dangerous annotations."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     tenant_set = set(tenant_namespaces)
 
     for ns in tenant_namespaces:
@@ -355,7 +355,7 @@ def scan_cross_namespace_references(tenant_namespaces):
 
             for ann_key in DANGEROUS_ANNOTATIONS:
                 if ann_key in annotations:
-                    findings["HIGH"].append(
+                    findings["IMPORTANT"].append(
                         f"⚠️  {ns}/{ing_name}: Ingress annotation interference — "
                         f"uses {ann_key} which can affect other tenants sharing the IngressController [K8S-SEC-092]"
                     )
@@ -378,7 +378,7 @@ def scan_cross_namespace_references(tenant_namespaces):
                     if len(parts) >= 3:
                         ref_ns = parts[1]
                         if ref_ns in tenant_set and ref_ns != ns:
-                            findings["HIGH"].append(
+                            findings["IMPORTANT"].append(
                                 f"⚠️  {ns}/{svc_name}: Cross-namespace CRD reference — "
                                 f"ExternalName service points to {external} in tenant {ref_ns} [K8S-SEC-091]"
                             )
@@ -394,7 +394,7 @@ def scan_cross_namespace_references(tenant_namespaces):
 
 def scan_tenant_isolation(namespace, tenant_namespaces=None, all_namespaces=False):
     """Run all passive multi-tenancy isolation checks."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     target_ns = namespace or "default"
 
     explicit_list = None
@@ -443,7 +443,7 @@ def scan_tenant_isolation(namespace, tenant_namespaces=None, all_namespaces=Fals
 
 def run_simulated_attacker_tenant(target_ns, tenant_ns=None, image=None, timeout=120, dry_run=False):
     """Deploy a recon pod in a separate namespace to test isolation from a real tenant perspective."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     image = image or DEFAULT_RECON_IMAGE
     created_ns = False
     pod_name = f"tenant-recon-{random.randint(10000, 99999)}"
@@ -546,7 +546,7 @@ def run_simulated_attacker_tenant(target_ns, tenant_ns=None, image=None, timeout
             timeout=10,
         )
         if rc == 0 and out and '"items"' in out:
-            findings["HIGH"].append(
+            findings["IMPORTANT"].append(
                 f"⚠️  {attacker_ns}: Tenant API access — can list pods in {target_ns} "
                 f"using default SA [K8S-SEC-086]"
             )
@@ -559,7 +559,7 @@ def run_simulated_attacker_tenant(target_ns, tenant_ns=None, image=None, timeout
             timeout=10,
         )
         if rc == 0 and out and '"items"' in out:
-            findings["HIGH"].append(
+            findings["IMPORTANT"].append(
                 f"⚠️  {attacker_ns}: Tenant API access — can list configmaps in {target_ns} "
                 f"using default SA [K8S-SEC-086]"
             )
@@ -575,7 +575,7 @@ def run_simulated_attacker_tenant(target_ns, tenant_ns=None, image=None, timeout
                 timeout=5,
             )
             if rc == 0 and out and out != "000":
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {attacker_ns}: Tenant network reach — can reach "
                     f"{target_ns}/{svc_name}:{port} (HTTP {out}) [K8S-SEC-085]"
                 )
@@ -597,7 +597,7 @@ def run_simulated_attacker_tenant(target_ns, tenant_ns=None, image=None, timeout
             if rc2 == 0 and out2 and "address" in out2.lower():
                 dns_services.append(svc["name"])
         if dns_services:
-            findings["MEDIUM"].append(
+            findings["MODERATE"].append(
                 f"⚠️  {attacker_ns}: Tenant network reach — DNS resolves {len(dns_services)} "
                 f"service(s) in {target_ns}: {', '.join(dns_services)} [K8S-SEC-085]"
             )

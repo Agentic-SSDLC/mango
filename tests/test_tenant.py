@@ -33,7 +33,7 @@ class TestSAIsolationMatrix:
         summary, findings, error = scan_sa_isolation_matrix("team-alpha", ["team-beta"])
         assert isinstance(summary, str)
         assert isinstance(findings, dict)
-        assert all(sev in findings for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"])
+        assert all(sev in findings for sev in ["CRITICAL", "IMPORTANT", "MODERATE", "LOW", "INFO"])
         assert error is None
 
 
@@ -75,7 +75,7 @@ class TestResourceQuotas:
         from kubectl_recon.scanners.tenant import scan_resource_quotas
 
         _, findings, _ = scan_resource_quotas(["team-beta"])
-        medium = " ".join(findings.get("MEDIUM", []))
+        medium = " ".join(findings.get("MODERATE", []))
         assert "K8S-SEC-088" not in medium
 
     def test_detects_missing_limit_range(self, mock_cluster):
@@ -114,7 +114,7 @@ class TestDataPlaneIsolation:
         from kubectl_recon.scanners.tenant import scan_data_plane_isolation
 
         _, findings, _ = scan_data_plane_isolation(["team-beta"])
-        high = " ".join(findings.get("HIGH", []))
+        high = " ".join(findings.get("IMPORTANT", []))
         assert "K8S-SEC-093" not in high
 
 
