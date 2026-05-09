@@ -177,235 +177,114 @@ Also implemented: live persistence testing (creates/cleans test CRB and webhook 
 
 ---
 
-## Next: Adoption & Polish
+## Roadmap: Pentester Priorities
 
-### Finding Lifecycle & Acknowledgement
+### 1. Managed Control Plane Attacks
 
-**Impact: HIGH — makes repeat assessments practical**
+**Impact: CRITICAL — #1 pentest gap, kube-bench can't run on ROSA/ARO**
 
-- `.recon-ignore` file for acknowledged findings with tracker references and expiry dates
-- `--fail-on` only triggers on new unacknowledged findings (currently triggers on all)
-- Finding deduplication across runs — same finding reported differently across namespaces counted once
+On managed clusters, the attack surface shifts from "compromise the node" to "abuse the managed service configuration." All API-queryable without node access.
 
-### Container Privilege Escalation Scanning -- IMPLEMENTED
+**Control plane config checks:**
+- API server audit logging, encryption at rest, public accessibility
+- OAuth provider config (insecure providers, token lifetimes, console/OAuth exposure)
+- Ingress controller TLS, proxy/egress restrictions
 
-**linPEAS-style checks from inside the cluster**
+**Managed service attack scenarios (auth_can_i on operator/workload SAs):**
+- OAuth client injection (harvest user tokens)
+- MachineConfig tampering (SSH keys/cron on nodes at reboot)
+- ClusterVersion/channel manipulation (supply chain via managed updates)
+- Alertmanager suppression (hide ongoing compromise)
+- Ingress controller abuse (MitM via wildcard certs)
+- Image registry redirect (supply chain via insecure registries)
+- Monitoring injection (credential scraping via PrometheusRule/ServiceMonitor)
 
-Privesc checks run inside TARGET pods (operator, workloads) via exec, not the recon pod:
-- SUID/SGID binary scan with GTFOBins cross-reference (K8S-SEC-060)
-- Effective capabilities decoded from /proc/self/status bitmask (K8S-SEC-061)
-- Writable sensitive paths: cron, sudoers, SSH, systemd (K8S-SEC-062)
-- Container runtime socket detection: Docker, CRI-O, containerd (K8S-SEC-063)
-- Kernel version reporting for CVE lookup
-- Credential environment variable exposure
+**Control plane node isolation:**
+- Workloads on master nodes, master tolerations, active scheduling test
+- On managed clusters this should be impossible — finding it is critical
 
-**Not yet implemented:**
-- Dynamic CVE correlation via OSV.dev API (future — query kernel/runtime version for known escape CVEs)
+**Cloud identity:**
+- ROSA STS role trust analysis, ARO managed identity scope, OIDC trust validation
 
-### HTML/PDF Report Output
+### 2. External Attack Surface Intelligence
+
+**Impact: HIGH — feeds external testing tools, prevents noisy scanning**
+
+Gather intelligence from inside the cluster for targeted external testing. Don't replicate Nmap/Nuclei — make them surgical.
+
+**New data:** API server accessibility, node external IPs, LB external IPs, TLS cert SANs, OAuth metadata, console URL, registry exposure, metrics endpoint exposure.
+
+**Scope-aware:** namespace/operator scope shows only in-scope exposure. `-A` or `--external-surface` shows cluster-wide.
+
+**Output formats:** hostname list (Nuclei/ffuf), IP:port (nmap), URL list (Burp), technology-specific unauthenticated endpoint lists.
+
+### 3. Additional Security Checks
+
+**Impact: HIGH — OWASP K8s Top 10 / CIS gaps**
+
+- Admission controller enforcement (are PSA/webhooks actually enforcing?)
+- Impersonation permission analysis (specific `impersonate` verb)
+- Secret encryption at rest validation
+- World-writable files in target containers
+- Sudo/sudoers configuration inside target pods
+
+### 5. HTML/PDF Report Output
 
 **Impact: HIGH — client deliverable quality**
 
-- `--format html` produces a polished, self-contained HTML report with CSS styling
-- Optional PDF generation via weasyprint or similar
-- Collapsible sections for detailed findings
-- Embedded Mermaid diagram rendering
+- `--format html` with CSS styling, collapsible sections, embedded Mermaid diagrams
+- Optional PDF via weasyprint
 - Print-friendly layout for client deliverables
 
-### Packaging & Distribution
+### 6. Additional Compliance Frameworks
 
-**Impact: HIGH — adoption**
+**Impact: HIGH — required for audit deliverables**
 
-- PyPI package (`pip install kubectl-recon`)
-- Containerized version for CI/CD (`podman run kubectl-recon`)
-- oc plugin registry submission
-- Versioned releases with changelogs
+PCI-DSS, HIPAA, SOC2 control mappings added to existing `COMPLIANCE_MAP`. No new code — just data entries alongside NIST/FedRAMP/CIS/NSA-CISA.
 
-### JIRA Integration
+### 7. JIRA Integration
 
 **Impact: HIGH — required for audit workflow**
 
-- Add progress comments to an existing JIRA issue during/after scan
-- Attach report files (markdown, JSON, SARIF) to the issue
-- `--jira-issue KEY-123` flag to target a specific issue
-- Configurable via `.kubectl-recon.yaml`: JIRA URL, auth token
+- Comment progress and attach reports to existing JIRA issue
+- `--jira-issue KEY-123` flag, configurable in `.kubectl-recon.yaml`
 
-### Image CVE Scanning (Clair/Trivy)
+### 8. Finding Lifecycle
 
-**Impact: MEDIUM — fills the CVE gap**
+**Impact: MEDIUM — repeat assessments**
 
-- Auto-detect available scanner: Clair (`clairctl`) preferred for OpenShift/Quay environments, Trivy as fallback
-- `--cve-scan` flag to enable, `--cve-scanner clair|trivy|auto` to override
-- Include CVE summary in report (critical/high counts, not full scanner output)
-- Flag images with known container escape CVEs (highest value — Dirty Pipe, runc, CRI-O)
-- Clair is natural fit for Red Hat ecosystem (ships with Quay); Trivy works anywhere
+- `.recon-ignore` for acknowledged findings with tracker refs and expiry
+- `--fail-on` only triggers on new unacknowledged findings
+- Finding deduplication across namespaces
 
-### Config File Profiles
+### 9. Granular Check Selection
 
-**Impact: MEDIUM — power user UX**
+**Impact: MEDIUM — power user control**
 
-Extend `.kubectl-recon.yaml` to support scan presets:
-```yaml
-profiles:
-  quick:
-    checks: [recon]
-    offline_only: true
-    target_brief: true
-  segmentation:
-    checks: [network, active]
-    active_recon: true
-  full:
-    verify: true
-    attack_paths: true
-    target_brief: true
-defaults:
-  parallel_workers: 20
-  format: all
-```
-Use with: `oc recon --profile segmentation -n production`
+- `--active-checks privesc,network,dns,ports` for active recon categories
+- Config file profiles (`--profile segmentation`)
+- Advanced active recon: mTLS enforcement, etcd probing, `--recon-namespace`
 
-### Interactive Mode / REPL
+### 10. Safe Privesc Demonstration
 
-**Impact: MEDIUM — power user workflow**
+**Impact: MEDIUM — proves vectors exploitable, not just present**
 
-- `--interactive` mode for running checks one at a time
-- See results immediately, decide what to probe next
-- Tab completion for check names, namespaces, operators
-- History across sessions
+- Demonstrate `ss` vs declared containerPorts, capability decode vs pod spec
+- Writable path file creation test (create + delete)
+- Destructive demos stay as guidance only
 
 ---
 
 ## Lower Priority
 
-### Custom Rules & Policy Engine
-- `.recon-policy.yaml` for organization-specific checks
-- OPA/Rego integration for complex policy logic
+- Image CVE scanning via Clair/Trivy (other tools cover this, but useful for point-in-time snapshot with dynamic kernel CVE correlation via OSV.dev)
+- Packaging & distribution (PyPI, container, oc plugin registry)
+- Interactive mode / REPL
+- Real-time notifications (Slack/Teams webhook)
+- Custom rules / policy engine
+- Project rename
 
-### Safe Privesc Demonstration
-
-**Impact: MEDIUM — proves vectors are exploitable, not just present**
-
-Runtime privesc checks (SUID, capabilities, writable paths, escape vectors) are auto-tagged CONFIRMED since they come from exec inside target pods. But they don't PROVE the vector works — only that the conditions exist. Safe demonstration options:
-- Demonstrate `ss` finds undeclared ports vs declared containerPorts
-- Demonstrate capability decode matches pod spec declarations
-- Demonstrate writable path allows file creation (create + delete test file)
-- Destructive demos (writing /etc/passwd, using SUID, cgroup escape) stay as guidance only
-
-### Additional Security Checks
-
-**Impact: MEDIUM — fills gaps identified in OWASP K8s Top 10 / CIS audit**
-
-Checks an expert pentester would expect that we don't yet perform:
-- API server audit logging enabled (`oc get apiserver cluster` — is audit policy configured?)
-- Secret encryption at rest (`spec.encryption` on apiserver resource)
-- Admission controller enforcement (are PSA/webhooks actually enforcing, not just configured?)
-- Impersonation permission analysis (specific `impersonate` verb, not just generic escalation)
-- Cloud workload identity validation (ROSA STS role trust relationships, ARO managed identity)
-- World-writable files in target containers (`find / -perm -o+w -type f`)
-- Sudo/sudoers configuration inside target pods
-
-### Managed Control Plane Security
-
-**Impact: HIGH — kube-bench can't run on ROSA/ARO managed control planes**
-
-On managed clusters (ROSA, ARO), the attack surface shifts from "compromise the node" to "abuse the managed service configuration." These are all API-queryable without node access.
-
-**Control plane configuration checks:**
-- API server audit logging enabled and shipped (`oc get apiserver cluster`)
-- OAuth provider configuration (insecure providers, token lifetimes)
-- API server public accessibility vs VPN restriction
-- Encryption at rest status (`spec.encryption`)
-- Proxy configuration and egress restrictions
-- Ingress controller TLS configuration
-- Console/OAuth server exposure without MFA
-
-**Managed service attack scenarios (auth_can_i checks on operator/workload SAs):**
-- OAuth client injection — can SA create OAuthClients to harvest user tokens?
-- MachineConfig tampering — can SA modify MachineConfig to plant SSH keys/cron on nodes at next reboot?
-- ClusterVersion/channel manipulation — can SA force a downgrade or change update channel?
-- Alertmanager suppression — can SA create Silences to hide ongoing compromise?
-- Ingress controller abuse — can SA modify IngressController, add wildcard certs, change default backend?
-- Image registry redirect — can SA modify `image.config.openshift.io/cluster` to add insecure registries?
-- Infrastructure resource modification — can SA change cloud provider settings?
-- Monitoring injection — can SA modify PrometheusRule/ServiceMonitor to scrape credentials?
-
-**Control plane node isolation checks:**
-- Are any workload pods scheduled on control plane nodes? (pod.spec.nodeName on master-labeled nodes)
-- Do any pods have tolerations for `node-role.kubernetes.io/master` (or wildcard tolerations)?
-- Active test: can we schedule a pod onto a control plane node? (try deploying with master toleration + nodeSelector — proves taint enforcement)
-- On managed clusters (ROSA/ARO) this should be impossible — finding it means a serious misconfiguration
-
-**Cloud-specific identity checks (deeper integration):**
-- ROSA STS role trust policy analysis — is trust too broad (any SA can assume cloud role)?
-- ARO managed identity scope — is it overly permissive?
-- OIDC provider trust relationship validation
-
-### External Attack Surface Intelligence
-
-**Impact: HIGH — saves time and reduces noise in external pentest phase**
-
-Don't replicate Nmap/Nuclei/Burp — instead, gather intelligence from inside the cluster that makes external tools targeted. Extends `--target-brief` with an "External Attack Surface" section.
-
-**New data to collect (not currently gathered):**
-- API server public accessibility (can `/healthz` be reached without auth from internet?)
-- Node external/public IPs (NodePort services are reachable on these)
-- LoadBalancer actual external IPs (`.status.loadBalancer.ingress[]`)
-- TLS certificate SANs/CN on Routes (what domain names are valid targets)
-- OAuth metadata endpoint (`/.well-known/oauth-authorization-server`)
-- Console URL (`oc get console.config.openshift.io cluster`)
-- Internal image registry exposure (is it routed? can anonymous users pull?)
-- Metrics endpoint exposure (Prometheus/Grafana/node-exporter via Routes)
-
-**Scope-aware behavior:**
-- Namespace/operator scope — only shows Routes/Services/Ingresses within the scoped namespaces. No cluster-wide data.
-- `-A` (all namespaces) — automatically includes cluster-wide external surface (API server, console, OAuth, registry, all Routes).
-- `--external-surface` flag — explicitly opt into full cluster-wide external recon regardless of scope. For when the engagement authorizes external testing beyond the namespace.
-
-**Repackage existing data for external tools:**
-- All Route/Ingress hostnames as a URL list (feed directly into Nuclei/Burp)
-- NodePort services with node external IPs formatted for nmap
-- LoadBalancer external IPs/hostnames
-
-**Technology-specific unauthenticated endpoint lists:**
-- Prometheus → `/api/v1/query`, `/federate`, `/metrics`, `/graph`
-- Grafana → `/api/dashboards`, `/api/org`, `/login`
-- Alertmanager → `/api/v1/alerts`, `/api/v1/silences`
-- Console → `/oauth/authorize`, `/oauth/token`
-- Each with specific probe commands, not generic OWASP checklists
-
-**Output formats for external tools:**
-- Hostname list (one per line for Nuclei/ffuf/gobuster)
-- IP:port list for nmap
-- URL list for Burp Suite import
-- Markdown table for the report
-
-### Additional Compliance Frameworks
-
-**Impact: MEDIUM — required for client-facing audit deliverables**
-
-Add PCI-DSS, HIPAA, and SOC2 control mappings to existing `COMPLIANCE_MAP` infrastructure. No new code needed — just data entries mapping existing SARIF rules to additional framework controls. Already have NIST 800-53, FedRAMP, CIS, and NSA/CISA.
-
-**Out of scope (complementary tools):**
-- Runtime behavior monitoring → Falco (continuous monitoring, not point-in-time assessment)
-- Node-level hardening on self-managed clusters → kube-bench
-
-### Granular Active Check Selection
-
-**Impact: MEDIUM — power user workflow**
-
-`--active-checks privesc,network,dns,ports` for selecting which active recon categories to run. Extends the `--checks` pattern to active recon.
-
-### Advanced Active Recon
-- mTLS strict enforcement verification
-- etcd probing from inside cluster
-- `--recon-namespace` (deploy recon pod in a different namespace)
-
-### Real-Time Notifications
-- Webhook integration for Slack/Teams alerts on critical findings during scan
-- Useful for long-running cluster-wide scans
-
-### Project Rename
-`kubectl-recon` doesn't reflect the full scope. Candidates: `operator-audit`, `opsec`, `opscan`.
+**Out of scope:** Runtime behavior monitoring → Falco (continuous, not point-in-time)
 
 ---
 
