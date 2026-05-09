@@ -315,13 +315,24 @@ PCI-DSS, HIPAA, SOC2 control mappings added to existing `COMPLIANCE_MAP`. No new
 - Config file profiles (`--profile segmentation`)
 - Advanced active recon: mTLS enforcement, etcd probing, `--recon-namespace`
 
-### 10. Safe Privesc Demonstration
+### 10. Destructive Testing Mode (Staging Only)
 
 **Impact: MEDIUM — proves vectors exploitable, not just present**
 
+Optional `--destructive` flag for staging clusters with explicit permission. Disabled by default, requires confirmation prompt.
+
+**Safe demonstrations (current):**
 - Demonstrate `ss` vs declared containerPorts, capability decode vs pod spec
 - Writable path file creation test (create + delete)
-- Destructive demos stay as guidance only
+
+**Destructive tests (new, staging only):**
+- Resource exhaustion / DoS: deploy pods that consume all available CPU/memory to prove ResourceQuota gaps
+- Fork bomb in container to test cgroup limits
+- CRD creation flood to test rate limiting
+- Large ConfigMap/Secret creation to test etcd size limits
+- Network flood between namespaces to test NetworkPolicy enforcement under load
+
+Must include: confirmation prompt, auto-cleanup, time-limited execution, and clear warnings in the report that these tests were performed.
 
 ---
 

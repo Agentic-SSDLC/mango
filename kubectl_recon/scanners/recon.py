@@ -463,6 +463,16 @@ Phase 2: Post-Foothold (After Getting Pod Access)
    • Test egress: curl -s https://ifconfig.me (can you reach the internet?)
    • Extract ConfigMaps with credentials: oc get configmaps -o yaml
 
+9. Denial of Service / Resource Exhaustion (STAGING ONLY — requires explicit permission)
+   • Test ResourceQuota enforcement: oc run stress --image=alpine -- sh -c 'dd if=/dev/zero of=/dev/null'
+   • Test LimitRange enforcement: deploy pod requesting 100Gi memory
+   • Fork bomb in container: :()|:&);: (test cgroup PID limits)
+   • Network flood: iperf3 between namespaces to test NetworkPolicy under load
+   • CRD creation flood: rapid CR creation to test rate limiting / webhook latency
+   • Large Secret creation: oc create secret generic big --from-literal=data=$(head -c 1048576 /dev/urandom | base64)
+   NOTE: Only perform on staging/test clusters with explicit written authorization.
+   Clean up all test resources immediately after testing.
+
 {"=" * 80}
 4. OPENSHIFT/KUBERNETES TOOLS
 {"=" * 80}
