@@ -220,9 +220,27 @@ Gather intelligence from inside the cluster for targeted external testing. Don't
 
 ### 3. Additional Security Checks
 
-**Impact: HIGH — OWASP K8s Top 10 / CIS gaps**
+**Impact: HIGH — OWASP K8s Top 10 / CIS / MITRE ATT&CK gaps**
 
-- Admission controller enforcement (are PSA/webhooks actually enforcing?)
+**OWASP K03 — Secrets Management:**
+- Secret rotation/expiry detection (stale secrets never rotated)
+- Unused/orphaned secrets not referenced by any pod
+
+**OWASP K04 — Policy Enforcement:**
+- Admission controller enforcement verification (are PSA/webhooks actually enforcing, not just configured?)
+
+**OWASP K09 — Authentication:**
+- OAuth configuration audit (insecure providers, anonymous auth)
+- Token lifetime and rotation policies
+
+**MITRE ATT&CK gaps:**
+- CronJob/Job creation permissions (T1053.007 — scheduled persistence)
+- Image registry write access (T1525 — can SAs push backdoored images?)
+- Build capability (T1612 — can SAs run OpenShift Builds or buildah?)
+- Audit log deletion permissions (T1070 — can SAs cover tracks?)
+- Crypto mining indicators (T1496 — unusual resource requests, known mining images)
+
+**Other:**
 - Impersonation permission analysis (specific `impersonate` verb)
 - Secret encryption at rest validation
 - World-writable files in target containers
