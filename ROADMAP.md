@@ -255,6 +255,15 @@ New scan mode: `--tenant-isolation` (or `--multi-tenancy`) that systematically t
 - Service mesh policy enforcement between tenants
 - Egress restrictions per tenant
 
+**Simulated attacker tenant (`--tenant-test`):**
+- Deploy a recon pod in a separate namespace as a simulated malicious tenant
+- Use default SA (or minimal SA) — represents what a real neighbor tenant can do
+- From inside that pod: test API access to target namespace (secrets, pods, configmaps, exec)
+- Test network reach to target services, DNS resolution, service discovery
+- Proves isolation (or lack thereof) from an actual tenant perspective, not just RBAC theory
+- Clean up namespace after test
+- `--tenant-ns NAME` to use an existing namespace instead of creating one
+
 ### 4. Additional Security Checks
 
 **Impact: HIGH — OWASP K8s Top 10 / CIS / MITRE ATT&CK gaps**
