@@ -14,7 +14,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 
 ## Current State (v1.4.0)
 
-- **66 SARIF rules** with compliance mapping (NIST 800-53, FedRAMP, CIS, NSA/CISA)
+- **76 SARIF rules** with compliance mapping (NIST 800-53, FedRAMP, CIS, NSA/CISA)
 - **17 MCP tools** for Claude agentic workflows
 - **14 attack path templates** including persistence chains
 - **26 active recon checks** (8 network + 15 privesc/runtime on target pods + 3 operator-specific)
@@ -28,7 +28,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **Workflow aliases** (`--quick`, `--full`, `--exploit`, `--auto-engage`)
 - **Remediation validation** (`--baseline` with re-verification of fixed findings)
 - **AI analysis** via Claude (MCP, 17 tools) or Gemini (API, 2.5 Pro) with shared PTES report structure
-- **519 tests** (83% coverage), ruff-enforced code quality
+- **529 tests**, ruff-enforced code quality
 
 ---
 
@@ -179,32 +179,27 @@ Also implemented: live persistence testing (creates/cleans test CRB and webhook 
 
 ## Roadmap: Pentester Priorities
 
-### 1. Managed Control Plane Attacks
+### 1. Managed Control Plane Attacks — IMPLEMENTED
 
-**Impact: CRITICAL — #1 pentest gap, kube-bench can't run on ROSA/ARO**
+**K8S-SEC-074 through K8S-SEC-083 (10 new rules):**
 
-On managed clusters, the attack surface shifts from "compromise the node" to "abuse the managed service configuration." All API-queryable without node access.
+**Control plane config (scan_control_plane):**
+- API server audit logging detection (K8S-SEC-083)
+- Ingress controller TLS profile and default certificate validation
+- Proxy configuration analysis (noProxy wildcard, HTTP without HTTPS)
+- Control plane node isolation: workloads on masters (K8S-SEC-081), master tolerations (K8S-SEC-082)
 
-**Control plane config checks:**
-- API server audit logging, encryption at rest, public accessibility
-- OAuth provider config (insecure providers, token lifetimes, console/OAuth exposure)
-- Ingress controller TLS, proxy/egress restrictions
+**Managed service attacks (scan_managed_service_attacks):**
+- OAuth client injection (K8S-SEC-074)
+- MachineConfig tampering (K8S-SEC-075)
+- ClusterVersion manipulation (K8S-SEC-076)
+- Alertmanager suppression (K8S-SEC-077)
+- Ingress controller abuse (K8S-SEC-078)
+- Image registry redirect (K8S-SEC-079)
+- Monitoring injection (K8S-SEC-080)
 
-**Managed service attack scenarios (auth_can_i on operator/workload SAs):**
-- OAuth client injection (harvest user tokens)
-- MachineConfig tampering (SSH keys/cron on nodes at reboot)
-- ClusterVersion/channel manipulation (supply chain via managed updates)
-- Alertmanager suppression (hide ongoing compromise)
-- Ingress controller abuse (MitM via wildcard certs)
-- Image registry redirect (supply chain via insecure registries)
-- Monitoring injection (credential scraping via PrometheusRule/ServiceMonitor)
-
-**Control plane node isolation:**
-- Workloads on master nodes, master tolerations, active scheduling test
-- On managed clusters this should be impossible — finding it is critical
-
-**Cloud identity:**
-- ROSA STS role trust analysis, ARO managed identity scope, OIDC trust validation
+**Remaining on roadmap:**
+- Cloud identity: ROSA STS role trust analysis, ARO managed identity scope, OIDC trust validation
 
 ### 2. External Attack Surface Intelligence
 
