@@ -144,14 +144,46 @@ oc recon --operator target-operator --save-engagement --resume --note "K8S-SEC-0
 
 Notes are persisted in the engagement state and rendered in the investigation trail.
 
+## Multi-Tenancy Isolation
+
+```bash
+# Passive checks — auto-discover tenants, test isolation between them
+oc recon -A --tenant-isolation --offline-only
+
+# Passive checks — test specific namespaces
+oc recon -n target-ns --tenant-isolation --tenant-namespaces team-alpha,team-beta --offline-only
+
+# Simulated attacker tenant — prove isolation from inside a neighbor namespace
+oc recon --tenant-test --tenant-ns team-alpha -n team-beta --offline-only
+
+# Create temporary attacker namespace (auto-cleaned up)
+oc recon --tenant-test -n team-beta --offline-only
+
+# Dry-run
+oc recon --tenant-test -n team-beta --dry-run
+```
+
+## External Surface Intelligence
+
+```bash
+# Namespace-scoped — Routes, Ingresses, NodePorts in scope
+oc recon -n production --external-surface --offline-only
+
+# Cluster-wide — all exposure + API server, console, OAuth, registry
+oc recon -A --external-surface --offline-only
+
+# Pipe to external tools
+oc recon -A --external-surface --offline-only | grep "nmap"
+```
+
 ## Output Filtering
 
 ```bash
 # Show only CRITICAL findings in console (doesn't affect file output)
 oc recon --operator target-operator --offline-only --min-severity CRITICAL
 
-# Show CRITICAL and HIGH only
-oc recon -n production --offline-only --min-severity HIGH
+# Show CRITICAL and IMPORTANT only
+oc recon -n production --offline-only --min-severity IMPORTANT
 ```
 
 ## CI/CD Integration
@@ -207,4 +239,4 @@ claude mcp add kubectl-recon -- python /path/to/mcp_server.py
 # "Verify the critical findings"
 ```
 
-Claude's workflow: `analyze()` → review findings → `verify()` high-risk ones → `active_recon()` if needed → produce report with CONFIRMED/POTENTIAL tags and attack paths.
+Claude's workflow: `analyze()` → review findings → `verify()` high-risk ones → `active_recon()` if needed → `scan_tenant_isolation()` on shared clusters → produce report with CONFIRMED/POTENTIAL tags, attack paths, and exploitability context.
