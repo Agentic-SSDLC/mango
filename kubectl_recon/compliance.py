@@ -1,5 +1,115 @@
 """Compliance framework mappings and reference data."""
 
+# PCI DSS 4.0, HIPAA Security Rule, SOC 2 Trust Service Criteria mappings
+# Added to COMPLIANCE_MAP entries via _EXTRA_FRAMEWORKS below
+_EXTRA_FRAMEWORKS = {
+    "K8S-SEC-001": {
+        "pci_dss": ["2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-002": {
+        "pci_dss": ["1.3.1 - Restrict inbound traffic to CDE"],
+        "hipaa": ["164.312(e)(1) - Transmission Security"],
+        "soc2": ["CC6.6 - System Boundaries"],
+    },
+    "K8S-SEC-003": {
+        "pci_dss": ["2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-006": {
+        "pci_dss": ["2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-009": {
+        "pci_dss": ["3.4 - Render PAN unreadable"],
+        "hipaa": ["164.312(a)(2)(iv) - Encryption"],
+        "soc2": ["CC6.7 - Data Classification"],
+    },
+    "K8S-SEC-010": {
+        "pci_dss": ["3.4 - Render PAN unreadable", "10.3 - Audit trail records"],
+        "hipaa": ["164.312(b) - Audit Controls"],
+        "soc2": ["CC7.2 - Security Events"],
+    },
+    "K8S-SEC-011": {
+        "pci_dss": ["1.2 - Network segmentation controls", "11.4.5 - Segmentation validation"],
+        "hipaa": ["164.312(e)(1) - Transmission Security"],
+        "soc2": ["CC6.6 - System Boundaries"],
+    },
+    "K8S-SEC-030": {
+        "pci_dss": ["7.1 - Restrict access by business need"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access", "CC6.3 - Role-Based Access"],
+    },
+    "K8S-SEC-031": {
+        "pci_dss": ["7.1 - Restrict access by business need", "7.2 - Access control system"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-052": {
+        "pci_dss": ["3.4 - Render PAN unreadable"],
+        "hipaa": ["164.312(a)(2)(iv) - Encryption"],
+        "soc2": ["CC6.7 - Data Classification"],
+    },
+    "K8S-SEC-056": {
+        "pci_dss": ["7.1 - Restrict access by business need"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-060": {
+        "pci_dss": ["2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-061": {
+        "pci_dss": ["2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-068": {
+        "pci_dss": ["7.1 - Restrict access by business need", "8.6 - Authentication mechanisms"],
+        "hipaa": ["164.312(d) - Authentication"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-070": {
+        "pci_dss": ["3.4 - Render PAN unreadable", "3.5 - Protect cryptographic keys"],
+        "hipaa": ["164.312(a)(2)(iv) - Encryption", "164.312(e)(2)(ii) - Encryption"],
+        "soc2": ["CC6.7 - Data Classification"],
+    },
+    "K8S-SEC-071": {
+        "pci_dss": ["2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-072": {
+        "pci_dss": ["8.3 - Secure authentication for users"],
+        "hipaa": ["164.312(d) - Authentication"],
+        "soc2": ["CC6.1 - Logical Access", "CC6.2 - User Authentication"],
+    },
+    "K8S-SEC-073": {
+        "pci_dss": ["8.6 - Authentication mechanisms"],
+        "hipaa": ["164.312(d) - Authentication"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-075": {
+        "pci_dss": ["2.2.1 - Secure configuration standards", "10.3 - Audit trail records"],
+        "hipaa": ["164.312(b) - Audit Controls"],
+        "soc2": ["CC7.1 - Configuration Changes"],
+    },
+    "K8S-SEC-081": {
+        "pci_dss": ["1.2 - Network segmentation controls", "2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.6 - System Boundaries"],
+    },
+    "K8S-SEC-083": {
+        "pci_dss": ["10.1 - Audit trails for system components", "10.2 - Audit logs for all CDE access"],
+        "hipaa": ["164.312(b) - Audit Controls"],
+        "soc2": ["CC4.1 - Monitoring Activities", "CC7.2 - Security Events"],
+    },
+}
+
 COMPLIANCE_MAP = {
     "K8S-SEC-001": {
         "cis_benchmark": ["5.2.1 - Minimize the admission of privileged containers"],
@@ -626,6 +736,11 @@ COMPLIANCE_MAP = {
         "fedramp": ["SC-4 [Moderate, High]", "AC-3 [Low, Moderate, High]"],
     },
 }
+
+# Merge PCI DSS 4.0, HIPAA, SOC 2 mappings into COMPLIANCE_MAP
+for _rule_id, _extra in _EXTRA_FRAMEWORKS.items():
+    if _rule_id in COMPLIANCE_MAP:
+        COMPLIANCE_MAP[_rule_id].update(_extra)
 
 # Offline reference for compliance controls — title, description, and documentation URL
 # Used by --verbose reports and MCP tools to provide authoritative context

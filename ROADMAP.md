@@ -275,11 +275,11 @@ New scan mode: `--tenant-isolation` (or `--multi-tenancy`) that systematically t
 - Optional PDF via weasyprint
 - Print-friendly layout for client deliverables
 
-### 6. Additional Compliance Frameworks
+### 6. Additional Compliance Frameworks — IMPLEMENTED
 
 **Impact: HIGH — required for audit deliverables**
 
-PCI-DSS, HIPAA, SOC2 control mappings added to existing `COMPLIANCE_MAP`. No new code — just data entries alongside NIST/FedRAMP/CIS/NSA-CISA.
+PCI DSS 4.0, HIPAA Security Rule, and SOC 2 TSC control mappings added to `COMPLIANCE_MAP` for 21 key SARIF rules. Inline compliance refs and report compliance mapping section render all 7 frameworks. Compliance standards compatibility document covers PCI DSS Req 11.4 (pentest/segmentation), HIPAA 164.312 safeguards, and SOC 2 CC4/CC6/CC7 criteria.
 
 ### 7. JIRA Integration
 

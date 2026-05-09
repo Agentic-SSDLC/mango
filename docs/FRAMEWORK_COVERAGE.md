@@ -161,9 +161,9 @@ Every finding includes inline compliance references to:
 | FedRAMP | **Implemented** — baseline levels (Low/Moderate/High) |
 | CIS Kubernetes Benchmark | **Implemented** — section numbers |
 | NSA/CISA Hardening Guide | **Implemented** — section references |
-| PCI-DSS | **Roadmap** |
-| HIPAA | **Roadmap** |
-| SOC2 | **Roadmap** |
+| PCI-DSS 4.0 | **Implemented** — Req 1.2/1.3, 2.2.1, 3.4/3.5, 7.1/7.2, 8.3/8.6, 10.1-10.3, 11.4.5 |
+| HIPAA Security Rule | **Implemented** — 164.312(a)(1), (a)(2)(iv), (b), (d), (e)(1), (e)(2)(ii) |
+| SOC 2 TSC | **Implemented** — CC4.1, CC6.1-CC6.7, CC7.1, CC7.2 |
 
 ## Summary
 
