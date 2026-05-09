@@ -281,6 +281,16 @@ Use with: `oc recon --profile segmentation -n production`
 - `.recon-policy.yaml` for organization-specific checks
 - OPA/Rego integration for complex policy logic
 
+### Safe Privesc Demonstration
+
+**Impact: MEDIUM — proves vectors are exploitable, not just present**
+
+Runtime privesc checks (SUID, capabilities, writable paths, escape vectors) are auto-tagged CONFIRMED since they come from exec inside target pods. But they don't PROVE the vector works — only that the conditions exist. Safe demonstration options:
+- Demonstrate `ss` finds undeclared ports vs declared containerPorts
+- Demonstrate capability decode matches pod spec declarations
+- Demonstrate writable path allows file creation (create + delete test file)
+- Destructive demos (writing /etc/passwd, using SUID, cgroup escape) stay as guidance only
+
 ### Granular Active Check Selection
 
 **Impact: MEDIUM — power user workflow**

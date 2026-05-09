@@ -8,12 +8,16 @@ from kubectl_recon.constants import OC
 
 ACTIVE_RECON_CONFIRMED_RULES = {
     "K8S-SEC-020",
-    "K8S-SEC-026",
+    "K8S-SEC-022",
     "K8S-SEC-024",
+    "K8S-SEC-025",
+    "K8S-SEC-026",
     "K8S-SEC-027",
     "K8S-SEC-028",
-    "K8S-SEC-025",
-    "K8S-SEC-022",
+    "K8S-SEC-060",
+    "K8S-SEC-061",
+    "K8S-SEC-062",
+    "K8S-SEC-063",
 }
 RBAC_VERIFIABLE_RULES = {"K8S-SEC-031", "K8S-SEC-033", "K8S-SEC-032", "K8S-SEC-030"}
 POD_SPEC_VERIFIABLE_RULES = {"K8S-SEC-001", "K8S-SEC-002", "K8S-SEC-003"}
@@ -82,21 +86,6 @@ def _verify_pod_spec(rule_id, namespace, pod_name):
         return "CONFIRMED", "Running pod spec confirms finding"
     except Exception as e:
         return "POTENTIAL", f"Verification error: {str(e)[:50]}"
-
-
-ACTIVE_RECON_CONFIRMED_RULES = {
-    "K8S-SEC-020",
-    "K8S-SEC-022",
-    "K8S-SEC-024",
-    "K8S-SEC-025",
-    "K8S-SEC-026",
-    "K8S-SEC-027",
-    "K8S-SEC-028",
-}
-
-RBAC_VERIFIABLE_RULES = {"K8S-SEC-030", "K8S-SEC-031", "K8S-SEC-032", "K8S-SEC-033"}
-
-POD_SPEC_VERIFIABLE_RULES = {"K8S-SEC-001", "K8S-SEC-002", "K8S-SEC-003"}
 
 
 def verify_findings(findings, namespace=None):
