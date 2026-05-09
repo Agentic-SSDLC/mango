@@ -468,6 +468,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             extras.append(scan_advanced_permissions(namespace=ns)[1])
             extras.append(scan_cluster_security(namespace=ns)[1])
             extras.append(scan_admission_enforcement(namespace=ns)[1])
+            extras.append(scan_oauth_config()[1])
             extras.append(scan_token_lifetime(namespace=ns)[1])
 
             from kubectl_recon.scanners.control_plane import scan_control_plane, scan_managed_service_attacks
@@ -481,6 +482,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             for sev in all_pod_findings:
                 all_pod_findings[sev].extend(extra.get(sev, []))
 
+    external_surface_data = None
     if getattr(args, "external_surface", False):
         from kubectl_recon.scanners.external_surface import scan_external_surface
 
@@ -756,6 +758,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
                     hypotheses=hypotheses,
                     persistence_results=persistence_results,
                     remediation_results=remediation_results,
+                    external_surface=external_surface_data,
                 )
                 with open(args.output, "w") as f:
                     f.write(report)
@@ -810,6 +813,9 @@ def _run_offline_scan(
     checked_patterns,
     event_summary,
     audit_warnings,
+    external_surface=None,
+    verified_findings=None,
+    attack_paths=None,
 ):
     """Run offline-only scan output: SARIF/JSON/console report and exit."""
     # Generate SARIF output if requested
@@ -913,6 +919,9 @@ def _run_offline_scan(
                 checked_patterns=checked_patterns if args.scan_logs else None,
                 full_output=args.full_output,
                 hypotheses=hypotheses,
+                external_surface=external_surface,
+                verified_findings=verified_findings,
+                attack_paths=attack_paths,
             )
             with open(args.output, "w") as f:
                 f.write(report)
@@ -1227,6 +1236,20 @@ def scan_namespace_batched(args, api_key, model, scan_metadata=None):
                 extras.append(scan_scc_usage(namespace=ns, pods_cache=pods)[1])
             if "rbac" in args._enabled_checks:
                 extras.append(scan_rbac(namespace=ns)[1])
+                extras.append(scan_configmap_content(namespace=ns)[1])
+                extras.append(scan_finalizers_and_leases(namespace=ns)[1])
+                extras.append(scan_advanced_permissions(namespace=ns)[1])
+                extras.append(scan_cluster_security(namespace=ns)[1])
+                extras.append(scan_admission_enforcement(namespace=ns)[1])
+                extras.append(scan_token_lifetime(namespace=ns)[1])
+
+                from kubectl_recon.scanners.control_plane import scan_control_plane, scan_managed_service_attacks
+
+                extras.append(scan_control_plane(namespace=ns)[1])
+                extras.append(scan_managed_service_attacks(namespace=ns)[1])
+            if "network" in args._enabled_checks:
+                extras.append(scan_dns_interception(namespace=ns)[1])
+                extras.append(scan_external_connections(namespace=ns)[1])
             for extra_findings in extras:
                 for severity in all_pod_findings:
                     all_pod_findings[severity].extend(extra_findings.get(severity, []))
@@ -1628,6 +1651,7 @@ def _run_scan_dispatch(args, api_key, config, model, scan_metadata):
 
     # Run scan data collection (shared between offline and AI paths)
     audit_warnings = []
+    external_surface_data = None
 
     event_summary, event_warning = get_event_summary(
         namespace=args.namespace if not args.all_namespaces else None, all_namespaces=args.all_namespaces
@@ -1751,6 +1775,24 @@ def _run_scan_dispatch(args, api_key, config, model, scan_metadata):
                 )
             )
 
+    # Verify findings and build attack paths (namespace path)
+    ns_info = _namespace_info(args)
+    verified = None
+    if hasattr(args, "verify") and args.verify:
+        json_data = convert_to_json(pod_security_findings, log_summary or "", ns_info)
+        if json_data.get("findings"):
+            verified = verify_findings(json_data["findings"])
+            confirmed = sum(1 for f in verified if f.get("verification_status") == "CONFIRMED")
+            print(f"   ✅ {confirmed} CONFIRMED, ⚠️  {len(verified) - confirmed} POTENTIAL", file=sys.stderr)
+
+    paths = None
+    if hasattr(args, "attack_paths") and args.attack_paths:
+        json_data = json_data if verified else convert_to_json(pod_security_findings, log_summary or "", ns_info)
+        if json_data.get("findings"):
+            paths = build_attack_paths(json_data["findings"])
+            if paths:
+                print(f"   🎯 {len(paths)} attack path(s) identified", file=sys.stderr)
+
     # OFFLINE-ONLY MODE: Print results and exit
     if args.offline_only:
         _run_offline_scan(
@@ -1762,6 +1804,9 @@ def _run_scan_dispatch(args, api_key, config, model, scan_metadata):
             checked_patterns,
             event_summary,
             audit_warnings,
+            external_surface=external_surface_data,
+            verified_findings=verified,
+            attack_paths=paths,
         )
 
     # AI MODE: Gather resources, query Gemini, generate report

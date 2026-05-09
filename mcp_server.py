@@ -1293,5 +1293,142 @@ def test_persistence(
     return _make_envelope("test_persistence", results, metadata, warnings)
 
 
+@mcp.tool()
+def scan_tenant_isolation(
+    namespace: str | None = None,
+    tenant_namespaces: str | None = None,
+    all_namespaces: bool = False,
+) -> str:
+    """Test multi-tenancy isolation between namespaces.
+
+    Runs 6 passive checks: SA isolation matrix (cross-namespace RBAC access),
+    webhook tenant scope, resource quotas/LimitRange, node scheduling isolation,
+    data-plane network isolation, and cross-namespace references.
+
+    Use tenant_namespaces (comma-separated) to specify which namespaces to test,
+    or set all_namespaces=True to auto-discover. The target namespace is tested
+    against all other tenant namespaces.
+    """
+    metadata = _collect_metadata(namespace, all_namespaces)
+    warnings = []
+
+    from kubectl_recon.scanners.tenant import scan_tenant_isolation as _scan_tenant_isolation
+
+    summary, findings, warning = _scan_tenant_isolation(
+        namespace=namespace or "default",
+        tenant_namespaces=tenant_namespaces,
+        all_namespaces=all_namespaces,
+    )
+    if warning:
+        warnings.append(warning)
+
+    ns_info = _namespace_info(namespace, all_namespaces)
+    json_result = convert_to_json(findings, "", ns_info)
+
+    data = {
+        "summary": summary,
+        "findings": json_result["findings"],
+        "counts": json_result["summary"]["by_severity"],
+        "total_findings": json_result["summary"]["total"],
+    }
+
+    return _make_envelope("scan_tenant_isolation", data, metadata, warnings)
+
+
+@mcp.tool()
+def scan_tenant_test(
+    target_namespace: str,
+    tenant_namespace: str | None = None,
+    image: str | None = None,
+    timeout: int = 120,
+    dry_run: bool = False,
+) -> str:
+    """Deploy a simulated attacker tenant pod to prove namespace isolation.
+
+    Deploys a recon pod in a separate namespace (the attacker) and tests what
+    it can access in the target namespace: API resources (secrets, pods,
+    configmaps), network reach to services, DNS discovery, cloud metadata,
+    and egress.
+
+    Use tenant_namespace to specify an existing namespace as the attacker.
+    If not specified, a temporary namespace is created and cleaned up after.
+    Use dry_run=True to see what would happen without deploying.
+    """
+    metadata = _collect_metadata(target_namespace, False)
+    warnings = []
+
+    from kubectl_recon.scanners.tenant import run_simulated_attacker_tenant
+
+    summary, findings, warning = run_simulated_attacker_tenant(
+        target_ns=target_namespace,
+        tenant_ns=tenant_namespace,
+        image=image,
+        timeout=timeout,
+        dry_run=dry_run,
+    )
+    if warning:
+        warnings.append(warning)
+
+    ns_info = _namespace_info(target_namespace, False)
+    json_result = convert_to_json(findings, "", ns_info)
+
+    data = {
+        "summary": summary,
+        "findings": json_result["findings"],
+        "counts": json_result["summary"]["by_severity"],
+        "total_findings": json_result["summary"]["total"],
+        "dry_run": dry_run,
+    }
+
+    return _make_envelope("scan_tenant_test", data, metadata, warnings)
+
+
+@mcp.tool()
+def scan_external_surface(
+    namespace: str | None = None,
+    all_namespaces: bool = False,
+    cluster_wide: bool = False,
+) -> str:
+    """Gather external attack surface intelligence from inside the cluster.
+
+    Discovers Routes, Ingresses, NodePort/LoadBalancer services with external IPs,
+    and cluster-wide endpoints (API server, console, OAuth, image registry).
+    Identifies technology-specific unauthenticated endpoints (Prometheus, Grafana,
+    Alertmanager, Kibana, ArgoCD, Jenkins).
+
+    Returns tool-ready output: hostname list (Nuclei/ffuf), nmap command, URL
+    list (Burp). Set cluster_wide=True for full external surface including
+    cluster endpoints.
+    """
+    metadata = _collect_metadata(namespace, all_namespaces)
+    warnings = []
+
+    from kubectl_recon.scanners.external_surface import (
+        format_external_surface,
+        format_for_tools,
+    )
+    from kubectl_recon.scanners.external_surface import (
+        scan_external_surface as _scan_external,
+    )
+
+    surface = _scan_external(
+        namespace=namespace,
+        all_namespaces=all_namespaces,
+        cluster_wide=cluster_wide,
+    )
+
+    data = {
+        "surface": format_external_surface(surface),
+        "tool_ready": format_for_tools(surface),
+        "routes": len(surface.get("routes", [])),
+        "ingresses": len(surface.get("ingresses", [])),
+        "nodeports": len(surface.get("nodeport_lb", [])),
+        "cluster_endpoints": len(surface.get("cluster_endpoints", [])),
+        "tech_endpoints": len(surface.get("tech_endpoints", [])),
+    }
+
+    return _make_envelope("scan_external_surface", data, metadata, warnings)
+
+
 if __name__ == "__main__":
     mcp.run(transport="stdio")
