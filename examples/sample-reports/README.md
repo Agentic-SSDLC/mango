@@ -2,14 +2,16 @@
 
 These reports were generated against the vulnerable test operator (`test-operator/`) on a live ROSA cluster (OpenShift 4.19) to demonstrate the tool's key capabilities.
 
+**Note:** Sample reports may use older severity names (HIGH/MEDIUM) and rule counts. The current tool uses Red Hat severity classification (Critical/Important/Moderate/Low) with 88 SARIF rules and 20 MCP tools. Regenerate against a live cluster for current output.
+
 ## Reports
 
 | # | Report | Command | What it demonstrates |
 |---|--------|---------|---------------------|
-| 01 | AI Autonomous Assessment | `--operator vuln-operator --auto-engage --active-recon` | **Flagship report.** Full autonomous pentest: Gemini AI analysis with PTES structure, scope & methodology, compliance mapping (CIS/NIST/FedRAMP), remediation roadmap, verified findings, attack paths, exploit demonstration, persistence testing, active recon, target brief with testing commands |
-| 02 | AI Full Assessment | `--operator vuln-operator --full --active-recon` | **Safe for production.** Complete passive assessment with active recon but no exploitation testing. Verify + attack-paths + target-brief + all formats |
+| 01 | AI Autonomous Assessment | `--operator vuln-operator --auto-engage` | **Flagship report.** Full autonomous pentest: AI analysis with PTES structure, scope & methodology, compliance mapping (7 frameworks), exploitability metadata, remediation roadmap, verified findings, attack paths, exploit demonstration, persistence testing, active recon, tenant isolation, target brief |
+| 02 | AI Full Assessment | `--operator vuln-operator --full` | **Safe for production.** Complete passive assessment with active recon and tenant isolation but no exploitation testing. Verify + attack-paths + target-brief + all formats |
 | 03 | Multi-Operator Assessment | `--scan-all-operators --format all` | **Cluster-wide census.** Profiles every operator, maps combined RBAC, finds cross-operator attack chains, detects overlapping webhook configurations |
-| 04 | MCP Agentic Response | `analyze(operator_name='vuln-operator')` | **Claude integration.** The full JSON response Claude receives — findings, attack paths, hypotheses, operator profile, analysis framework with PTES guidelines |
+| 04 | MCP Agentic Response | `analyze(operator_name='vuln-operator')` | **Claude integration.** The full JSON response Claude receives — findings with exploitability context, attack paths, hypotheses, operator profile, analysis framework with PTES guidelines |
 | 05 | Claude Agentic Report | Claude Code + MCP `analyze()` | **Claude's report.** What Claude produces from the MCP data — PTES-aligned structure matching the Gemini reports |
 
 ## Output Formats
@@ -25,10 +27,10 @@ These reports were generated against the vulnerable test operator (`test-operato
 ./test-operator/deploy.sh
 
 # Report 01: Full autonomous pentest (requires GEMINI_API_KEY)
-python kubectl-recon.py --operator vuln-operator --auto-engage --active-recon -o examples/sample-reports/01-ai-operator-assessment --format all
+python kubectl-recon.py --operator vuln-operator --auto-engage -o examples/sample-reports/01-ai-operator-assessment --format all
 
 # Report 02: Full passive assessment (requires GEMINI_API_KEY)
-python kubectl-recon.py --operator vuln-operator --full --active-recon -o examples/sample-reports/02-ai-full-assessment --format all
+python kubectl-recon.py --operator vuln-operator --full -o examples/sample-reports/02-ai-full-assessment --format all
 
 # Report 03: Multi-operator assessment (offline — no API key needed)
 python kubectl-recon.py --scan-all-operators -o examples/sample-reports/03-multi-operator-assessment --format all
