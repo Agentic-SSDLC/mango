@@ -42,11 +42,14 @@ from kubectl_recon.scanners.operator import (
 )
 from kubectl_recon.scanners.pods import scan_pod_security
 from kubectl_recon.scanners.rbac import (
+    scan_admission_enforcement,
     scan_advanced_permissions,
     scan_cluster_security,
     scan_configmap_content,
     scan_finalizers_and_leases,
+    scan_oauth_config,
     scan_rbac,
+    scan_token_lifetime,
 )
 from kubectl_recon.scanners.recon import format_recon_report, gather_recon_data
 from kubectl_recon.scanners.resources import get_cluster_resources, get_namespaced_resources, sanitize_data
@@ -437,6 +440,8 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             extras.append(scan_finalizers_and_leases(namespace=ns)[1])
             extras.append(scan_advanced_permissions(namespace=ns)[1])
             extras.append(scan_cluster_security(namespace=ns)[1])
+            extras.append(scan_admission_enforcement(namespace=ns)[1])
+            extras.append(scan_token_lifetime(namespace=ns)[1])
         if "network" in args._enabled_checks:
             extras.append(scan_dns_interception(namespace=ns, operator_info=operator_info)[1])
             extras.append(scan_external_connections(namespace=ns, operator_info=operator_info)[1])
@@ -1612,6 +1617,9 @@ def _run_scan_dispatch(args, api_key, config, model, scan_metadata):
         _merge_findings(*scan_finalizers_and_leases(namespace=ns_arg, all_namespaces=ns_all))
         _merge_findings(*scan_advanced_permissions(namespace=ns_arg, all_namespaces=ns_all))
         _merge_findings(*scan_cluster_security(namespace=ns_arg, all_namespaces=ns_all))
+        _merge_findings(*scan_admission_enforcement(namespace=ns_arg, all_namespaces=ns_all))
+        _merge_findings(*scan_oauth_config())
+        _merge_findings(*scan_token_lifetime(namespace=ns_arg, all_namespaces=ns_all))
 
     if "network" in args._enabled_checks:
         _merge_findings(*scan_dns_interception(namespace=ns_arg, all_namespaces=ns_all))

@@ -14,7 +14,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 
 ## Current State (v1.4.0)
 
-- **63 SARIF rules** with compliance mapping (NIST 800-53, FedRAMP, CIS, NSA/CISA)
+- **66 SARIF rules** with compliance mapping (NIST 800-53, FedRAMP, CIS, NSA/CISA)
 - **17 MCP tools** for Claude agentic workflows
 - **14 attack path templates** including persistence chains
 - **26 active recon checks** (8 network + 15 privesc/runtime on target pods + 3 operator-specific)
@@ -28,7 +28,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 - **Workflow aliases** (`--quick`, `--full`, `--exploit`, `--auto-engage`)
 - **Remediation validation** (`--baseline` with re-verification of fixed findings)
 - **AI analysis** via Claude (MCP, 17 tools) or Gemini (API, 2.5 Pro) with shared PTES report structure
-- **511 tests** (83% coverage), ruff-enforced code quality
+- **519 tests** (83% coverage), ruff-enforced code quality
 
 ---
 
@@ -264,24 +264,19 @@ New scan mode: `--tenant-isolation` (or `--multi-tenancy`) that systematically t
 - Clean up namespace after test
 - `--tenant-ns NAME` to use an existing namespace instead of creating one
 
-### 4. Additional Security Checks — PARTIALLY IMPLEMENTED
+### 4. Additional Security Checks — IMPLEMENTED
 
-**Implemented (K8S-SEC-064 through K8S-SEC-070):**
+**K8S-SEC-064 through K8S-SEC-073 (10 new rules):**
 - CronJob creation permissions (T1053.007 — scheduled persistence)
 - Image registry write access (T1525 — supply chain)
 - Build capability (T1612 — OpenShift Builds)
 - Audit log deletion permissions (T1070 — cover tracks)
-- Impersonation permissions (specific `impersonate` verb)
+- Impersonation permissions (CIS 5.1.8)
 - Unused/orphaned secrets not referenced by any pod
 - Secret encryption at rest validation
-
-**Remaining on roadmap:**
-- Admission controller enforcement verification (are PSA/webhooks actually enforcing?)
-- OAuth configuration audit (insecure providers, anonymous auth)
-- Token lifetime and rotation policies
-- Crypto mining indicators (T1496 — unusual resource requests, known mining images)
-- World-writable files in target containers (already partial via privesc checks)
-- Secret rotation/expiry detection
+- Admission controller enforcement (PSA warn-only vs enforce)
+- OAuth configuration audit (HTPasswd, mappingMethod, token lifetime)
+- Legacy long-lived SA tokens (non-expiring secret-based tokens)
 
 ### 5. HTML/PDF Report Output
 

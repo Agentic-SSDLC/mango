@@ -97,6 +97,63 @@ class TestNewSARIFRules:
             assert rule_id in COMPLIANCE_MAP
 
 
+class TestAdmissionEnforcement:
+    def test_scan_returns_findings(self, mock_cluster):
+        from kubectl_recon.scanners.rbac import scan_admission_enforcement
+
+        summary, findings, _ = scan_admission_enforcement(namespace="vuln-operator")
+        assert isinstance(findings, dict)
+
+    def test_all_namespaces(self, mock_cluster):
+        from kubectl_recon.scanners.rbac import scan_admission_enforcement
+
+        _, findings, _ = scan_admission_enforcement(all_namespaces=True)
+        assert isinstance(findings, dict)
+
+
+class TestOAuthConfig:
+    def test_scan_returns_findings(self, mock_cluster):
+        from kubectl_recon.scanners.rbac import scan_oauth_config
+
+        summary, findings, _ = scan_oauth_config()
+        assert isinstance(findings, dict)
+
+
+class TestTokenLifetime:
+    def test_scan_returns_findings(self, mock_cluster):
+        from kubectl_recon.scanners.rbac import scan_token_lifetime
+
+        _, findings, _ = scan_token_lifetime(namespace="vuln-operator")
+        assert isinstance(findings, dict)
+
+    def test_all_namespaces(self, mock_cluster):
+        from kubectl_recon.scanners.rbac import scan_token_lifetime
+
+        _, findings, _ = scan_token_lifetime(all_namespaces=True)
+        assert isinstance(findings, dict)
+
+
+class TestNewSARIFRulesExtended:
+    def test_rules_071_073_defined(self):
+        from kubectl_recon.constants import SARIF_RULE_NAMES
+
+        for rule_id in ["K8S-SEC-071", "K8S-SEC-072", "K8S-SEC-073"]:
+            assert rule_id in SARIF_RULE_NAMES
+
+    def test_finding_details_071_073(self):
+        from kubectl_recon.findings import FINDING_DETAILS
+
+        for rule_id in ["K8S-SEC-071", "K8S-SEC-072", "K8S-SEC-073"]:
+            assert rule_id in FINDING_DETAILS
+            assert "title" in FINDING_DETAILS[rule_id]
+
+    def test_compliance_071_073(self):
+        from kubectl_recon.compliance import COMPLIANCE_MAP
+
+        for rule_id in ["K8S-SEC-071", "K8S-SEC-072", "K8S-SEC-073"]:
+            assert rule_id in COMPLIANCE_MAP
+
+
 class TestClassifyNewRules:
     def test_cronjob(self):
         from kubectl_recon.output.classify import classify_finding

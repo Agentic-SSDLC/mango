@@ -75,4 +75,7 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-068": "ImpersonationPermission",
     "K8S-SEC-069": "UnusedSecret",
     "K8S-SEC-070": "SecretEncryptionAtRest",
+    "K8S-SEC-071": "WeakAdmissionEnforcement",
+    "K8S-SEC-072": "InsecureOAuthConfig",
+    "K8S-SEC-073": "LongLivedServiceAccountToken",
 }

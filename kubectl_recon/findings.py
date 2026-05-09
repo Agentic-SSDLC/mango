@@ -441,6 +441,24 @@ FINDING_DETAILS = {
         "attack": "1. Attacker gains access to etcd backup or etcd data directory\n2. Reads all secrets in plaintext — SA tokens, TLS keys, database passwords\n3. Uses credentials for cluster-wide compromise",
         "remediation": "Enable encryption at rest via EncryptionConfig. On OpenShift, configure via apiserver resource spec.encryption.",
     },
+    "K8S-SEC-071": {
+        "title": "Weak Admission Enforcement",
+        "description": "Namespace Pod Security Admission is set to warn or audit instead of enforce, meaning dangerous workloads are allowed but only logged. Admission webhooks may exist but not actively block violations.",
+        "attack": "1. Deploy privileged pod in namespace with PSA set to warn\n2. Pod is created successfully despite violating security standards\n3. Warning is logged but pod runs unrestricted\n4. Attacker gains privileged access in a namespace that appears hardened",
+        "remediation": "Set Pod Security Admission labels to enforce: pod-security.kubernetes.io/enforce=restricted. On OpenShift, use restrictive SCCs.",
+    },
+    "K8S-SEC-072": {
+        "title": "Insecure OAuth Configuration",
+        "description": "OAuth server has insecure identity providers configured, anonymous access enabled, or weak token policies that could allow unauthorized authentication.",
+        "attack": "1. Discover OAuth server endpoint (/.well-known/oauth-authorization-server)\n2. Exploit insecure identity provider (HTPasswd with weak passwords, LDAP without TLS)\n3. Or use anonymous access if enabled to enumerate cluster resources\n4. Obtain valid token for lateral movement",
+        "remediation": "Use secure identity providers (OIDC, LDAP with TLS). Disable anonymous access. Set token expiry policies.",
+    },
+    "K8S-SEC-073": {
+        "title": "Long-Lived Service Account Token",
+        "description": "Service account uses a legacy long-lived token (non-expiring Secret-based token) instead of bound/projected tokens with expiry. Stolen tokens remain valid indefinitely.",
+        "attack": "1. Compromise pod and extract SA token from /var/run/secrets/\n2. Token is a legacy non-expiring Secret-based token\n3. Token remains valid even after pod is deleted\n4. Attacker maintains persistent access until token is manually revoked",
+        "remediation": "Use bound service account tokens (default in K8s 1.24+). Delete legacy token secrets. Set token expiry via BoundServiceAccountTokenVolume.",
+    },
     "K8S-SEC-999": {
         "title": "Unclassified Finding",
         "description": "This finding does not match a known rule pattern. Review the finding message for details.",

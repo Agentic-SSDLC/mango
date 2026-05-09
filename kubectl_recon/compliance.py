@@ -538,6 +538,24 @@ COMPLIANCE_MAP = {
         "nsa_cisa": ["Section 3 - Secrets: Enable encryption at rest for etcd"],
         "fedramp": ["SC-28 [Moderate, High]"],
     },
+    "K8S-SEC-071": {
+        "cis_benchmark": ["5.7.2 - Ensure Pod Security Admission is set to enforce"],
+        "nist_800_53": ["CM-6 - Configuration Settings", "AC-3 - Access Enforcement"],
+        "nsa_cisa": ["Section 3 - Pod Security: Enforce Pod Security Standards"],
+        "fedramp": ["CM-6 [Low, Moderate, High]", "AC-3 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-072": {
+        "cis_benchmark": [],
+        "nist_800_53": ["IA-2 - Identification and Authentication", "IA-5 - Authenticator Management"],
+        "nsa_cisa": ["Section 4 - Authentication: Use secure identity providers"],
+        "fedramp": ["IA-2 [Low, Moderate, High]", "IA-5 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-073": {
+        "cis_benchmark": ["5.1.6 - Ensure that Service Account Tokens are only mounted where necessary"],
+        "nist_800_53": ["IA-5 - Authenticator Management", "AC-2 - Account Management"],
+        "nsa_cisa": ["Section 4 - Authentication: Use bound service account tokens with expiry"],
+        "fedramp": ["IA-5 [Low, Moderate, High]", "AC-2 [Low, Moderate, High]"],
+    },
     "K8S-SEC-059": {
         "cis_benchmark": ["5.2.13 - Minimize the admission of containers with added capabilities"],
         "nist_800_53": ["SC-4 - Information in Shared System Resources", "AC-3 - Access Enforcement"],

@@ -409,3 +409,121 @@ def scan_cluster_security(namespace=None, all_namespaces=False):
     else:
         summary += "No cluster security issues found\n"
     return summary, findings, None
+
+
+def scan_admission_enforcement(namespace=None, all_namespaces=False):
+    """Check if admission controls are actually enforcing, not just warning."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+
+    ns_list = []
+    if all_namespaces:
+        ns_list = [ns.get("metadata", {}).get("name", "") for ns in get_json("namespaces")]
+    else:
+        ns_list = [namespace or "default"]
+
+    for ns_name in ns_list:
+        ns_objs = get_json("namespaces")
+        for ns_obj in ns_objs:
+            if ns_obj.get("metadata", {}).get("name", "") != ns_name:
+                continue
+            labels = ns_obj.get("metadata", {}).get("labels", {})
+            enforce = labels.get("pod-security.kubernetes.io/enforce", "")
+            warn = labels.get("pod-security.kubernetes.io/warn", "")
+            audit = labels.get("pod-security.kubernetes.io/audit", "")
+
+            if warn and not enforce:
+                findings["HIGH"].append(
+                    f"⚠️  {ns_name}: PSA set to warn ({warn}) but not enforce "
+                    f"-- dangerous pods allowed, only logged [K8S-SEC-071]"
+                )
+            elif audit and not enforce:
+                findings["MEDIUM"].append(
+                    f"⚠️  {ns_name}: PSA set to audit ({audit}) but not enforce "
+                    f"-- dangerous pods allowed silently [K8S-SEC-071]"
+                )
+            elif enforce == "privileged":
+                findings["MEDIUM"].append(
+                    f"⚠️  {ns_name}: PSA enforce=privileged -- effectively no restriction [K8S-SEC-071]"
+                )
+            break
+
+    total = sum(len(v) for v in findings.values())
+    summary = "--- ADMISSION ENFORCEMENT SCAN ---\n"
+    summary += f"Found {total} enforcement issue(s)\n" if total else "Admission enforcement OK\n"
+    return summary, findings, None
+
+
+def scan_oauth_config():
+    """Check OpenShift OAuth server configuration for insecure settings."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+
+    oauth = get_single_json("oauth", "cluster")
+    if not oauth:
+        return "", findings, None
+
+    spec = oauth.get("spec", {})
+    identity_providers = spec.get("identityProviders", [])
+
+    if not identity_providers:
+        findings["HIGH"].append(
+            "⚠️  OAuth: No identity providers configured -- cluster may allow anonymous or default auth [K8S-SEC-072]"
+        )
+    else:
+        for idp in identity_providers:
+            idp_name = idp.get("name", "unknown")
+            idp_type = idp.get("type", "")
+            mapping = idp.get("mappingMethod", "claim")
+
+            if idp_type == "HTPasswd":
+                findings["MEDIUM"].append(
+                    f"⚠️  OAuth: HTPasswd identity provider '{idp_name}' -- "
+                    f"local password file, no federation or MFA [K8S-SEC-072]"
+                )
+            if mapping == "add":
+                findings["HIGH"].append(
+                    f"⚠️  OAuth: Identity provider '{idp_name}' uses mappingMethod=add "
+                    f"-- automatically provisions users on first login [K8S-SEC-072]"
+                )
+
+    token_config = spec.get("tokenConfig", {})
+    access_token_max = token_config.get("accessTokenMaxAgeSeconds", 0)
+    if access_token_max == 0 or access_token_max > 86400:
+        findings["MEDIUM"].append(
+            "⚠️  OAuth: Access token max age is >24h or unlimited -- "
+            "stolen tokens remain valid for extended periods [K8S-SEC-072]"
+        )
+
+    total = sum(len(v) for v in findings.values())
+    summary = "--- OAUTH CONFIGURATION SCAN ---\n"
+    summary += f"Found {total} OAuth issue(s)\n" if total else "OAuth configuration OK\n"
+    return summary, findings, None
+
+
+def scan_token_lifetime(namespace=None, all_namespaces=False):
+    """Check for legacy long-lived SA tokens that don't expire."""
+    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+
+    ns_list = []
+    if all_namespaces:
+        ns_list = [ns.get("metadata", {}).get("name", "") for ns in get_json("namespaces")]
+    else:
+        ns_list = [namespace or "default"]
+
+    for ns in ns_list:
+        secrets = get_json("secrets", namespace=ns)
+        for secret in secrets:
+            secret_name = secret.get("metadata", {}).get("name", "")
+            secret_type = secret.get("type", "")
+            annotations = secret.get("metadata", {}).get("annotations", {})
+
+            if secret_type == "kubernetes.io/service-account-token":
+                sa_name = annotations.get("kubernetes.io/service-account.name", "unknown")
+                findings["MEDIUM"].append(
+                    f"⚠️  {ns}/{secret_name}: Legacy non-expiring SA token for '{sa_name}' "
+                    f"-- stolen tokens valid indefinitely [K8S-SEC-073]"
+                )
+
+    total = sum(len(v) for v in findings.values())
+    summary = "--- TOKEN LIFETIME SCAN ---\n"
+    summary += f"Found {total} long-lived token(s)\n" if total else "No legacy tokens found\n"
+    return summary, findings, None
