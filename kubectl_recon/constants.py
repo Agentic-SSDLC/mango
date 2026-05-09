@@ -99,4 +99,5 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-092": "IngressAnnotationInterference",
     "K8S-SEC-093": "MissingDefaultDenyPerTenant",
     "K8S-SEC-094": "CrossTenantNetworkAllowed",
+    "K8S-SEC-095": "KernelContainerEscapeCVE",
 }

@@ -163,6 +163,11 @@ _EXTRA_FRAMEWORKS = {
         "hipaa": ["164.312(e)(1) - Transmission Security"],
         "soc2": ["CC6.6 - System Boundaries"],
     },
+    "K8S-SEC-095": {
+        "pci_dss": ["2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
 }
 
 COMPLIANCE_MAP = {
@@ -849,6 +854,12 @@ COMPLIANCE_MAP = {
         "nist_800_53": ["SC-7 - Boundary Protection", "AC-4 - Information Flow Enforcement"],
         "nsa_cisa": ["Section 6 - Network Separation: Cross-tenant network rules"],
         "fedramp": ["SC-7 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-095": {
+        "cis_benchmark": [],
+        "nist_800_53": ["SI-2 - Flaw Remediation", "RA-5 - Vulnerability Monitoring and Scanning"],
+        "nsa_cisa": ["Section 3 - Pod Security: Keep kernel and container runtime updated"],
+        "fedramp": ["SI-2 [Low, Moderate, High]", "RA-5 [Low, Moderate, High]"],
     },
     "K8S-SEC-059": {
         "cis_benchmark": ["5.2.13 - Minimize the admission of containers with added capabilities"],

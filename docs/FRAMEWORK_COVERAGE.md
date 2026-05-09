@@ -2,7 +2,7 @@
 
 This document maps kubectl-recon's capabilities against industry-standard security frameworks. Use it to demonstrate coverage to leadership and auditors, and to identify where complementary tools are needed.
 
-**Last updated:** 2026-05-09 | **Version:** 1.5.0 | **SARIF Rules:** 87 | **Tests:** 565
+**Last updated:** 2026-05-09 | **Version:** 1.5.0 | **SARIF Rules:** 88 | **Tests:** 597
 
 ## OWASP Kubernetes Top 10 (2025)
 
@@ -56,7 +56,7 @@ Source: [attack.mitre.org/matrices/enterprise/containers](https://attack.mitre.o
 | Technique | ID | Coverage | Details |
 |-----------|----|----------|---------|
 | Escape to Host | T1611 | **Excellent** | SUID binaries, capabilities, writable paths, cgroup release_agent, core_pattern, ld.so.preload, runtime sockets, block devices, SELinux spc_t — all checked inside target pods |
-| Exploitation for Privilege Escalation | T1068 | **Partial** | Kernel version reported for CVE lookup. Roadmap: dynamic CVE correlation via OSV.dev |
+| Exploitation for Privilege Escalation | T1068 | **Covered** | Kernel version correlated against 13 known container escape CVEs (Dirty Pipe, nf_tables, OverlayFS, etc.). SUID binaries matched against 100+ GTFOBins entries. Optional OSV.dev enrichment via --online-enrich. |
 
 ### Defense Evasion
 
