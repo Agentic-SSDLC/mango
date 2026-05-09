@@ -55,6 +55,18 @@ def _mock_check_output(cmd, **kwargs):
 
     # oc/kubectl auth can-i
     if "auth" in cmd and "can-i" in cmd:
+        # Cross-tenant isolation: deployer-sa in team-alpha can access team-beta secrets
+        if "deployer-sa" in cmd_str and "team-beta" in cmd_str and "secrets" in cmd_str:
+            return b"yes\n"
+        # deployer-sa can access team-beta configmaps
+        if "deployer-sa" in cmd_str and "team-beta" in cmd_str and "configmaps" in cmd_str:
+            return b"yes\n"
+        # deployer-sa cannot access team-beta pods/exec
+        if "deployer-sa" in cmd_str and "team-beta" in cmd_str and ("pods" in cmd_str or "exec" in cmd_str):
+            raise subprocess.CalledProcessError(1, cmd, output=b"no\n")
+        # Default SA in team-alpha has no custom bindings (returns yes for general can-i)
+        if "-n" in cmd and "team-" in cmd_str:
+            raise subprocess.CalledProcessError(1, cmd, output=b"no\n")
         return b"yes\n"
 
     # oc/kubectl wait
@@ -181,7 +193,101 @@ def _route_get(resource, namespace, all_ns, cmd_str, cmd=None):
             if key in resource:
                 return _load_fixture(fixture)
 
+    # Tenant-specific namespace mocking
+    if namespace == "team-alpha":
+        if "rolebinding" in resource:
+            return json.dumps({"items": [
+                {"metadata": {"name": "deployer-binding"},
+                 "roleRef": {"kind": "Role", "name": "deployer-role"},
+                 "subjects": [{"kind": "ServiceAccount", "name": "deployer-sa", "namespace": "team-alpha"}]},
+            ]}).encode()
+        if "serviceaccount" in resource:
+            return json.dumps({"items": [
+                {"metadata": {"name": "default", "namespace": "team-alpha"}},
+                {"metadata": {"name": "deployer-sa", "namespace": "team-alpha"}},
+            ]}).encode()
+        if "resourcequota" in resource:
+            return json.dumps({"items": []}).encode()
+        if "limitrange" in resource:
+            return json.dumps({"items": []}).encode()
+        if "networkpolicie" in resource or "networkpolicy" in resource:
+            return json.dumps({"items": []}).encode()
+        if "pod" in resource:
+            return json.dumps({"items": [
+                {"metadata": {"name": "alpha-app-1", "namespace": "team-alpha"},
+                 "spec": {"containers": [{"name": "app"}]}},
+            ]}).encode()
+        if "service" in resource:
+            return json.dumps({"items": [
+                {"metadata": {"name": "alpha-api", "namespace": "team-alpha"},
+                 "spec": {"type": "ClusterIP", "ports": [{"port": 8080}]}},
+            ]}).encode()
+        if "ingress" in resource:
+            return json.dumps({"items": [
+                {"metadata": {"name": "alpha-ingress", "namespace": "team-alpha",
+                              "annotations": {"nginx.ingress.kubernetes.io/configuration-snippet": "proxy_set_header X-Hack true;"}},
+                 "spec": {"rules": [{"http": {"paths": [{"backend": {"service": {"name": "alpha-api"}}}]}}]}},
+            ]}).encode()
+
+    if namespace == "team-beta":
+        if "rolebinding" in resource:
+            return json.dumps({"items": []}).encode()
+        if "serviceaccount" in resource:
+            return json.dumps({"items": [
+                {"metadata": {"name": "default", "namespace": "team-beta"}},
+            ]}).encode()
+        if "resourcequota" in resource:
+            return json.dumps({"items": [
+                {"metadata": {"name": "beta-quota"}, "spec": {"hard": {
+                    "requests.cpu": "4", "requests.memory": "8Gi", "limits.cpu": "8", "limits.memory": "16Gi", "pods": "20",
+                }}},
+            ]}).encode()
+        if "limitrange" in resource:
+            return json.dumps({"items": [
+                {"metadata": {"name": "beta-limits"}, "spec": {"limits": [{"type": "Container", "default": {"cpu": "500m", "memory": "512Mi"}}]}},
+            ]}).encode()
+        if "networkpolicie" in resource or "networkpolicy" in resource:
+            return json.dumps({"items": [
+                {"metadata": {"name": "default-deny"}, "spec": {"podSelector": {}, "policyTypes": ["Ingress", "Egress"]}},
+            ]}).encode()
+        if "pod" in resource:
+            return json.dumps({"items": [
+                {"metadata": {"name": "beta-app-1", "namespace": "team-beta"},
+                 "spec": {"containers": [{"name": "app"}], "nodeSelector": {"pool": "team-beta"}}},
+            ]}).encode()
+        if "service" in resource:
+            return json.dumps({"items": [
+                {"metadata": {"name": "beta-api", "namespace": "team-beta"},
+                 "spec": {"type": "ClusterIP", "ports": [{"port": 8080}]}},
+            ]}).encode()
+        if "ingress" in resource:
+            return json.dumps({"items": []}).encode()
+
     # Single resource by name
+    if "namespace" in resource and "nonexistent" in cmd_str:
+        raise subprocess.CalledProcessError(1, cmd, output=b"", stderr=b"not found")
+    if "namespace" in resource and "team-alpha" in cmd_str:
+        return json.dumps({"metadata": {"name": "team-alpha", "labels": {}}}).encode()
+    if "namespace" in resource and "team-beta" in cmd_str:
+        return json.dumps({"metadata": {"name": "team-beta", "labels": {}}}).encode()
+
+    if "mutatingwebhookconfiguration" in resource:
+        return json.dumps({"items": [
+            {"metadata": {"name": "alpha-webhook"},
+             "webhooks": [{
+                 "name": "alpha-mutating.example.com",
+                 "clientConfig": {"service": {"name": "webhook-svc", "namespace": "team-alpha"}},
+             }]},
+        ]}).encode()
+    if "validatingwebhookconfiguration" in resource:
+        return json.dumps({"items": [
+            {"metadata": {"name": "beta-webhook"},
+             "webhooks": [{
+                 "name": "beta-validating.example.com",
+                 "clientConfig": {"service": {"name": "webhook-svc", "namespace": "kube-system"}},
+             }]},
+        ]}).encode()
+
     if "namespace" in resource and "vuln-operator" in cmd_str:
         return _load_fixture("vuln_operator_namespace.json")
     if "namespace" in resource and "vuln-workloads" in cmd_str:
@@ -241,6 +347,8 @@ def _route_get(resource, namespace, all_ns, cmd_str, cmd=None):
                     "items": [
                         {"metadata": {"name": "vuln-operator", "labels": {}}},
                         {"metadata": {"name": "vuln-workloads", "labels": {}}},
+                        {"metadata": {"name": "team-alpha", "labels": {}}},
+                        {"metadata": {"name": "team-beta", "labels": {}}},
                     ]
                 }
             ).encode()

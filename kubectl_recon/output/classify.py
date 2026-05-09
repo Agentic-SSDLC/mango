@@ -107,6 +107,28 @@ def classify_finding(message):
         return "K8S-SEC-069"
     elif "ENCRYPTION" in msg_upper and "REST" in msg_upper:
         return "K8S-SEC-070"
+    elif "CROSS-TENANT" in msg_upper and ("RESOURCE" in msg_upper or "ISOLATION" in msg_upper):
+        return "K8S-SEC-084"
+    elif "TENANT" in msg_upper and "NETWORK" in msg_upper and "REACH" in msg_upper:
+        return "K8S-SEC-085"
+    elif "TENANT" in msg_upper and "API ACCESS" in msg_upper:
+        return "K8S-SEC-086"
+    elif "WEBHOOK" in msg_upper and ("TENANT SCOPE" in msg_upper or "CLUSTER-WIDE" in msg_upper):
+        return "K8S-SEC-087"
+    elif "RESOURCEQUOTA" in msg_upper or "RESOURCE QUOTA" in msg_upper:
+        return "K8S-SEC-088"
+    elif "LIMITRANGE" in msg_upper or "LIMIT RANGE" in msg_upper:
+        return "K8S-SEC-089"
+    elif "NODE SCHEDULING" in msg_upper and "ISOLATION" in msg_upper:
+        return "K8S-SEC-090"
+    elif "CROSS-NAMESPACE" in msg_upper and ("CRD" in msg_upper or "REFERENCE" in msg_upper):
+        return "K8S-SEC-091"
+    elif "INGRESS" in msg_upper and (("ANNOTATION" in msg_upper and "INTERFERENCE" in msg_upper) or "SNIPPET" in msg_upper):
+        return "K8S-SEC-092"
+    elif "DEFAULT-DENY" in msg_upper and "TENANT" in msg_upper:
+        return "K8S-SEC-093"
+    elif "CROSS-TENANT" in msg_upper and "NETWORK" in msg_upper and "ALLOWED" in msg_upper:
+        return "K8S-SEC-094"
     return "K8S-SEC-999"
 
 
@@ -176,4 +198,15 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-027": "UnrestrictedEgress",
     "K8S-SEC-028": "SidecarBypass",
     "K8S-SEC-029": "OperatorCRDExposure",
+    "K8S-SEC-084": "CrossTenantResourceAccess",
+    "K8S-SEC-085": "TenantNetworkReach",
+    "K8S-SEC-086": "TenantAPIAccess",
+    "K8S-SEC-087": "WebhookCrossTenantScope",
+    "K8S-SEC-088": "MissingResourceQuota",
+    "K8S-SEC-089": "MissingLimitRange",
+    "K8S-SEC-090": "NoNodeSchedulingIsolation",
+    "K8S-SEC-091": "CrossNamespaceCRDReference",
+    "K8S-SEC-092": "IngressAnnotationInterference",
+    "K8S-SEC-093": "MissingDefaultDenyPerTenant",
+    "K8S-SEC-094": "CrossTenantNetworkAllowed",
 }

@@ -14,7 +14,7 @@ The tool exists at the intersection of three capabilities no other tool combines
 
 ## Current State (v1.4.0)
 
-- **76 SARIF rules** with compliance mapping (NIST 800-53, FedRAMP, CIS, NSA/CISA)
+- **87 SARIF rules** with compliance mapping (NIST 800-53, FedRAMP, CIS, NSA/CISA, PCI DSS, HIPAA, SOC 2)
 - **17 MCP tools** for Claude agentic workflows
 - **14 attack path templates** including persistence chains
 - **26 active recon checks** (8 network + 15 privesc/runtime on target pods + 3 operator-specific)
@@ -207,51 +207,17 @@ Also implemented: live persistence testing (creates/cleans test CRB and webhook 
 - Tool-ready output: hostname list (Nuclei/ffuf), nmap command, URL list (Burp)
 - Scope-aware: namespace scope shows only in-scope exposure, cluster-wide with `-A` or `--external-surface`
 
-### 3. Multi-Tenancy Isolation Assessment
+### 3. Multi-Tenancy Isolation Assessment — IMPLEMENTED
 
 **Impact: HIGH — critical for shared clusters**
 
 Ref: [Insinuator Namespace-Based Multi-Tenancy Methodology](https://insinuator.net/2026/03/methodology-for-assessing-namespace-based-multi-tenancy-setups/)
 
-New scan mode: `--tenant-isolation` (or `--multi-tenancy`) that systematically tests namespace isolation between tenants sharing a cluster.
+`--tenant-isolation` runs 6 passive checks: SA isolation matrix (K8S-SEC-084), webhook tenant scope (K8S-SEC-087), ResourceQuota/LimitRange (K8S-SEC-088/089), node scheduling isolation (K8S-SEC-090), data-plane network isolation (K8S-SEC-093/094), and cross-namespace references (K8S-SEC-091/092).
 
-**Tenant isolation matrix:**
-- Given namespaces as tenants, test every SA in tenant A for access to tenant B's resources (secrets, configmaps, pods, exec)
-- Not just "has cluster-admin" but "can `team-alpha/deployer-sa` read secrets in `team-beta`?"
-- Output as an isolation matrix table showing what crosses boundaries
+`--tenant-test` deploys a simulated attacker tenant pod in a separate namespace to prove isolation from a real neighbor perspective. Tests API access, network reach, DNS discovery, cloud metadata, and egress. Supports `--tenant-ns` for existing namespaces or creates a temporary one.
 
-**Resource exhaustion / quota analysis:**
-- ResourceQuota configured per tenant namespace?
-- LimitRange defaults set?
-- Can one tenant consume shared resources (CPU, memory, storage) starving others?
-
-**Cross-namespace CRD references:**
-- Can CRs in tenant A reference Secrets/ConfigMaps/Services in tenant B?
-- Ingress backends, cert-manager issuers, service mesh configs that cross namespace boundaries
-- Annotation-based cross-tenant interference (Ingress NGINX annotations, storage class annotations)
-
-**Webhook tenant scope:**
-- Do mutating/validating webhooks apply cluster-wide or only to the owning namespace?
-- Can a webhook installed by tenant A mutate pods in tenant B?
-
-**Node scheduling isolation:**
-- Are tenants constrained to specific node pools via nodeSelector/affinity?
-- Can tenant A's pods schedule on the same nodes as tenant B's?
-- Taint/toleration analysis per tenant namespace
-
-**Data-plane network isolation:**
-- Active probing between tenant namespaces (extend current cross-namespace check)
-- Service mesh policy enforcement between tenants
-- Egress restrictions per tenant
-
-**Simulated attacker tenant (`--tenant-test`):**
-- Deploy a recon pod in a separate namespace as a simulated malicious tenant
-- Use default SA (or minimal SA) — represents what a real neighbor tenant can do
-- From inside that pod: test API access to target namespace (secrets, pods, configmaps, exec)
-- Test network reach to target services, DNS resolution, service discovery
-- Proves isolation (or lack thereof) from an actual tenant perspective, not just RBAC theory
-- Clean up namespace after test
-- `--tenant-ns NAME` to use an existing namespace instead of creating one
+11 new SARIF rules (K8S-SEC-084 through K8S-SEC-094). Auto-discover tenants with `-A`, explicit list with `--tenant-namespaces`, or test specific pairs with `--tenant-test --tenant-ns ATTACKER -n TARGET`.
 
 ### 4. Additional Security Checks — IMPLEMENTED
 
