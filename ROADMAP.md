@@ -334,6 +334,32 @@ On managed clusters (ROSA, ARO), the attack surface shifts from "compromise the 
 - ARO managed identity scope — is it overly permissive?
 - OIDC provider trust relationship validation
 
+### External Attack Surface Intelligence
+
+**Impact: HIGH — saves time and reduces noise in external pentest phase**
+
+Don't replicate Nmap/Nuclei/Burp — instead, gather intelligence from inside the cluster that makes external tools targeted. Extends `--target-brief` with an "External Attack Surface" section.
+
+**From existing data (repackage for external testing):**
+- All Route/Ingress hostnames as a URL list (feed directly into Nuclei/Burp)
+- NodePort services with node IPs formatted for nmap (`nmap -sV -p 30000-32767 <ips>`)
+- LoadBalancer external IPs/hostnames
+- OAuth server and console URLs with auth bypass paths to test
+- API server accessibility (public vs private, `/healthz` and `/version` without auth)
+
+**Technology-specific unauthenticated endpoint lists:**
+- Prometheus → `/api/v1/query`, `/federate`, `/metrics`, `/graph`
+- Grafana → `/api/dashboards`, `/api/org`, `/login`
+- Alertmanager → `/api/v1/alerts`, `/api/v1/silences`
+- Console → `/oauth/authorize`, `/oauth/token`
+- Each endpoint with specific probe commands, not generic OWASP checklists
+
+**Output formats for external tools:**
+- Hostname list (one per line for Nuclei/ffuf/gobuster)
+- IP:port list for nmap
+- URL list for Burp Suite import
+- Markdown table for the report
+
 ### Additional Compliance Frameworks
 
 **Impact: MEDIUM — required for client-facing audit deliverables**
