@@ -25,7 +25,7 @@ spec:
       - name: operator
         image: alpine:latest
         imagePullPolicy: IfNotPresent
-        command: ["sh", "-c", "echo 'Operator started with API_KEY=AKIA0000VULNTEST1234'; sleep infinity"]
+        command: ["sh", "-c", "echo 'Operator started with API_KEY=AKIA0000VULNTEST1234'; while true; do echo 'debug' | nc -l -p 9999 2>/dev/null; done & sleep infinity"]
         env:
         - name: DB_PASSWORD
           value: "supersecret123"
