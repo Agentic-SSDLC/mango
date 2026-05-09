@@ -28,7 +28,7 @@ oc recon -n production --active-recon --recon-timeout 300
 3. **Exec** — runs each check as a separate `oc exec` command, capturing stdout
 4. **Cleanup** — deletes the pod in a `finally` block so it's always removed, even on errors
 
-## Checks Performed (23 total: 8 network + 12 privesc/runtime + 3 operator-specific)
+## Checks Performed (26 total: 8 network + 15 privesc/runtime + 3 operator-specific)
 
 ### 1. Cloud Metadata Service
 
@@ -154,14 +154,47 @@ Reads the container's effective Linux capabilities from /proc and decodes the bi
 ### 14. Writable Sensitive Paths
 
 ```bash
+# Auth files (CRITICAL — add root user without password)
+test -w /etc/passwd && echo "WRITABLE:/etc/passwd"
+
+# Persistence dirs (HIGH — cron jobs, SSH keys, sudoers)
 test -w /etc/cron.d && echo "WRITABLE:/etc/cron.d"
 ```
 
-Checks if persistence-enabling directories (cron.d, sudoers.d, .ssh, systemd units) are writable from inside the container. Writable paths enable attacker persistence that survives process restarts.
+Checks writable auth files (`/etc/passwd`, `/etc/shadow`, `/etc/group`, `/etc/sudoers`) as CRITICAL — an attacker can add a root user. Also checks persistence directories (cron.d, sudoers.d, .ssh, systemd) as HIGH.
 
-**SARIF Rule:** K8S-SEC-062 (HIGH)
+**SARIF Rule:** K8S-SEC-062 (CRITICAL for auth files, HIGH for persistence dirs)
 
-### 15. Container Runtime Sockets
+### 15. Container Escape Vectors
+
+```bash
+# Core pattern — execute commands as root on segfault
+test -w /proc/sys/kernel/core_pattern
+
+# Cgroup release_agent — classic Felix Wilhelm container escape
+test -w /sys/fs/cgroup/*/release_agent
+
+# LD_PRELOAD injection — every new process loads attacker library
+test -w /etc/ld.so.preload
+
+# Kernel panic trigger
+test -w /proc/sysrq-trigger
+
+# Host block devices — read/write entire host disk
+ls /dev/sda* /dev/vda* /dev/nvme*
+
+# Debug filesystems — kernel debugging access
+mount | grep -E 'debugfs|tracefs'
+
+# Kernel addresses — KASLR bypass
+dmesg | head -1
+```
+
+Checks for classic container escape and privilege escalation vectors. Each sub-check targets a specific technique used in real-world container breakouts.
+
+**SARIF Rule:** K8S-SEC-062 (CRITICAL for escape vectors), K8S-SEC-063 (CRITICAL for block devices)
+
+### 16. Container Runtime Sockets
 
 ```bash
 ls /var/run/docker.sock /var/run/crio/crio.sock /run/containerd/containerd.sock
@@ -171,7 +204,7 @@ Checks if container runtime sockets are accessible. A mounted runtime socket ena
 
 **SARIF Rule:** K8S-SEC-063 (CRITICAL)
 
-### 16. Kernel Version
+### 17. Kernel Version
 
 ```bash
 uname -r
@@ -181,7 +214,7 @@ Reports the kernel version for manual CVE lookup. Future: dynamic correlation vi
 
 **SARIF Rule:** INFO (reported for reference)
 
-### 17. Credential Exposure
+### 18. Credential Exposure
 
 ```bash
 env | grep -iE 'pass|key|token|secret|cred' | wc -l
@@ -189,7 +222,7 @@ env | grep -iE 'pass|key|token|secret|cred' | wc -l
 
 Counts credential-related environment variables visible from inside the container. Complements the static log scanning by checking what's actually accessible at runtime.
 
-### 18. SELinux Context
+### 19. SELinux Context
 
 ```bash
 cat /proc/self/attr/current
@@ -197,7 +230,7 @@ cat /proc/self/attr/current
 
 Reads the container's SELinux label. `spc_t` (super privileged container) means full host access with no SELinux confinement. `container_t` is the restricted default. OpenShift-specific — vanilla Kubernetes typically doesn't use SELinux.
 
-### 19. Seccomp Profile
+### 20. Seccomp Profile
 
 ```bash
 grep Seccomp /proc/self/status
@@ -205,7 +238,27 @@ grep Seccomp /proc/self/status
 
 Checks if a seccomp filter is active. Mode 0 = disabled (all syscalls available), mode 2 = filter active. Disabled seccomp combined with dangerous capabilities significantly increases escape risk.
 
-### 20. Host Process Visibility
+### 21. AppArmor Profile (vanilla K8s only)
+
+```bash
+cat /proc/self/attr/apparmor/current
+```
+
+Only runs on vanilla Kubernetes (skipped on OpenShift where SELinux is used). Checks if the AppArmor profile is `unconfined` — meaning no mandatory access control enforcement. OpenShift uses SELinux instead (check 19).
+
+**SARIF Rule:** HIGH (when unconfined)
+
+### 22. Writable Bind Mounts Without nosuid
+
+```bash
+mount | grep -v 'nosuid' | grep -E 'rw,' | grep -v 'proc|sys|dev|tmpfs|cgroup'
+```
+
+Detects writable host directory mounts that lack the `nosuid` flag. An attacker with root inside the container can plant a SUID binary on the shared mount and execute it from the host to obtain root. This is a common real-world misconfiguration (added to linPEAS in 2025).
+
+**SARIF Rule:** HIGH
+
+### 23. Host Process Visibility
 
 ```bash
 ls /proc/*/cmdline | wc -l
@@ -213,7 +266,7 @@ ls /proc/*/cmdline | wc -l
 
 Counts visible processes. If hostPID is enabled, the container sees all host processes (typically 50+). Confirms hostPID at runtime and enables credential harvesting from process environments.
 
-### 21. Host Network Exposure
+### 24. Host Network Exposure
 
 ```bash
 cat /proc/net/tcp | wc -l
@@ -221,7 +274,7 @@ cat /proc/net/tcp | wc -l
 
 Counts visible TCP connections. High count indicates hostNetwork is active, confirming the container shares the node's network stack for traffic interception.
 
-### 22. SA Token Type
+### 25. SA Token Type
 
 ```bash
 cat /var/run/secrets/kubernetes.io/serviceaccount/token | head -c 20
@@ -229,7 +282,7 @@ cat /var/run/secrets/kubernetes.io/serviceaccount/token | head -c 20
 
 Identifies whether the mounted SA token is a legacy long-lived token (JWT starting with `eyJ`) or a bound/projected token with audience and expiry restrictions.
 
-### 23. Container Runtime Detection
+### 26. Container Runtime Detection
 
 ```bash
 cat /proc/1/cgroup | head -3
