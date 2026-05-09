@@ -304,12 +304,29 @@ Checks an expert pentester would expect that we don't yet perform:
 - World-writable files in target containers (`find / -perm -o+w -type f`)
 - Sudo/sudoers configuration inside target pods
 
+### Managed Control Plane Security
+
+**Impact: HIGH — kube-bench can't run on ROSA/ARO managed control planes**
+
+Query OpenShift API for control plane configuration that pentesters can't access via node:
+- API server audit logging enabled and shipped (`oc get apiserver cluster`)
+- OAuth provider configuration (insecure providers, token lifetimes)
+- API server public accessibility vs VPN restriction
+- Encryption at rest status (`spec.encryption`)
+- Proxy configuration and egress restrictions
+- Ingress controller TLS configuration
+
+These are API-queryable without node access — exactly what's needed for managed clusters.
+
+### Additional Compliance Frameworks
+
+**Impact: MEDIUM — required for client-facing audit deliverables**
+
+Add PCI-DSS, HIPAA, and SOC2 control mappings to existing `COMPLIANCE_MAP` infrastructure. No new code needed — just data entries mapping existing SARIF rules to additional framework controls. Already have NIST 800-53, FedRAMP, CIS, and NSA/CISA.
+
 **Out of scope (complementary tools):**
-- Control plane config auditing → kube-bench
-- Runtime behavior monitoring → Falco
-- Image CVE scanning → Clair/Trivy (on roadmap)
-- Node-level hardening → kube-bench
-- PCI-DSS/HIPAA/SOC2 control mapping → compliance-specific tools
+- Runtime behavior monitoring → Falco (continuous monitoring, not point-in-time assessment)
+- Node-level hardening on self-managed clusters → kube-bench
 
 ### Granular Active Check Selection
 
