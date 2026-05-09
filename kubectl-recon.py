@@ -179,7 +179,7 @@ CI/CD:
     parser.add_argument(
         "--full",
         action="store_true",
-        help="Full passive assessment: verify, attack-paths, target-brief, all formats. Equivalent to --verify --attack-paths --target-brief --format all.",
+        help="Full assessment: verify, attack-paths, active-recon, target-brief, all formats.",
     )
     parser.add_argument(
         "--exploit",
@@ -189,7 +189,7 @@ CI/CD:
     parser.add_argument(
         "--auto-engage",
         action="store_true",
-        help="Full autonomous pentest workflow: scan, verify, attack-paths, prove-exploit, test-persistence, target-brief, report. Requires --operator.",
+        help="Full autonomous pentest workflow: scan, verify, attack-paths, active-recon, prove-exploit, test-persistence, target-brief, report. Requires --operator.",
     )
     parser.add_argument(
         "--baseline",
@@ -1348,9 +1348,11 @@ def main():
         args.verify = True
         args.attack_paths = True
         args.target_brief = True
+        args.active_recon = True
+        args._enabled_checks.add("active")
         if args.output_format == "markdown":
             args.output_format = "all"
-        print("📋 Full assessment mode: verify + attack-paths + target-brief", file=sys.stderr)
+        print("📋 Full assessment mode: verify + attack-paths + active-recon + target-brief", file=sys.stderr)
 
     if getattr(args, "exploit", False):
         if not args.operator:
@@ -1369,13 +1371,15 @@ def main():
         args.prove_exploit = True
         args.test_persistence = True
         args.target_brief = True
+        args.active_recon = True
+        args._enabled_checks.add("active")
         args.save_engagement = True
         if not args.output:
             args.output = f"engagement-{args.operator}"
         if args.output_format == "markdown":
             args.output_format = "all"
         print(
-            "🤖 Auto-engage mode: scan → verify → attack-paths → prove-exploit → test-persistence → report",
+            "🤖 Auto-engage mode: scan → verify → attack-paths → active-recon → prove-exploit → test-persistence → report",
             file=sys.stderr,
         )
 

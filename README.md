@@ -220,9 +220,9 @@ Active Recon:
   --no-dry-run             Execute exploit demos live (creates/cleans up test CRs)
   --test-persistence       Test if attacker can establish persistent access (RBAC backdoors, webhooks, subscription tampering, hostPath)
   --quick                  Quick recon: fast attack surface enumeration with testing guidance
-  --full                   Full passive assessment: verify + attack-paths + target-brief + all formats
+  --full                   Full assessment: verify + attack-paths + active-recon + target-brief + all formats
   --exploit                Exploitation testing: prove-exploit + test-persistence
-  --auto-engage            Full autonomous pentest workflow (scan + verify + exploit + persistence + report)
+  --auto-engage            Full autonomous pentest (scan + verify + active-recon + exploit + persistence + report)
 
 Analysis:
   --baseline FILE          Compare against a previous JSON scan to show fixed/new/unchanged findings
