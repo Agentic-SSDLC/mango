@@ -11,7 +11,7 @@ def scan_control_plane(namespace=None, all_namespaces=False):
     Queries OpenShift API for control plane settings that can't be checked
     by node-level tools like kube-bench on managed clusters.
     """
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     print("🔒 Scanning control plane configuration...", file=sys.stderr)
 
@@ -31,7 +31,7 @@ def scan_managed_service_attacks(namespace=None, all_namespaces=False):
 
     Tests 7 managed service attack scenarios via auth_can_i.
     """
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     print("🔒 Testing managed service attack scenarios...", file=sys.stderr)
 
@@ -63,7 +63,7 @@ def scan_managed_service_attacks(namespace=None, all_namespaces=False):
                 )
 
             if auth_can_i("update", "clusterversions", sa_namespace=ns, sa_name=sa_name):
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {sa_id}: SA can modify ClusterVersion "
                     f"-- force downgrade or change update channel [K8S-SEC-076]"
                 )
@@ -71,13 +71,13 @@ def scan_managed_service_attacks(namespace=None, all_namespaces=False):
             if auth_can_i("create", "silences", sa_namespace=ns, sa_name=sa_name) or auth_can_i(
                 "update", "alertmanagerconfigs", sa_namespace=ns, sa_name=sa_name
             ):
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {sa_id}: SA can suppress Alertmanager alerts "
                     f"-- hide ongoing compromise from monitoring [K8S-SEC-077]"
                 )
 
             if auth_can_i("update", "ingresscontrollers", sa_namespace=ns, sa_name=sa_name):
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {sa_id}: SA can modify IngressController "
                     f"-- MitM via wildcard certs or backend redirect [K8S-SEC-078]"
                 )
@@ -91,7 +91,7 @@ def scan_managed_service_attacks(namespace=None, all_namespaces=False):
             if auth_can_i("create", "prometheusrules", sa_namespace=ns, sa_name=sa_name) or auth_can_i(
                 "create", "servicemonitors", sa_namespace=ns, sa_name=sa_name
             ):
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {sa_id}: SA can create PrometheusRules/ServiceMonitors "
                     f"-- inject credential-scraping monitoring targets [K8S-SEC-080]"
                 )
@@ -111,7 +111,7 @@ def _check_audit_logging(findings):
     profile = audit.get("profile", "")
 
     if not profile or profile == "None":
-        findings["HIGH"].append(
+        findings["IMPORTANT"].append(
             "⚠️  Cluster: API server audit logging is disabled or not configured "
             "-- cannot detect unauthorized access [K8S-SEC-083]"
         )
@@ -129,7 +129,7 @@ def _check_ingress_controller(findings):
 
         default_cert = spec.get("defaultCertificate", {})
         if not default_cert.get("name"):
-            findings["MEDIUM"].append(
+            findings["MODERATE"].append(
                 f"⚠️  IngressController '{ic_name}': Using auto-generated default certificate "
                 f"-- clients may not trust it"
             )
@@ -137,7 +137,7 @@ def _check_ingress_controller(findings):
         tls_profile = spec.get("tlsSecurityProfile", {})
         tls_type = tls_profile.get("type", "")
         if tls_type == "Old":
-            findings["HIGH"].append(
+            findings["IMPORTANT"].append(
                 f"⚠️  IngressController '{ic_name}': TLS profile is 'Old' -- allows weak ciphers and legacy TLS versions"
             )
 
@@ -153,12 +153,12 @@ def _check_proxy_config(findings):
     no_proxy = spec.get("noProxy", "")
 
     if http_proxy and not https_proxy:
-        findings["MEDIUM"].append(
+        findings["MODERATE"].append(
             "⚠️  Cluster proxy: HTTP proxy configured without HTTPS proxy -- egress traffic may not be encrypted"
         )
 
     if no_proxy and "*" in no_proxy:
-        findings["HIGH"].append(
+        findings["IMPORTANT"].append(
             "⚠️  Cluster proxy: noProxy contains wildcard '*' -- proxy is effectively bypassed for all traffic"
         )
 
@@ -195,13 +195,13 @@ def _check_node_isolation(findings, namespace, all_namespaces):
             for tol in tolerations:
                 key = tol.get("key", "")
                 if key in ("node-role.kubernetes.io/master", "node-role.kubernetes.io/control-plane"):
-                    findings["HIGH"].append(
+                    findings["IMPORTANT"].append(
                         f"⚠️  {ns}/{pod_name}: Pod has control plane toleration '{key}' "
                         f"-- can be scheduled on master nodes [K8S-SEC-082]"
                     )
                     break
                 if not key and tol.get("operator") == "Exists":
-                    findings["MEDIUM"].append(
+                    findings["MODERATE"].append(
                         f"⚠️  {ns}/{pod_name}: Pod has wildcard toleration (all taints) "
                         f"-- can be scheduled anywhere including control plane [K8S-SEC-082]"
                     )

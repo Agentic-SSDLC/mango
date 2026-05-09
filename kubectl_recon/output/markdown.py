@@ -5,6 +5,7 @@ from collections import defaultdict
 
 from kubectl_recon.compliance import COMPLIANCE_MAP
 from kubectl_recon.constants import SARIF_RULE_NAMES, SEVERITY_ORDER
+from kubectl_recon.exploitability import ATTACKER_PERSPECTIVES, EXPLOITABILITY_MAP
 from kubectl_recon.findings import FINDING_DETAILS
 from kubectl_recon.output.classify import classify_finding, parse_finding_location
 from kubectl_recon.output.metadata import format_metadata_header
@@ -82,6 +83,7 @@ def format_full_report(
 
     structured = _structure_findings(pod_security_findings, log_summary)
     sections.append(_format_executive_summary(structured, log_summary, event_summary, operator_info=operator_info))
+    sections.append(_format_exploitability_overview(structured))
     sections.append(_format_findings_section(structured, full_output))
 
     # Remediation roadmap (prioritized fixes for engineering)
@@ -150,7 +152,7 @@ def format_full_report(
 
 def _structure_findings(pod_security_findings, log_summary=""):
     """Parse raw findings into structured objects grouped by rule ID."""
-    sev_rank = {"INFO": 0, "LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+    sev_rank = {"INFO": 0, "LOW": 1, "MODERATE": 2, "IMPORTANT": 3, "CRITICAL": 4}
     grouped = defaultdict(lambda: {"severity": "", "resources": [], "messages": set()})
 
     if pod_security_findings:
@@ -241,9 +243,9 @@ def _format_remediation_roadmap(structured):
 
         if group["severity"] == "CRITICAL":
             immediate.append(entry)
-        elif group["severity"] == "HIGH":
+        elif group["severity"] == "IMPORTANT":
             short_term.append(entry)
-        elif group["severity"] in ("MEDIUM", "LOW"):
+        elif group["severity"] in ("MODERATE", "LOW"):
             medium_term.append(entry)
 
     if not immediate and not short_term and not medium_term:
@@ -282,13 +284,13 @@ def _format_executive_summary(structured, log_summary="", event_summary="", oper
 
     total = sum(severity_counts.values())
     critical = severity_counts.get("CRITICAL", 0)
-    high = severity_counts.get("HIGH", 0)
+    high = severity_counts.get("IMPORTANT", 0)
 
     if critical > 0:
         risk_level = "Critical"
     elif high > 0:
         risk_level = "High"
-    elif severity_counts.get("MEDIUM", 0) > 0:
+    elif severity_counts.get("MODERATE", 0) > 0:
         risk_level = "Moderate"
     else:
         risk_level = "Low"
@@ -303,7 +305,7 @@ def _format_executive_summary(structured, log_summary="", event_summary="", oper
     lines.append(f"The security scan identified **{total} findings** across the target environment:\n")
     lines.append("| Severity | Count |")
     lines.append("|----------|-------|")
-    for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+    for sev in ["CRITICAL", "IMPORTANT", "MODERATE", "LOW", "INFO"]:
         count = severity_counts.get(sev, 0)
         if count > 0:
             lines.append(f"| {sev} | {count} |")
@@ -321,7 +323,7 @@ def _format_executive_summary(structured, log_summary="", event_summary="", oper
     if top_findings:
         lines.append("**Key findings requiring immediate attention:**\n")
         for rule_id, group in top_findings:
-            if group["severity"] not in ("CRITICAL", "HIGH"):
+            if group["severity"] not in ("CRITICAL", "IMPORTANT"):
                 continue
             details = FINDING_DETAILS.get(rule_id, {})
             title = details.get("title", SARIF_RULE_NAMES.get(rule_id, rule_id))
@@ -338,6 +340,41 @@ def _format_executive_summary(structured, log_summary="", event_summary="", oper
             "**Cluster Events:** Warning events detected including pod restart loops. See Event Analysis section.\n"
         )
 
+    return "\n".join(lines)
+
+
+def _format_exploitability_overview(structured):
+    """Render exploitability overview table grouped by attacker perspective."""
+    lines = []
+    lines.append("## Exploitability Overview\n")
+    lines.append("Which findings are exploitable from each attacker position:\n")
+
+    perspective_counts = {}
+    for persp_id in ATTACKER_PERSPECTIVES:
+        perspective_counts[persp_id] = {"total": 0, "CRITICAL": 0, "IMPORTANT": 0, "MODERATE": 0, "LOW": 0}
+
+    for rule_id, group in structured.items():
+        exploit = EXPLOITABILITY_MAP.get(rule_id)
+        if not exploit:
+            continue
+        severity = group["severity"]
+        for persp in exploit["perspectives"]:
+            if persp in perspective_counts:
+                perspective_counts[persp]["total"] += 1
+                if severity in perspective_counts[persp]:
+                    perspective_counts[persp][severity] += 1
+
+    lines.append("| Attacker Position | Findings | Critical | Important | Moderate | Low |")
+    lines.append("|-------------------|----------|----------|-----------|----------|-----|")
+    for persp_id, persp_info in ATTACKER_PERSPECTIVES.items():
+        c = perspective_counts[persp_id]
+        if c["total"] == 0:
+            continue
+        lines.append(
+            f"| {persp_info['label']} | {c['total']} | {c['CRITICAL']} | {c['IMPORTANT']} | {c['MODERATE']} | {c['LOW']} |"
+        )
+
+    lines.append("")
     return "\n".join(lines)
 
 
@@ -421,6 +458,14 @@ def _format_findings_section(structured, full_output=False):
                 refs.append(f"SOC 2: {compliance['soc2'][0]}")
             if refs:
                 lines.append(f"**Compliance:** {' | '.join(refs)}\n")
+
+        exploit = EXPLOITABILITY_MAP.get(rule_id)
+        if exploit:
+            persp_labels = [ATTACKER_PERSPECTIVES[p]["label"] for p in exploit["perspectives"] if p in ATTACKER_PERSPECTIVES]
+            if persp_labels:
+                lines.append(f"**Exploitability:** {', '.join(persp_labels)} | Prerequisite: {exploit['prerequisite']}")
+            if exploit.get("pentester_note"):
+                lines.append(f"**Pentester Note:** {exploit['pentester_note']}\n")
 
     return "\n".join(lines)
 

@@ -51,7 +51,7 @@ ATTACK_PATH_TEMPLATES = [
     {
         "name": "Privilege Escalation via Root + SA RBAC",
         "requires_any_combo": [("K8S-SEC-004", "K8S-SEC-030"), ("K8S-SEC-004", "K8S-SEC-033")],
-        "risk": "HIGH",
+        "risk": "IMPORTANT",
         "impact": "Root container compromise leads to credential theft via overpermissioned SA",
         "steps_template": [
             "Exploit vulnerability in {pod} running as root",
@@ -62,7 +62,7 @@ ATTACK_PATH_TEMPLATES = [
     {
         "name": "Cross-Namespace Lateral Movement",
         "requires_any_combo": [("K8S-SEC-024", "K8S-SEC-030"), ("K8S-SEC-024",)],
-        "risk": "HIGH",
+        "risk": "IMPORTANT",
         "impact": "Pivot from compromised namespace to reach services and resources in other namespaces",
         "steps_template": [
             "Compromise pod in {namespace}",
@@ -284,7 +284,7 @@ def build_attack_paths(findings):
                             }
                         )
 
-    severity_order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+    severity_order = {"CRITICAL": 0, "IMPORTANT": 1, "MODERATE": 2, "LOW": 3}
     paths.sort(key=lambda p: (severity_order.get(p["risk_score"], 9), -len(p["steps"])))
 
     return paths

@@ -97,7 +97,7 @@ def _run_privesc_on_pod(target_pod, target_ns, findings):
         suid_bins = [b.strip() for b in out.strip().splitlines() if b.strip()]
         dangerous = [b for b in suid_bins if any(g in b.split("/")[-1] for g in GTFOBINS)]
         if dangerous:
-            findings["HIGH"].append(
+            findings["IMPORTANT"].append(
                 f"⚠️  {pod_id}: SUID binaries enabling privesc: {', '.join(dangerous[:5])} [K8S-SEC-060]"
             )
         elif suid_bins:
@@ -117,7 +117,7 @@ def _run_privesc_on_pod(target_pod, target_ns, findings):
                     f"🚨 {pod_id}: Container escape capabilities: {', '.join(escape)} [K8S-SEC-061]"
                 )
             elif dangerous_caps:
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {pod_id}: Dangerous effective capabilities: {', '.join(dangerous_caps[:8])} [K8S-SEC-061]"
                 )
         except ValueError:
@@ -144,7 +144,7 @@ def _run_privesc_on_pod(target_pod, target_ns, findings):
                 f"🚨 {pod_id}: Writable auth files: {', '.join(privesc_files)} -- add root user without password [K8S-SEC-062]"
             )
         if persist_dirs:
-            findings["HIGH"].append(
+            findings["IMPORTANT"].append(
                 f"⚠️  {pod_id}: Writable sensitive paths: {', '.join(persist_dirs)} -- persistence possible [K8S-SEC-062]"
             )
 
@@ -191,11 +191,11 @@ def _run_privesc_on_pod(target_pod, target_ns, findings):
         target_pod, target_ns, ["sh", "-c", "mount 2>/dev/null | grep -E 'debugfs|tracefs' | head -2"], timeout=5
     )
     if rc == 0 and out and out.strip():
-        findings["HIGH"].append(f"⚠️  {pod_id}: Debug filesystem mounted -- kernel debugging access")
+        findings["IMPORTANT"].append(f"⚠️  {pod_id}: Debug filesystem mounted -- kernel debugging access")
 
     rc, out = _exec_in_pod(target_pod, target_ns, ["sh", "-c", "dmesg 2>/dev/null | head -1"], timeout=5)
     if rc == 0 and out and out.strip() and "Permission denied" not in out:
-        findings["MEDIUM"].append(f"⚠️  {pod_id}: dmesg readable -- kernel addresses exposed for KASLR bypass")
+        findings["MODERATE"].append(f"⚠️  {pod_id}: dmesg readable -- kernel addresses exposed for KASLR bypass")
 
     rc, out = _exec_in_pod(
         target_pod,
@@ -250,7 +250,7 @@ def _run_privesc_on_pod(target_pod, target_ns, findings):
         try:
             cred_count = int(out.strip())
             if cred_count > 0:
-                findings["HIGH"].append(f"⚠️  {pod_id}: {cred_count} credential-related environment variable(s) exposed")
+                findings["IMPORTANT"].append(f"⚠️  {pod_id}: {cred_count} credential-related environment variable(s) exposed")
         except ValueError:
             pass
 
@@ -287,7 +287,7 @@ def _run_privesc_on_pod(target_pod, target_ns, findings):
             if "Seccomp:" in line:
                 mode = line.split(":")[-1].strip()
                 if mode == "0":
-                    findings["HIGH"].append(
+                    findings["IMPORTANT"].append(
                         f"⚠️  {pod_id}: Seccomp disabled (mode 0) -- all syscalls available for escape"
                     )
                 elif mode == "2":
@@ -306,7 +306,7 @@ def _run_privesc_on_pod(target_pod, target_ns, findings):
         if rc == 0 and out:
             profile = out.strip()
             if "unconfined" in profile.lower():
-                findings["HIGH"].append(f"⚠️  {pod_id}: AppArmor profile is unconfined -- no mandatory access control")
+                findings["IMPORTANT"].append(f"⚠️  {pod_id}: AppArmor profile is unconfined -- no mandatory access control")
 
     # Writable bind mounts without nosuid
     rc, out = _exec_in_pod(
@@ -320,7 +320,7 @@ def _run_privesc_on_pod(target_pod, target_ns, findings):
         timeout=5,
     )
     if rc == 0 and out and out.strip():
-        findings["HIGH"].append(f"⚠️  {pod_id}: Writable bind mount without nosuid -- SUID binary planting possible")
+        findings["IMPORTANT"].append(f"⚠️  {pod_id}: Writable bind mount without nosuid -- SUID binary planting possible")
 
     # Host process visibility (hostPID)
     rc, out = _exec_in_pod(target_pod, target_ns, ["sh", "-c", "ls /proc/*/cmdline 2>/dev/null | wc -l"], timeout=5)
@@ -340,7 +340,7 @@ def _run_privesc_on_pod(target_pod, target_ns, findings):
     if rc == 0 and out and out.strip():
         try:
             if int(out.strip()) > 20:
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {pod_id}: {out.strip()} TCP connections visible -- hostNetwork likely active"
                 )
         except ValueError:
@@ -415,7 +415,7 @@ def run_active_recon(
     port_scan_scope="top1000",
 ):
     """Deploy an ephemeral recon pod and run active checks from inside the cluster."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     image = image or DEFAULT_RECON_IMAGE
     ns = namespace or "default"
     pod_name = f"recon-{random.randint(10000, 99999)}"
@@ -522,7 +522,7 @@ def run_active_recon(
         rc, out = _exec_in_pod(pod_name, ns, ["curl", "-sk", "https://kubernetes.default.svc/api/v1/namespaces"])
         if rc == 0 and "items" in out:
             ns_count = out.count('"name"')
-            findings["HIGH"].append(
+            findings["IMPORTANT"].append(
                 f"⚠️  {ns}/{pod_name}: SA token can list namespaces ({ns_count} visible) - Excessive SA token permissions"
             )
         rc, out = _exec_in_pod(pod_name, ns, ["curl", "-sk", "https://kubernetes.default.svc/api/v1/secrets"])
@@ -535,7 +535,7 @@ def run_active_recon(
         print("   [3/8] Testing egress (internet access)...", file=sys.stderr)
         rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "5", "https://ifconfig.me"])
         if rc == 0 and out and len(out) < 50:
-            findings["MEDIUM"].append(
+            findings["MODERATE"].append(
                 f"⚠️  {ns}/{pod_name}: Unrestricted egress - Pod can reach internet (IP: {out.strip()[:20]})"
             )
 
@@ -550,7 +550,7 @@ def run_active_recon(
                 break
             rc, out = _exec_in_pod(pod_name, ns, ["curl", "-s", "-m", "3", f"http://{node_ip}:10255/pods"])
             if rc == 0 and "items" in out:
-                findings["HIGH"].append(f"⚠️  {ns}/{pod_name}: Kubelet read-only API accessible at {node_ip}:10255")
+                findings["IMPORTANT"].append(f"⚠️  {ns}/{pod_name}: Kubelet read-only API accessible at {node_ip}:10255")
                 break
 
         # Check 5: Cross-namespace service access
@@ -563,7 +563,7 @@ def run_active_recon(
                 ["curl", "-s", "-m", "2", "-o", "/dev/null", "-w", "%{http_code}", f"http://{fqdn}:{svc['port']}"],
             )
             if rc == 0 and out and out != "000":
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  {ns}/{pod_name}: Cross-namespace access to {svc['namespace']}/{svc['name']}:{svc['port']} reachable (HTTP {out})"
                 )
 
@@ -578,7 +578,7 @@ def run_active_recon(
                     timeout=8,
                 )
                 if "verify error" in out.lower() or "certificate has expired" in out.lower():
-                    findings["HIGH"].append(
+                    findings["IMPORTANT"].append(
                         f"⚠️  {ns}/{svc['name']}: Weak TLS - certificate issue on {svc['name']}:{svc['port']}"
                     )
                 elif "CONNECTED" not in out and rc != 0:
@@ -604,7 +604,7 @@ def run_active_recon(
                     ],
                 )
                 if rc == 0 and out and out != "000":
-                    findings["MEDIUM"].append(
+                    findings["MODERATE"].append(
                         f"⚠️  {ns}/{svc['name']}: Plaintext HTTP service on port {svc['port']} - No TLS"
                     )
 
@@ -653,7 +653,7 @@ def run_active_recon(
                             try:
                                 port_num = int(entry.split("/")[0])
                                 if port_num not in all_known:
-                                    findings["HIGH"].append(
+                                    findings["IMPORTANT"].append(
                                         f"⚠️  {ns}/{pod_info['name']}: Undeclared open port {port_num} on pod IP {pod_info['ip']} - Not in container spec or services"
                                     )
                             except (ValueError, IndexError):
@@ -719,7 +719,7 @@ def run_active_recon(
             from kubectl_recon.client import auth_can_i as _auth_can_i
 
             if _auth_can_i("update", "configmaps", sa_namespace=ns):
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {ns}/{pod_name}: Recon pod SA can modify ConfigMaps in operator namespace -- Config injection risk"
                 )
             if _auth_can_i("update", "secrets", sa_namespace=ns):

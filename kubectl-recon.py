@@ -55,7 +55,7 @@ from kubectl_recon.scanners.recon import format_recon_report, gather_recon_data
 from kubectl_recon.scanners.resources import get_cluster_resources, get_namespaced_resources, sanitize_data
 from kubectl_recon.security import DEFAULT_LOG_PATTERNS
 
-SEVERITY_RANK = {"LOW": 0, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 3}
+SEVERITY_RANK = {"LOW": 0, "MODERATE": 1, "IMPORTANT": 2, "CRITICAL": 3}
 
 
 def _should_show_severity(sev, min_severity):
@@ -331,12 +331,12 @@ CI/CD:
     )
     parser.add_argument(
         "--min-severity",
-        choices=["CRITICAL", "HIGH", "MEDIUM", "LOW"],
+        choices=["CRITICAL", "IMPORTANT", "MODERATE", "LOW"],
         help="Only show findings at or above this severity in console output. Does not affect file output.",
     )
     parser.add_argument(
         "--fail-on",
-        choices=["CRITICAL", "HIGH", "MEDIUM", "LOW"],
+        choices=["CRITICAL", "IMPORTANT", "MODERATE", "LOW"],
         help="Exit with code 2 if findings exist at or above this severity. Use in CI/CD pipelines to gate deployments.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
@@ -438,7 +438,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
         file=sys.stderr,
     )
 
-    all_pod_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    all_pod_findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     all_log_summary_parts = []
     audit_warnings = []
 
@@ -686,7 +686,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
         model = args.model or config.get("model") or DEFAULT_MODEL
         checked_patterns_list = list(DEFAULT_LOG_PATTERNS.keys()) if log_summary else []
         pod_security_summary_text = ""
-        for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+        for sev in ["CRITICAL", "IMPORTANT", "MODERATE", "LOW", "INFO"]:
             if all_pod_findings[sev]:
                 pod_security_summary_text += f"\n### {sev} ({len(all_pod_findings[sev])} issues)\n"
                 for finding in all_pod_findings[sev]:
@@ -768,7 +768,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
         else:
             print(format_operator_report(operator_info, full_output=args.full_output))
             min_sev = getattr(args, "min_severity", None)
-            for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+            for sev in ["CRITICAL", "IMPORTANT", "MODERATE", "LOW", "INFO"]:
                 if all_pod_findings[sev] and _should_show_severity(sev, min_sev):
                     print(f"\n### {sev} ({len(all_pod_findings[sev])} issues)\n")
                     for finding in all_pod_findings[sev]:
@@ -1186,7 +1186,7 @@ def scan_namespace_batched(args, api_key, model, scan_metadata=None):
     print("=" * 70, file=sys.stderr)
 
     # Track aggregate results
-    all_pod_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    all_pod_findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     all_log_findings = []
     all_warnings = []
     total_pods_scanned = 0
@@ -1294,7 +1294,7 @@ def scan_namespace_batched(args, api_key, model, scan_metadata=None):
 
     if args.scan_pods and any(all_pod_findings.values()):
         print("\n--- POD SECURITY FINDINGS (All Namespaces) ---\n")
-        for severity in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+        for severity in ["CRITICAL", "IMPORTANT", "MODERATE", "LOW", "INFO"]:
             if all_pod_findings[severity]:
                 print(f"\n### {severity} ({len(all_pod_findings[severity])} issues)\n")
 
@@ -1616,7 +1616,7 @@ def _run_scan_dispatch(args, api_key, config, model, scan_metadata):
                 f.write(report)
             print(f"✅ Report saved to: {args.output}")
 
-        for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW"]:
+        for sev in ["CRITICAL", "IMPORTANT", "MODERATE", "LOW"]:
             for finding in cross_findings.get(sev, []):
                 print(finding)
         sys.exit(0)
@@ -1674,7 +1674,7 @@ def _run_scan_dispatch(args, api_key, config, model, scan_metadata):
             audit_warnings.append(log_warning)
 
     pod_security_summary = ""
-    pod_security_findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    pod_security_findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     ns_arg = args.namespace if not args.all_namespaces else None
     ns_all = args.all_namespaces
 

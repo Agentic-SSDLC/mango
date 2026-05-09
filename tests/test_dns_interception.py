@@ -115,8 +115,8 @@ class TestScanDNSInterception:
 
         with patch("kubectl_recon.scanners.dns_interception.get_json", side_effect=mock_get_json):
             summary, findings, _ = scan_dns_interception(namespace="test")
-            assert len(findings["HIGH"]) >= 1
-            assert any("short name" in f and "db" in f for f in findings["HIGH"])
+            assert len(findings["IMPORTANT"]) >= 1
+            assert any("short name" in f and "db" in f for f in findings["IMPORTANT"])
 
     def test_detects_short_reference_in_configmap(self):
         from kubectl_recon.scanners.dns_interception import scan_dns_interception
@@ -139,8 +139,8 @@ class TestScanDNSInterception:
 
         with patch("kubectl_recon.scanners.dns_interception.get_json", side_effect=mock_get_json):
             summary, findings, _ = scan_dns_interception(namespace="test")
-            assert len(findings["HIGH"]) >= 1
-            assert any("cache" in f for f in findings["HIGH"])
+            assert len(findings["IMPORTANT"]) >= 1
+            assert any("cache" in f for f in findings["IMPORTANT"])
 
     def test_existing_service_is_medium(self):
         from kubectl_recon.scanners.dns_interception import scan_dns_interception
@@ -171,8 +171,8 @@ class TestScanDNSInterception:
 
         with patch("kubectl_recon.scanners.dns_interception.get_json", side_effect=mock_get_json):
             summary, findings, _ = scan_dns_interception(namespace="test")
-            assert len(findings["MEDIUM"]) >= 1
-            assert any("FQDN" in f for f in findings["MEDIUM"])
+            assert len(findings["MODERATE"]) >= 1
+            assert any("FQDN" in f for f in findings["MODERATE"])
 
     def test_dotted_name_namespace_exists(self):
         from kubectl_recon.scanners.dns_interception import scan_dns_interception
@@ -200,8 +200,8 @@ class TestScanDNSInterception:
 
         with patch("kubectl_recon.scanners.dns_interception.get_json", side_effect=mock_get_json):
             summary, findings, _ = scan_dns_interception(namespace="test")
-            assert len(findings["HIGH"]) >= 1
-            assert any("staging" in f and "search domain" in f for f in findings["HIGH"])
+            assert len(findings["IMPORTANT"]) >= 1
+            assert any("staging" in f and "search domain" in f for f in findings["IMPORTANT"])
 
     def test_fqdn_not_flagged(self):
         from kubectl_recon.scanners.dns_interception import scan_dns_interception

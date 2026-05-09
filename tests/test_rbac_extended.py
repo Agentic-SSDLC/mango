@@ -55,8 +55,8 @@ class TestGroupSubjectAnalysis:
         with patch("kubectl_recon.scanners.rbac.get_json", side_effect=mock_get_json):
             _, findings, _ = scan_rbac(namespace="test")
 
-        assert len(findings["HIGH"]) >= 1
-        assert any("system:authenticated" in f and "write permissions" in f for f in findings["HIGH"])
+        assert len(findings["IMPORTANT"]) >= 1
+        assert any("system:authenticated" in f and "write permissions" in f for f in findings["IMPORTANT"])
 
     def test_unauthenticated_group_binding(self):
         """CRB with system:unauthenticated group triggers HIGH finding."""
@@ -93,8 +93,8 @@ class TestGroupSubjectAnalysis:
         with patch("kubectl_recon.scanners.rbac.get_json", side_effect=mock_get_json):
             _, findings, _ = scan_rbac(namespace="test")
 
-        assert len(findings["HIGH"]) >= 1
-        assert any("system:unauthenticated" in f and "Unauthenticated" in f for f in findings["HIGH"])
+        assert len(findings["IMPORTANT"]) >= 1
+        assert any("system:unauthenticated" in f and "Unauthenticated" in f for f in findings["IMPORTANT"])
 
     def test_user_cluster_admin_binding(self):
         """CRB with User subject bound to cluster-admin triggers HIGH finding."""
@@ -129,8 +129,8 @@ class TestGroupSubjectAnalysis:
         with patch("kubectl_recon.scanners.rbac.get_json", side_effect=mock_get_json):
             _, findings, _ = scan_rbac(namespace="test")
 
-        assert len(findings["HIGH"]) >= 1
-        assert any("rogue-admin@example.com" in f and "cluster-admin" in f for f in findings["HIGH"])
+        assert len(findings["IMPORTANT"]) >= 1
+        assert any("rogue-admin@example.com" in f and "cluster-admin" in f for f in findings["IMPORTANT"])
 
     def test_rolebinding_cluster_admin_escalation(self):
         """RoleBinding referencing cluster-admin ClusterRole triggers CRITICAL finding."""
@@ -189,8 +189,8 @@ class TestGroupSubjectAnalysis:
         with patch("kubectl_recon.scanners.rbac.get_json", side_effect=mock_get_json):
             _, findings, _ = scan_rbac(namespace="prod")
 
-        assert len(findings["MEDIUM"]) >= 1
-        assert any("default" in f and "custom-rb" in f for f in findings["MEDIUM"])
+        assert len(findings["MODERATE"]) >= 1
+        assert any("default" in f and "custom-rb" in f for f in findings["MODERATE"])
 
     def test_group_in_rolebinding(self):
         """Group subject in RoleBinding triggers MEDIUM finding."""
@@ -219,8 +219,8 @@ class TestGroupSubjectAnalysis:
         with patch("kubectl_recon.scanners.rbac.get_json", side_effect=mock_get_json):
             _, findings, _ = scan_rbac(namespace="dev")
 
-        assert len(findings["MEDIUM"]) >= 1
-        assert any("system:authenticated" in f and "namespace-level" in f for f in findings["MEDIUM"])
+        assert len(findings["MODERATE"]) >= 1
+        assert any("system:authenticated" in f and "namespace-level" in f for f in findings["MODERATE"])
 
 
 class TestConfigMapContentScan:
@@ -245,8 +245,8 @@ class TestConfigMapContentScan:
 
         with patch("kubectl_recon.scanners.rbac.get_json", return_value=mock_cms):
             summary, findings, _ = scan_configmap_content(namespace="test")
-            assert len(findings["HIGH"]) >= 1
-            assert any("connection string" in f for f in findings["HIGH"])
+            assert len(findings["IMPORTANT"]) >= 1
+            assert any("connection string" in f for f in findings["IMPORTANT"])
 
     def test_detects_password_key(self):
         from unittest.mock import patch
@@ -262,8 +262,8 @@ class TestConfigMapContentScan:
 
         with patch("kubectl_recon.scanners.rbac.get_json", return_value=mock_cms):
             summary, findings, _ = scan_configmap_content(namespace="test")
-            assert len(findings["MEDIUM"]) >= 1
-            assert any("PASSWORD" in f for f in findings["MEDIUM"])
+            assert len(findings["MODERATE"]) >= 1
+            assert any("PASSWORD" in f for f in findings["MODERATE"])
 
     def test_configmap_with_multiple_patterns(self):
         """A single ConfigMap with multiple sensitive keys produces multiple findings."""

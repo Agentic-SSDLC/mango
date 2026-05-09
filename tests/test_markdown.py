@@ -119,7 +119,7 @@ class TestFormatFullReport:
     def test_empty_findings_produces_report(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
             scan_metadata={},
             pod_security_findings=findings,
@@ -178,7 +178,7 @@ class TestFormatWithVerificationResults:
     def test_verified_findings_section_present(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         verified = [
             {
                 "rule_id": "K8S-SEC-001",
@@ -207,7 +207,7 @@ class TestFormatWithVerificationResults:
     def test_no_verification_section_when_none(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
             scan_metadata={},
             pod_security_findings=findings,
@@ -220,7 +220,7 @@ class TestFormatWithAttackPaths:
     def test_attack_paths_section_present(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         paths = [
             {
                 "title": "Container Escape via Privileged Pod",
@@ -256,7 +256,7 @@ class TestFormatWithAttackPaths:
     def test_no_attack_paths_when_none(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
             scan_metadata={},
             pod_security_findings=findings,
@@ -269,7 +269,7 @@ class TestFormatExploitResults:
     def test_exploit_results_in_report(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": ["🚨 ns/pod: PRIVILEGED container"], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": ["🚨 ns/pod: PRIVILEGED container"], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         exploit_results = [
             {
                 "success": True,
@@ -293,7 +293,7 @@ class TestFormatExploitResults:
     def test_dry_run_exploit_results(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         exploit_results = [
             {
                 "success": False,
@@ -314,7 +314,7 @@ class TestFormatExploitResults:
     def test_no_exploit_results_when_none(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(scan_metadata={}, pod_security_findings=findings, exploit_results=None)
         assert "## Exploit Demonstration Results" not in report
 
@@ -323,7 +323,7 @@ class TestFormatReconciliationTrace:
     def test_narrative_renders_as_numbered_steps(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": ["finding"], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": ["finding"], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         exploit_results = [
             {
                 "success": True,
@@ -354,7 +354,7 @@ class TestFormatReconciliationTrace:
     def test_webhook_results_render_as_table(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         exploit_results = [
             {
                 "success": False,
@@ -379,7 +379,7 @@ class TestFormatReconciliationTrace:
     def test_security_context_renders_as_yaml(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         exploit_results = [
             {
                 "success": True,
@@ -412,7 +412,7 @@ class TestFormatReconciliationTrace:
     def test_backward_compatible_without_new_fields(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         exploit_results = [
             {
                 "success": False,
@@ -437,7 +437,7 @@ class TestFormatHypothesesInReport:
     def test_hypotheses_in_report(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": ["🚨 ns/pod: PRIVILEGED container"], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": ["🚨 ns/pod: PRIVILEGED container"], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         hypotheses = [
             {
                 "id": "H-003",
@@ -457,7 +457,7 @@ class TestFormatHypothesesInReport:
     def test_no_hypotheses_when_none(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(scan_metadata={}, pod_security_findings=findings, hypotheses=None)
         assert "## Investigation Hypotheses" not in report
 
@@ -466,7 +466,7 @@ class TestFormatLogSection:
     def test_log_section_with_sensitive_patterns(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         log_summary = (
             "Sensitive pattern matches found:\n"
             "- Pod 'vuln-operator/vuln-pod': Matches [AWS Access Key, Generic Password/Token]\n"
@@ -486,7 +486,7 @@ class TestFormatLogSection:
     def test_log_section_alerts_in_executive_summary(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         log_summary = "Sensitive pattern matches found:\n- Pod 'ns/pod': Matches [password]\n"
         report = format_full_report(
             scan_metadata={},
@@ -498,7 +498,7 @@ class TestFormatLogSection:
     def test_no_log_section_when_empty(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
             scan_metadata={},
             pod_security_findings=findings,
@@ -511,7 +511,7 @@ class TestFormatEventSection:
     def test_event_section_with_warnings(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         event_summary = (
             "The following Warning events were detected in the cluster:\n"
             "---\n"
@@ -533,7 +533,7 @@ class TestFormatEventSection:
     def test_event_backoff_in_executive_summary(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         event_summary = "---\nBackOff detected\n---"
         report = format_full_report(
             scan_metadata={},
@@ -545,7 +545,7 @@ class TestFormatEventSection:
     def test_no_event_section_when_empty(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
             scan_metadata={},
             pod_security_findings=findings,
@@ -558,7 +558,7 @@ class TestFormatEmptyEverything:
     def test_completely_empty_scan(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
             scan_metadata={},
             pod_security_findings=findings,
@@ -583,7 +583,7 @@ class TestFormatEmptyEverything:
     def test_empty_scan_has_methodology(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
             scan_metadata={},
             pod_security_findings=findings,

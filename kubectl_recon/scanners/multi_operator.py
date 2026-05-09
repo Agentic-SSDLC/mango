@@ -41,7 +41,7 @@ def scan_all_operators(namespace=None):
 
     Returns (summary, operator_profiles, cross_operator_findings)
     """
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     print("🔍 Discovering all operators in the cluster...", file=sys.stderr)
     operators = discover_all_operators(namespace=namespace)
@@ -105,7 +105,7 @@ def _find_cross_operator_risks(profiles, namespace_map, findings):
     # 1. Shared namespaces (privilege confusion)
     for ns_name, op_names in namespace_map.items():
         if len(op_names) > 1 and ns_name != "[cluster-wide]":
-            findings["MEDIUM"].append(
+            findings["MODERATE"].append(
                 f"⚠️  Namespace '{ns_name}': Shared by operators {', '.join(op_names)} "
                 f"-- Privilege confusion risk: one operator's SA may access another's resources"
             )
@@ -133,7 +133,7 @@ def _find_cross_operator_risks(profiles, namespace_map, findings):
 
                     can_update = auth_can_i("update", resource, sa_namespace=op_a["namespace"], sa_name=sa)
                     if can_update:
-                        findings["HIGH"].append(
+                        findings["IMPORTANT"].append(
                             f"⚠️  Cross-operator: {op_a['name']} SA '{sa}' can UPDATE "
                             f"{crd.get('kind', crd_name)} CRs owned by {op_b['name']}"
                         )
@@ -142,7 +142,7 @@ def _find_cross_operator_risks(profiles, namespace_map, findings):
     cluster_admins = [op for op in profiles if op["blast_radius"] == "CRITICAL"]
     if len(cluster_admins) > 1:
         names = [op["name"] for op in cluster_admins]
-        findings["HIGH"].append(
+        findings["IMPORTANT"].append(
             f"⚠️  Multiple operators with CRITICAL blast radius: {', '.join(names)} "
             f"-- Compromising any one gives cluster-admin access to all others"
         )
@@ -175,7 +175,7 @@ def _find_cross_operator_risks(profiles, namespace_map, findings):
                         resource_to_webhooks.setdefault(key, []).append(wh_name)
     for resource_key, wh_names in resource_to_webhooks.items():
         if len(set(wh_names)) > 1:
-            findings["MEDIUM"].append(
+            findings["MODERATE"].append(
                 f"⚠️  Overlapping webhooks on '{resource_key}': {', '.join(set(wh_names))} "
                 f"-- Conflicting validation/mutation may create bypass opportunities"
             )
@@ -202,7 +202,7 @@ def format_multi_operator_report(profiles, findings):
     lines.append("")
 
     critical_findings = findings.get("CRITICAL", [])
-    high_findings = findings.get("HIGH", [])
+    high_findings = findings.get("IMPORTANT", [])
     if critical_findings or high_findings:
         lines.append("### Cross-Operator Attack Chains\n")
         for f in critical_findings:

@@ -16,7 +16,7 @@ def test_persistence_mechanisms(operator_info, dry_run=True):
     """
     results = {
         "persistence_checks": [],
-        "findings": {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []},
+        "findings": {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []},
         "summary": {"total_checks": 0, "persistence_possible": 0, "mitigated": 0},
     }
 
@@ -46,7 +46,7 @@ def test_persistence_mechanisms(operator_info, dry_run=True):
         sub_result = _check_subscription_tampering(sa_name, sa_namespace)
         results["persistence_checks"].append(sub_result)
         if sub_result["can_persist"]:
-            results["findings"]["HIGH"].append(
+            results["findings"]["IMPORTANT"].append(
                 f"⚠️  {op_id}: SA '{sa_name}' can modify OLM Subscriptions "
                 f"-- operator supply chain tampering possible [K8S-SEC-058]"
             )
@@ -190,7 +190,7 @@ def _check_subscription_tampering(sa_name, sa_namespace):
         "sa": f"{sa_namespace}/{sa_name}",
         "can_persist": can_update,
         "evidence": evidence,
-        "severity": "HIGH",
+        "severity": "IMPORTANT",
     }
 
 

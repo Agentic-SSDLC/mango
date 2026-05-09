@@ -6,7 +6,7 @@ HYPOTHESIS_TEMPLATES = [
         "name": "Operator CR Privilege Escalation",
         "trigger": lambda ctx: (
             ctx.get("operator")
-            and ctx["operator"].get("blast_radius") in ("CRITICAL", "HIGH")
+            and ctx["operator"].get("blast_radius") in ("CRITICAL", "IMPORTANT")
             and any(r in ctx["rule_ids"] for r in ("K8S-SEC-040", "K8S-SEC-041", "K8S-SEC-042", "K8S-SEC-043"))
         ),
         "realistic_impact": "CRITICAL -- any user with CR create permissions inherits the operator's elevated SA",

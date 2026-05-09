@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 from kubectl_recon.compliance import COMPLIANCE_MAP
 from kubectl_recon.constants import VERSION
+from kubectl_recon.exploitability import EXPLOITABILITY_MAP
 from kubectl_recon.output.classify import classify_finding, parse_finding_location
 
 
@@ -32,8 +33,8 @@ def convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_me
     # Map our severity levels to SARIF levels
     severity_map = {
         "CRITICAL": "error",
-        "HIGH": "error",
-        "MEDIUM": "warning",
+        "IMPORTANT": "error",
+        "MODERATE": "warning",
         "LOW": "note",
         "INFO": "note",
     }
@@ -429,6 +430,13 @@ def convert_to_sarif(pod_security_findings, log_summary, namespace_info, scan_me
     for rule_id, rule in rules.items():
         if rule_id in COMPLIANCE_MAP:
             rule["properties"]["compliance"] = COMPLIANCE_MAP[rule_id]
+        if rule_id in EXPLOITABILITY_MAP:
+            exp = EXPLOITABILITY_MAP[rule_id]
+            rule["properties"]["exploitability"] = {
+                "perspectives": exp["perspectives"],
+                "prerequisite": exp["prerequisite"],
+                "exploit_position": exp["exploit_position"],
+            }
 
     sarif["runs"][0]["tool"]["driver"]["rules"] = list(rules.values())
 

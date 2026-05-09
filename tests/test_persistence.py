@@ -48,7 +48,7 @@ class TestSubscriptionTampering:
 
         result = _check_subscription_tampering("vuln-operator-sa", "vuln-operator")
         assert result["rule_id"] == "K8S-SEC-058"
-        assert result["severity"] == "HIGH"
+        assert result["severity"] == "IMPORTANT"
         assert isinstance(result["can_persist"], bool)
 
 
@@ -103,7 +103,7 @@ class TestPersistenceIntegration:
     def test_persistence_in_report(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": ["finding"], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": ["finding"], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         persistence = {
             "persistence_checks": [
                 {
@@ -145,7 +145,7 @@ class TestRemediationValidation:
         from kubectl_recon.analysis.remediation import compare_with_baseline
 
         baseline = {"findings": [], "metadata": {"scan_start": "2026-01-01"}}
-        current = [{"rule_id": "K8S-SEC-001", "severity": "HIGH", "namespace": "ns", "pod": "pod-1"}]
+        current = [{"rule_id": "K8S-SEC-001", "severity": "IMPORTANT", "namespace": "ns", "pod": "pod-1"}]
         result = compare_with_baseline(current, baseline)
         assert result["summary"]["new_count"] == 1
         assert result["summary"]["fixed_count"] == 0
@@ -153,7 +153,7 @@ class TestRemediationValidation:
     def test_unchanged_findings(self):
         from kubectl_recon.analysis.remediation import compare_with_baseline
 
-        finding = {"rule_id": "K8S-SEC-001", "severity": "HIGH", "namespace": "ns", "pod": "pod-abc12"}
+        finding = {"rule_id": "K8S-SEC-001", "severity": "IMPORTANT", "namespace": "ns", "pod": "pod-abc12"}
         baseline = {"findings": [finding], "metadata": {"scan_start": "2026-01-01"}}
         result = compare_with_baseline([finding], baseline)
         assert result["summary"]["unchanged_count"] == 1
@@ -189,7 +189,7 @@ class TestRemediationValidation:
     def test_remediation_in_report(self):
         from kubectl_recon.output.markdown import format_full_report
 
-        findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         remediation = {
             "baseline_date": "2026-01-01",
             "comparison": {
@@ -408,14 +408,14 @@ class TestPersistenceReportRendering:
             "baseline_date": "2026-01-01",
             "comparison": {
                 "fixed": [],
-                "new": [{"rule_id": "K8S-SEC-010", "severity": "HIGH", "message": "log exposure"}],
+                "new": [{"rule_id": "K8S-SEC-010", "severity": "IMPORTANT", "message": "log exposure"}],
                 "unchanged": [],
             },
             "summary": {
                 "fixed_count": 0,
                 "new_count": 1,
                 "unchanged_count": 0,
-                "by_severity": {"fixed": {}, "new": {"HIGH": 1}},
+                "by_severity": {"fixed": {}, "new": {"IMPORTANT": 1}},
             },
         }
         section = _format_remediation_section(results)

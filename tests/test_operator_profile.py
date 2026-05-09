@@ -23,7 +23,7 @@ class TestBuildOperatorProfile:
         assert profile["provider"] == "CrunchyData"
         assert profile["maturity"] == "stable"
         assert profile["inferred_category"] == "database"
-        assert profile["data_sensitivity"] == "HIGH"
+        assert profile["data_sensitivity"] == "IMPORTANT"
 
     def test_profile_without_csv(self):
         from kubectl_recon.scanners.operator import build_operator_profile
@@ -33,7 +33,7 @@ class TestBuildOperatorProfile:
         assert profile["display_name"] == ""
         assert profile["inferred_category"] == "database"
         assert profile["inferred_purpose"] == "Database"
-        assert profile["data_sensitivity"] == "HIGH"
+        assert profile["data_sensitivity"] == "IMPORTANT"
 
     def test_purpose_inference_from_image(self):
         from kubectl_recon.scanners.operator import build_operator_profile
@@ -98,7 +98,7 @@ class TestBuildOperatorProfile:
         operator_info = {"image": "custom-thing:latest", "operator_name": "custom-thing"}
         profile = build_operator_profile(operator_info)
         assert profile["inferred_purpose"] == "General workload management"
-        assert profile["data_sensitivity"] == "MEDIUM"
+        assert profile["data_sensitivity"] == "MODERATE"
 
     def test_manages_from_crd_descriptions(self):
         from kubectl_recon.scanners.operator import build_operator_profile

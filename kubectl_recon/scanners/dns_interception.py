@@ -94,7 +94,7 @@ def scan_dns_interception(namespace=None, all_namespaces=False, operator_info=No
 
     Returns (summary, findings, warning)
     """
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
     vulnerable_refs = []
 
     namespaces_to_scan = []
@@ -159,14 +159,14 @@ def scan_dns_interception(namespace=None, all_namespaces=False, operator_info=No
 
         if ref["type"] == "short":
             if hostname not in ref["caller_svc_names"]:
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {ref['resource']}: References '{display}' by short name "
                     f"(in {ref['source']}) -- No service named '{hostname}' exists in namespace "
                     f"'{ref['caller_namespace']}'. An attacker can create one to intercept traffic "
                     f"(DNS name squatting)"
                 )
             else:
-                findings["MEDIUM"].append(
+                findings["MODERATE"].append(
                     f"⚠️  {ref['resource']}: References '{display}' by short name "
                     f"(in {ref['source']}) instead of FQDN -- Vulnerable to interception if "
                     f"the existing service is replaced by an attacker"
@@ -176,7 +176,7 @@ def scan_dns_interception(namespace=None, all_namespaces=False, operator_info=No
             target_ns = ref.get("target_namespace", "")
             svc_name = ref.get("service_name", "")
             if target_ns in all_namespace_names:
-                findings["HIGH"].append(
+                findings["IMPORTANT"].append(
                     f"⚠️  {ref['resource']}: References '{display}' (in {ref['source']}) -- "
                     f"DNS search domains resolve this as service '{svc_name}' in namespace '{target_ns}' "
                     f"(which exists). An attacker who creates Service '{svc_name}' in namespace '{target_ns}' "

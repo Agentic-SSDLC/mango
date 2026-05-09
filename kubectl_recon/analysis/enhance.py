@@ -19,7 +19,7 @@ def enhance_offline_findings(findings, verbose=False):
     # Track which explanations we've shown to avoid repetition
     shown_explanations = set()
 
-    for severity in ["CRITICAL", "HIGH"]:
+    for severity in ["CRITICAL", "IMPORTANT"]:
         if not findings.get(severity):
             continue
 
@@ -77,7 +77,7 @@ def enhance_offline_findings(findings, verbose=False):
         enhanced += "\n--- IMMEDIATE REMEDIATION CHECKLIST ---\n\n"
 
         critical_count = len(findings.get("CRITICAL", []))
-        high_count = len(findings.get("HIGH", []))
+        high_count = len(findings.get("IMPORTANT", []))
 
         if critical_count > 0:
             enhanced += f"🚨 URGENT: {critical_count} CRITICAL issues found\n\n"

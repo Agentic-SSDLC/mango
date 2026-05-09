@@ -23,7 +23,7 @@ class EngagementState:
     def __init__(self, path=None):
         self.path = path or ENGAGEMENT_DIR
         self.sessions = []
-        self.findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+        self.findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         self.evidence = []
         self.hypotheses_tested = []
         self.hypotheses_pending = []

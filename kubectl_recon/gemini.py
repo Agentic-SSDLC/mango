@@ -30,7 +30,7 @@ An automated pod security scanner has already identified specific security issue
 
 ### Input:
 You will receive:
-1. **Pod Security Scan Results**: Detailed findings organized by severity (CRITICAL, HIGH, MEDIUM, LOW, INFO)
+1. **Pod Security Scan Results**: Detailed findings organized by severity (CRITICAL, IMPORTANT, MODERATE, LOW, INFO)
 2. **Namespace Context**: Information about which namespace(s) were scanned
 
 ### Your Task:
@@ -39,12 +39,12 @@ Analyze the pod security findings and create a comprehensive security report wit
 
 **Executive Summary:**
 * Brief overview of the pod security posture
-* Highlight the CRITICAL and HIGH findings that need immediate attention
+* Highlight the CRITICAL and IMPORTANT findings that need immediate attention
 * Assess the overall risk level (Critical Risk, High Risk, Moderate Risk, Low Risk)
 * Mention the total number of issues by severity
 
 **Critical Attack Vectors:**
-* Focus ONLY on CRITICAL and HIGH severity findings
+* Focus ONLY on CRITICAL and IMPORTANT severity findings
 * For each critical issue, explain:
   - **What**: Clear description of the vulnerability
   - **Why It Matters**: The security impact
@@ -53,7 +53,7 @@ Analyze the pod security findings and create a comprehensive security report wit
 * Group related findings (e.g., if multiple pods are privileged, discuss together)
 
 **Medium & Low Priority Issues:**
-* Summarize MEDIUM findings with brief remediation guidance
+* Summarize MODERATE findings with brief remediation guidance
 * Mention LOW and INFO findings as best-practice improvements
 * Don't duplicate the full list - the user already has it
 
@@ -72,7 +72,7 @@ Analyze the pod security findings and create a comprehensive security report wit
 * Recommend additional tools for comprehensive security (e.g., Trivy for CVEs, Falco for runtime, kube-bench for CIS)
 
 ### Compliance Justification:
-* For CRITICAL and HIGH findings, cite the specific compliance controls violated (NIST 800-53, FedRAMP, CIS)
+* For CRITICAL and IMPORTANT findings, cite the specific compliance controls violated (NIST 800-53, FedRAMP, CIS)
 * Include the control ID, title, and FedRAMP baseline level (e.g., "AC-6 Least Privilege [FedRAMP Moderate, High]")
 * Use the compliance reference section below to map findings to controls
 * This helps auditors and compliance teams justify remediation priority
@@ -82,7 +82,7 @@ Analyze the pod security findings and create a comprehensive security report wit
 * Don't just repeat the scan output - add value through analysis and context
 * Keep explanations clear and actionable
 * Use Markdown formatting for readability
-* Include severity emoji indicators: 🚨 for CRITICAL, ⚠️ for HIGH, ℹ️ for MEDIUM/LOW
+* Include severity emoji indicators: 🚨 for CRITICAL, ⚠️ for IMPORTANT, ℹ️ for MODERATE/LOW
 
 ### Disclaimer:
 End with: "This analysis is based on pod configuration data. Runtime behavior analysis and CVE scanning require additional tools (Falco, Trivy, etc.)."
@@ -253,7 +253,7 @@ These files represent the current state of the cluster's configuration."
   * Look for any other misconfigurations that could be exploited.
 
 * **Compliance Justification:**
-  * For CRITICAL and HIGH findings, cite the specific compliance controls violated.
+  * For CRITICAL and IMPORTANT findings, cite the specific compliance controls violated.
   * Reference NIST 800-53 controls, FedRAMP baseline levels, CIS Kubernetes Benchmark sections, and NSA/CISA guidance.
   * Include the control ID and title (e.g., "AC-6 Least Privilege [FedRAMP Moderate, High]").
   * A compliance reference section is provided below with control IDs, descriptions, and documentation URLs — use these to justify remediation recommendations.
@@ -302,7 +302,7 @@ These files represent the current state of the cluster's configuration."
         try:
             findings_by_sev = {}
             for line in pod_security_summary.split("\n"):
-                for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
+                for sev in ["CRITICAL", "IMPORTANT", "MODERATE", "LOW", "INFO"]:
                     if f"### {sev}" in line:
                         current_sev = sev
                         break

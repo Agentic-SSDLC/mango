@@ -6,7 +6,7 @@ from kubectl_recon.security import PERMISSIVE_SCCS
 
 def scan_network_policies(namespace=None, all_namespaces=False):
     """Scan for missing or incomplete NetworkPolicy coverage."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     policies = get_json("networkpolicies", namespace=namespace, all_namespaces=all_namespaces)
 
@@ -15,7 +15,7 @@ def scan_network_policies(namespace=None, all_namespaces=False):
         ns_scope = "cluster"
 
     if not policies:
-        findings["MEDIUM"].append(f"⚠️  {ns_scope}: No NetworkPolicies found - All pod-to-pod traffic is unrestricted")
+        findings["MODERATE"].append(f"⚠️  {ns_scope}: No NetworkPolicies found - All pod-to-pod traffic is unrestricted")
     else:
         has_default_deny = False
         for pol in policies:
@@ -24,13 +24,13 @@ def scan_network_policies(namespace=None, all_namespaces=False):
                 has_default_deny = True
                 break
         if not has_default_deny:
-            findings["MEDIUM"].append(
+            findings["MODERATE"].append(
                 f"⚠️  {ns_scope}: No default-deny NetworkPolicy - Pods without matching policies have unrestricted access"
             )
 
     summary_parts = []
-    if findings["MEDIUM"]:
-        summary_parts.append(f"{len(findings['MEDIUM'])} network policy issue(s)")
+    if findings["MODERATE"]:
+        summary_parts.append(f"{len(findings['MODERATE'])} network policy issue(s)")
     else:
         summary_parts.append("NetworkPolicy coverage OK")
 
@@ -40,7 +40,7 @@ def scan_network_policies(namespace=None, all_namespaces=False):
 
 def scan_psa_labels(namespace=None, all_namespaces=False):
     """Check Pod Security Admission labels on namespaces."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     namespaces_to_check = []
     if all_namespaces:
@@ -61,11 +61,11 @@ def scan_psa_labels(namespace=None, all_namespaces=False):
         enforce = labels.get("pod-security.kubernetes.io/enforce", "")
 
         if not enforce:
-            findings["HIGH"].append(
+            findings["IMPORTANT"].append(
                 f"⚠️  {name}: No Pod Security Admission enforce label - No PSA enforcement on this namespace"
             )
         elif enforce == "privileged":
-            findings["MEDIUM"].append(
+            findings["MODERATE"].append(
                 f"⚠️  {name}: Pod Security Admission enforce='privileged' - Effectively no PSA restriction"
             )
         elif enforce == "baseline":
@@ -84,7 +84,7 @@ def scan_psa_labels(namespace=None, all_namespaces=False):
 
 def scan_scc_usage(namespace=None, all_namespaces=False, pods_cache=None):
     """Check which OpenShift SCCs pods are using (skips silently on vanilla K8s)."""
-    findings = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []}
+    findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
     if pods_cache is not None:
         pods = pods_cache
@@ -111,10 +111,10 @@ def scan_scc_usage(namespace=None, all_namespaces=False, pods_cache=None):
             findings["CRITICAL"].append(
                 f"🚨 {pod_id}: Using SCC '{scc}' - Grants full host access and elevated privileges"
             )
-        elif severity == "HIGH":
-            findings["HIGH"].append(f"⚠️  {pod_id}: Using SCC '{scc}' - Relaxed security constraints")
-        elif severity == "MEDIUM":
-            findings["MEDIUM"].append(f"⚠️  {pod_id}: Using SCC '{scc}' - Grants some elevated network access")
+        elif severity == "IMPORTANT":
+            findings["IMPORTANT"].append(f"⚠️  {pod_id}: Using SCC '{scc}' - Relaxed security constraints")
+        elif severity == "MODERATE":
+            findings["MODERATE"].append(f"⚠️  {pod_id}: Using SCC '{scc}' - Grants some elevated network access")
 
     if not has_scc:
         return "", findings, None

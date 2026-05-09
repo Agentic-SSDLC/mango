@@ -18,8 +18,8 @@ class TestConvertToJson:
     def test_findings_structure(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod: PRIVILEGED container - test"],
-            "HIGH": [],
-            "MEDIUM": [],
+            "IMPORTANT": [],
+            "MODERATE": [],
             "LOW": [],
             "INFO": [],
         }
@@ -38,8 +38,8 @@ class TestConvertToJson:
     def test_compliance_has_fedramp(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod: PRIVILEGED container"],
-            "HIGH": [],
-            "MEDIUM": [],
+            "IMPORTANT": [],
+            "MODERATE": [],
             "LOW": [],
             "INFO": [],
         }
@@ -74,8 +74,8 @@ class TestConvertToJson:
         """Findings that don't match parse_finding_location are silently skipped."""
         findings = {
             "CRITICAL": ["This is not a valid finding format at all"],
-            "HIGH": [],
-            "MEDIUM": [],
+            "IMPORTANT": [],
+            "MODERATE": [],
             "LOW": [],
             "INFO": [],
         }
@@ -114,8 +114,8 @@ class TestWriteJsonOutput:
     def _sample_findings(self):
         return {
             "CRITICAL": ["🚨 ns/pod: PRIVILEGED container - test"],
-            "HIGH": [],
-            "MEDIUM": [],
+            "IMPORTANT": [],
+            "MODERATE": [],
             "LOW": [],
             "INFO": [],
         }

@@ -16,8 +16,8 @@ class TestConvertToSarif:
     def test_findings_converted(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod[c]: PRIVILEGED container - test"],
-            "HIGH": [],
-            "MEDIUM": [],
+            "IMPORTANT": [],
+            "MODERATE": [],
             "LOW": [],
             "INFO": [],
         }
@@ -57,8 +57,8 @@ class TestConvertToSarif:
     def test_severity_mapping(self):
         findings = {
             "CRITICAL": ["🚨 ns/pod: PRIVILEGED container"],
-            "HIGH": ["⚠️  ns/pod: Running as ROOT (UID 0)"],
-            "MEDIUM": ["⚠️  ns/pod: No resource LIMITS set"],
+            "IMPORTANT": ["⚠️  ns/pod: Running as ROOT (UID 0)"],
+            "MODERATE": ["⚠️  ns/pod: No resource LIMITS set"],
             "LOW": ["ℹ️  ns/pod: No liveness probe"],
             "INFO": [],
         }
@@ -80,7 +80,7 @@ class TestConvertToSarif:
 class TestWriteSarifOutput:
     def test_write_to_file(self, tmp_path):
         sarif_data = convert_to_sarif(
-            {"CRITICAL": ["🚨 ns/pod[c]: PRIVILEGED container"], "HIGH": [], "MEDIUM": [], "LOW": [], "INFO": []},
+            {"CRITICAL": ["🚨 ns/pod[c]: PRIVILEGED container"], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []},
             "",
             "test-ns",
         )
