@@ -340,19 +340,29 @@ On managed clusters (ROSA, ARO), the attack surface shifts from "compromise the 
 
 Don't replicate Nmap/Nuclei/Burp — instead, gather intelligence from inside the cluster that makes external tools targeted. Extends `--target-brief` with an "External Attack Surface" section.
 
-**From existing data (repackage for external testing):**
+**New data to collect (not currently gathered):**
+- API server public accessibility (can `/healthz` be reached without auth from internet?)
+- Node external/public IPs (NodePort services are reachable on these)
+- LoadBalancer actual external IPs (`.status.loadBalancer.ingress[]`)
+- TLS certificate SANs/CN on Routes (what domain names are valid targets)
+- OAuth metadata endpoint (`/.well-known/oauth-authorization-server`)
+- Console URL (`oc get console.config.openshift.io cluster`)
+- Internal image registry exposure (is it routed? can anonymous users pull?)
+- Metrics endpoint exposure (Prometheus/Grafana/node-exporter via Routes)
+
+**Always include cluster-scoped surface regardless of namespace/operator scope** — an external attacker doesn't respect namespace boundaries. Even a namespace-scoped scan should report the API server, console, OAuth, and all cluster-wide Routes.
+
+**Repackage existing data for external tools:**
 - All Route/Ingress hostnames as a URL list (feed directly into Nuclei/Burp)
-- NodePort services with node IPs formatted for nmap (`nmap -sV -p 30000-32767 <ips>`)
+- NodePort services with node external IPs formatted for nmap
 - LoadBalancer external IPs/hostnames
-- OAuth server and console URLs with auth bypass paths to test
-- API server accessibility (public vs private, `/healthz` and `/version` without auth)
 
 **Technology-specific unauthenticated endpoint lists:**
 - Prometheus → `/api/v1/query`, `/federate`, `/metrics`, `/graph`
 - Grafana → `/api/dashboards`, `/api/org`, `/login`
 - Alertmanager → `/api/v1/alerts`, `/api/v1/silences`
 - Console → `/oauth/authorize`, `/oauth/token`
-- Each endpoint with specific probe commands, not generic OWASP checklists
+- Each with specific probe commands, not generic OWASP checklists
 
 **Output formats for external tools:**
 - Hostname list (one per line for Nuclei/ffuf/gobuster)
