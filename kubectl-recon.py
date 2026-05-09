@@ -442,6 +442,11 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             extras.append(scan_cluster_security(namespace=ns)[1])
             extras.append(scan_admission_enforcement(namespace=ns)[1])
             extras.append(scan_token_lifetime(namespace=ns)[1])
+
+            from kubectl_recon.scanners.control_plane import scan_control_plane, scan_managed_service_attacks
+
+            extras.append(scan_control_plane(namespace=ns)[1])
+            extras.append(scan_managed_service_attacks(namespace=ns)[1])
         if "network" in args._enabled_checks:
             extras.append(scan_dns_interception(namespace=ns, operator_info=operator_info)[1])
             extras.append(scan_external_connections(namespace=ns, operator_info=operator_info)[1])
@@ -1620,6 +1625,11 @@ def _run_scan_dispatch(args, api_key, config, model, scan_metadata):
         _merge_findings(*scan_admission_enforcement(namespace=ns_arg, all_namespaces=ns_all))
         _merge_findings(*scan_oauth_config())
         _merge_findings(*scan_token_lifetime(namespace=ns_arg, all_namespaces=ns_all))
+
+        from kubectl_recon.scanners.control_plane import scan_control_plane, scan_managed_service_attacks
+
+        _merge_findings(*scan_control_plane(namespace=ns_arg, all_namespaces=ns_all))
+        _merge_findings(*scan_managed_service_attacks(namespace=ns_arg, all_namespaces=ns_all))
 
     if "network" in args._enabled_checks:
         _merge_findings(*scan_dns_interception(namespace=ns_arg, all_namespaces=ns_all))

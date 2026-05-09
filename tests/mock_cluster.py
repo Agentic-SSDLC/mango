@@ -186,6 +186,10 @@ def _route_get(resource, namespace, all_ns, cmd_str, cmd=None):
         return _load_fixture("vuln_operator_namespace.json")
     if "namespace" in resource and "vuln-workloads" in cmd_str:
         return _load_fixture("vuln_workloads_namespace.json")
+    if "proxy" in resource and "cluster" in cmd_str:
+        return json.dumps({"spec": {"httpProxy": "", "httpsProxy": "", "noProxy": ""}}).encode()
+    if "ingresscontroller" in resource:
+        return json.dumps({"items": [{"metadata": {"name": "default"}, "spec": {}}]}).encode()
     if "oauth" in resource:
         return json.dumps(
             {
