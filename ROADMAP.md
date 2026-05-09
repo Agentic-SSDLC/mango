@@ -350,7 +350,10 @@ Don't replicate Nmap/Nuclei/Burp — instead, gather intelligence from inside th
 - Internal image registry exposure (is it routed? can anonymous users pull?)
 - Metrics endpoint exposure (Prometheus/Grafana/node-exporter via Routes)
 
-**Always include cluster-scoped surface regardless of namespace/operator scope** — an external attacker doesn't respect namespace boundaries. Even a namespace-scoped scan should report the API server, console, OAuth, and all cluster-wide Routes.
+**Scope-aware behavior:**
+- Namespace/operator scope — only shows Routes/Services/Ingresses within the scoped namespaces. No cluster-wide data.
+- `-A` (all namespaces) — automatically includes cluster-wide external surface (API server, console, OAuth, registry, all Routes).
+- `--external-surface` flag — explicitly opt into full cluster-wide external recon regardless of scope. For when the engagement authorizes external testing beyond the namespace.
 
 **Repackage existing data for external tools:**
 - All Route/Ingress hostnames as a URL list (feed directly into Nuclei/Burp)
