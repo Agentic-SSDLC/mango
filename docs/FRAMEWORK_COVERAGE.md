@@ -135,6 +135,21 @@ Compliance mappings are inline with every finding via `COMPLIANCE_MAP`. Coverage
 | CRI-O Runtime | **Covered** | Detected from cgroup paths |
 | OpenShift Routes | **Covered** | Enumerated with TLS termination type |
 
+## Multi-Tenancy Isolation (Insinuator Methodology)
+
+Source: [Insinuator Namespace-Based Multi-Tenancy Assessment](https://insinuator.net/2026/03/methodology-for-assessing-namespace-based-multi-tenancy-setups/)
+
+| Assessment Area | Coverage | Details |
+|----------------|----------|---------|
+| RBAC cross-namespace permissions | **Partial** | Cluster-admin and wildcards detected; tenant-specific SA-to-namespace matrix on roadmap |
+| NetworkPolicy isolation | **Covered** | Coverage analysis + active cross-namespace probing |
+| CRD cross-namespace references | **Partial** | Cross-operator CRD manipulation checked; tenant-specific CRD references on roadmap |
+| Resource quotas/limits | **Partial** | Pod-level limits flagged; namespace ResourceQuota/LimitRange analysis on roadmap |
+| Webhook tenant scope | **Partial** | Webhook overlap detected; per-tenant scope analysis on roadmap |
+| Annotation-based interference | **Roadmap** | Ingress, storage class, service mesh annotation cross-tenant risks |
+| Node scheduling isolation | **Roadmap** | Node affinity/taint analysis per tenant namespace |
+| DNS-based interference | **Covered** | DNS name squatting and search domain abuse detection |
+
 ## Compliance Frameworks in Reports
 
 Every finding includes inline compliance references to:

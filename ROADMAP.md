@@ -218,7 +218,44 @@ Gather intelligence from inside the cluster for targeted external testing. Don't
 
 **Output formats:** hostname list (Nuclei/ffuf), IP:port (nmap), URL list (Burp), technology-specific unauthenticated endpoint lists.
 
-### 3. Additional Security Checks
+### 3. Multi-Tenancy Isolation Assessment
+
+**Impact: HIGH — critical for shared clusters**
+
+Ref: [Insinuator Namespace-Based Multi-Tenancy Methodology](https://insinuator.net/2026/03/methodology-for-assessing-namespace-based-multi-tenancy-setups/)
+
+New scan mode: `--tenant-isolation` (or `--multi-tenancy`) that systematically tests namespace isolation between tenants sharing a cluster.
+
+**Tenant isolation matrix:**
+- Given namespaces as tenants, test every SA in tenant A for access to tenant B's resources (secrets, configmaps, pods, exec)
+- Not just "has cluster-admin" but "can `team-alpha/deployer-sa` read secrets in `team-beta`?"
+- Output as an isolation matrix table showing what crosses boundaries
+
+**Resource exhaustion / quota analysis:**
+- ResourceQuota configured per tenant namespace?
+- LimitRange defaults set?
+- Can one tenant consume shared resources (CPU, memory, storage) starving others?
+
+**Cross-namespace CRD references:**
+- Can CRs in tenant A reference Secrets/ConfigMaps/Services in tenant B?
+- Ingress backends, cert-manager issuers, service mesh configs that cross namespace boundaries
+- Annotation-based cross-tenant interference (Ingress NGINX annotations, storage class annotations)
+
+**Webhook tenant scope:**
+- Do mutating/validating webhooks apply cluster-wide or only to the owning namespace?
+- Can a webhook installed by tenant A mutate pods in tenant B?
+
+**Node scheduling isolation:**
+- Are tenants constrained to specific node pools via nodeSelector/affinity?
+- Can tenant A's pods schedule on the same nodes as tenant B's?
+- Taint/toleration analysis per tenant namespace
+
+**Data-plane network isolation:**
+- Active probing between tenant namespaces (extend current cross-namespace check)
+- Service mesh policy enforcement between tenants
+- Egress restrictions per tenant
+
+### 4. Additional Security Checks
 
 **Impact: HIGH — OWASP K8s Top 10 / CIS / MITRE ATT&CK gaps**
 
