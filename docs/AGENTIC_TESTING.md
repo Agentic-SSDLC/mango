@@ -31,29 +31,35 @@ Register the MCP server, then ask Claude to assess your cluster:
 claude mcp add kubectl-recon -- python /path/to/mcp_server.py
 ```
 
-Claude has 16 tools available. The typical flow:
+Claude has 20 tools available. The typical flow:
 
-1. **`analyze(namespace="production")`** — full scan with compliance context, attack paths, and analysis framework. This is the starting point.
+1. **`analyze(namespace="production")`** — full scan with compliance context, attack paths, exploitability metadata, and analysis framework. This is the starting point.
 
-2. **Review findings** — Claude identifies the highest-risk items (CRITICAL findings, attack paths with multiple steps, overpermissioned SAs).
+2. **Review findings** — Claude identifies the highest-risk items (CRITICAL findings, attack paths with multiple steps, overpermissioned SAs). Each finding includes attacker perspective and prerequisites.
 
 3. **`verify(findings_json=<critical findings>)`** — confirm high-risk findings at runtime. Tags each as CONFIRMED (verified via `oc auth can-i` or pod spec check) or POTENTIAL (config-based, not runtime-verified).
 
 4. **`active_recon(namespace="production")`** — if the analysis reveals network exposure, metadata risk, or cross-namespace concerns, deploy an ephemeral pod to test from inside the cluster.
 
-5. **`scan_operator(operator_name="cluster-monitoring-operator")`** — if a concerning operator SA is found, map its full blast radius across all namespaces.
+5. **`scan_tenant_isolation(namespace="production")`** — if it's a shared cluster, test namespace isolation: SA cross-namespace access matrix, webhook scope, resource quotas, network isolation.
 
-6. **`test_operator_escalation(operator_name="cluster-monitoring-operator")`** — test whether operator CRDs can be abused for privilege escalation. Checks CR creation permissions, CRD schema for exploitable fields, and exposed SA chains.
+6. **`scan_tenant_test(target_namespace="production", tenant_namespace="staging")`** — deploy a simulated attacker tenant pod and prove isolation from a real neighbor perspective.
 
-7. **`prove_exploit(operator_name, dry_run=True)`** — safely demonstrate an exploitation chain end-to-end. Creates a minimal test CR, observes operator reconciliation, captures evidence, and cleans up.
+7. **`scan_external_surface(namespace="production", cluster_wide=True)`** — gather external attack surface: Routes, Ingresses, NodePorts, cluster endpoints, technology-specific paths. Output ready for Nuclei/nmap/Burp.
 
-8. **`test_webhooks(operator_name)`** — test whether admission webhooks actually block dangerous CR fields. Reports BLOCKED vs NOT BLOCKED for each exploitable field.
+8. **`scan_operator(operator_name="cluster-monitoring-operator")`** — if a concerning operator SA is found, map its full blast radius across all namespaces.
 
-9. **`scan_all_operators()`** — scan every operator in the cluster, map combined RBAC, find cross-operator attack chains (shared namespaces, CRD manipulation across operators, cross-operator pod exec).
+9. **`test_operator_escalation(operator_name="cluster-monitoring-operator")`** — test whether operator CRDs can be abused for privilege escalation. Checks CR creation permissions, CRD schema for exploitable fields, and exposed SA chains.
 
-10. **`test_persistence(operator_name)`** — test whether compromised operator SAs can establish persistent cluster access. Checks RBAC backdoors (ClusterRoleBinding creation), webhook injection, OLM subscription tampering, and hostPath persistence.
+10. **`prove_exploit(operator_name, dry_run=True)`** — safely demonstrate an exploitation chain end-to-end. Creates a minimal test CR, observes operator reconciliation, captures evidence, and cleans up.
 
-11. **Produce report** — Claude combines all data into a structured report with CONFIRMED/POTENTIAL tags, attack paths, compliance references, evidence trail, and remediation guidance.
+11. **`test_webhooks(operator_name)`** — test whether admission webhooks actually block dangerous CR fields. Reports BLOCKED vs NOT BLOCKED for each exploitable field.
+
+12. **`scan_all_operators()`** — scan every operator in the cluster, map combined RBAC, find cross-operator attack chains (shared namespaces, CRD manipulation across operators, cross-operator pod exec).
+
+13. **`test_persistence(operator_name)`** — test whether compromised operator SAs can establish persistent cluster access. Checks RBAC backdoors (ClusterRoleBinding creation), webhook injection, OLM subscription tampering, and hostPath persistence.
+
+14. **Produce report** — Claude combines all data into a structured report with CONFIRMED/POTENTIAL tags, attack paths, exploitability context, compliance references, evidence trail, and remediation guidance.
 
 ## Verification Agent
 
@@ -77,7 +83,7 @@ The `--verify` flag (or MCP `verify` tool) takes scan findings and confirms them
 
 ```json
 {
-  "severity": "HIGH",
+  "severity": "IMPORTANT",
   "rule_id": "K8S-SEC-030",
   "check_type": "OverpermissionedServiceAccount",
   "message": "SA has cluster-wide secret read access via role 'kube-state-metrics'",
@@ -140,11 +146,11 @@ When scanning operators (`--operator`), the tool also assesses availability and 
 
 | Check | Finding | Severity |
 |-------|---------|----------|
-| Single replica | No HA — operator is a single point of failure | MEDIUM |
-| No PodDisruptionBudget | Can be evicted during node maintenance | LOW |
-| No resource limits | Resource starvation DoS risk | MEDIUM |
-| No liveness probe | Cluster cannot detect and restart unhealthy operator | LOW |
-| No readiness probe | May receive traffic before ready | LOW |
+| Single replica | No HA — operator is a single point of failure | Moderate |
+| No PodDisruptionBudget | Can be evicted during node maintenance | Low |
+| No resource limits | Resource starvation DoS risk | Moderate |
+| No liveness probe | Cluster cannot detect and restart unhealthy operator | Low |
+| No readiness probe | May receive traffic before ready | Low |
 
 These appear in the operator access map report and as findings in JSON/SARIF output.
 
@@ -169,8 +175,11 @@ These appear in the operator access map report and as findings in JSON/SARIF out
 | `test_webhooks` | Test if admission webhooks block dangerous CR fields | **Creates/deletes test CRs** |
 | `scan_all_operators` | Cluster-wide operator census + cross-operator attack chains | None (read-only) |
 | `test_persistence` | Test if compromised SAs can establish persistent access (RBAC backdoors, webhooks, subscriptions, hostPath) | None (auth-can-i only) |
+| `scan_tenant_isolation` | Multi-tenancy isolation checks: SA matrix, webhook scope, quotas, network isolation | None (read-only) |
+| `scan_tenant_test` | Deploy simulated attacker tenant pod to prove namespace isolation | **Creates/deletes pod (+ temp namespace)** |
+| `scan_external_surface` | Gather external attack surface: Routes, Ingresses, NodePorts, cluster endpoints | None (read-only) |
 
-All tools return structured JSON with consistent envelopes including scan metadata, findings, and compliance references.
+All tools return structured JSON with consistent envelopes including scan metadata, findings, exploitability context, and compliance references.
 
 ## Evidence Trail
 

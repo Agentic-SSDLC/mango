@@ -105,6 +105,46 @@ Deploys an ephemeral pod inside the cluster and probes from the attacker's persp
 
 Use `--dry-run` to preview without deploying. Use `--recon-image` to specify a custom image.
 
+### Multi-Tenancy Isolation (`--tenant-isolation`, `--tenant-test`)
+
+Tests namespace isolation between tenants on shared clusters:
+
+| Check | What it tests | Rules |
+|-------|--------------|-------|
+| SA isolation matrix | Can SAs in namespace A access secrets/pods/exec in namespace B? | K8S-SEC-084 |
+| Webhook scope | Do tenant webhooks apply cluster-wide? | K8S-SEC-087 |
+| Resource quotas | ResourceQuota and LimitRange per tenant | K8S-SEC-088/089 |
+| Node scheduling | Tenants constrained to node pools? | K8S-SEC-090 |
+| Network isolation | Default-deny per tenant, cross-tenant allow rules | K8S-SEC-093/094 |
+| Cross-NS references | Ingress annotation interference, ExternalName cross-references | K8S-SEC-091/092 |
+| **Simulated attacker** | Deploy pod as neighbor tenant, prove API + network isolation | K8S-SEC-085/086 |
+
+See [Tenant Isolation Testing](docs/TENANT_ISOLATION.md) for details.
+
+### External Surface Intelligence (`--external-surface`)
+
+Gathers external attack surface from inside the cluster for targeted external testing:
+- Routes, Ingresses, NodePort/LoadBalancer services
+- Cluster endpoints (API server, console, OAuth, registry)
+- Technology-specific unauthenticated paths (Prometheus, Grafana, ArgoCD, Jenkins)
+- **Tool-ready output**: hostname list (Nuclei/ffuf), nmap command, URL list (Burp)
+
+See [External Surface Intelligence](docs/EXTERNAL_SURFACE.md) for details.
+
+### Control Plane Scanning
+
+Checks managed control plane configuration and tests 7 managed service attack scenarios:
+- Audit logging, ingress TLS, proxy config, node isolation
+- OAuth client injection, MachineConfig tampering, alert suppression, image registry redirect
+
+See [Control Plane Scanning](docs/CONTROL_PLANE.md) for details.
+
+### Exploitability Metadata
+
+Every finding includes attacker perspective (external, tenant, compromised pod, insider) and prerequisites (pod compromise, SA token theft, etc.) so pentesters can filter by their current access level.
+
+See [Exploitability Metadata](docs/EXPLOITABILITY.md) for details.
+
 ### Operator Scanning (`--operator`)
 
 ```bash
@@ -121,7 +161,7 @@ Discovers the operator's full blast radius:
 - RBAC drift (CSV declared vs actual)
 - Supply chain (catalog, channel, InstallPlan approval)
 - Availability (replicas, PDB, resource limits, probes)
-- Blast radius score (CRITICAL/HIGH/MEDIUM/LOW)
+- Blast radius score (Critical/Important/Moderate/Low)
 
 Then scans all discovered namespaces with every check. Works with `--target-brief` for operator-scoped attack surface mapping.
 
@@ -170,11 +210,14 @@ oc recon -n production --fail-on CRITICAL
 
 ### Compliance Mapping
 
-Every finding maps to compliance frameworks:
+Every finding maps to 7 compliance frameworks:
 - **NIST 800-53** control IDs with descriptions and documentation URLs
 - **FedRAMP** baseline levels (Low/Moderate/High)
 - **CIS Kubernetes Benchmark** sections
 - **NSA/CISA** Kubernetes Hardening Guide
+- **PCI DSS 4.0** including Req 11.4 penetration/segmentation testing
+- **HIPAA** Security Rule 164.312 safeguards
+- **SOC 2** Trust Service Criteria (CC4, CC6, CC7)
 
 ## Claude Code Plugin (MCP)
 
@@ -184,10 +227,11 @@ When used in Claude Code, Claude provides the AI analysis — no Gemini API key 
 claude mcp add kubectl-recon -- python /path/to/mcp_server.py
 ```
 
-17 MCP tools: `analyze`, `verify`, `scan_pods`, `scan_logs`, `scan_rbac`, `scan_network_policies`, `check_events`, `recon`, `get_cluster_info`,
-`full_scan`, `scan_operator`, `active_recon`, `test_operator_escalation`, `prove_exploit`, `test_webhooks`, `scan_all_operators`, `test_persistence`.
+20 MCP tools: `analyze`, `verify`, `scan_pods`, `scan_logs`, `scan_rbac`, `scan_network_policies`, `check_events`, `recon`, `get_cluster_info`,
+`full_scan`, `scan_operator`, `active_recon`, `test_operator_escalation`, `prove_exploit`, `test_webhooks`, `scan_all_operators`, `test_persistence`,
+`scan_tenant_isolation`, `scan_tenant_test`, `scan_external_surface`.
 
-The `analyze` tool provides structured findings with compliance context and an analysis framework, plus attack path chaining. Claude's workflow: `analyze()` → `verify()` high-risk findings → `active_recon()` if needed → produce report.
+The `analyze` tool provides structured findings with compliance context, attack path chaining, and exploitability metadata. Claude's workflow: `analyze()` → `verify()` high-risk findings → `active_recon()` → `scan_tenant_isolation()` if shared cluster → produce report.
 
 See [Agentic Testing Guide](docs/AGENTIC_TESTING.md) for full workflow documentation.
 
