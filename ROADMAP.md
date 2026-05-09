@@ -291,6 +291,26 @@ Runtime privesc checks (SUID, capabilities, writable paths, escape vectors) are 
 - Demonstrate writable path allows file creation (create + delete test file)
 - Destructive demos (writing /etc/passwd, using SUID, cgroup escape) stay as guidance only
 
+### Additional Security Checks
+
+**Impact: MEDIUM — fills gaps identified in OWASP K8s Top 10 / CIS audit**
+
+Checks an expert pentester would expect that we don't yet perform:
+- API server audit logging enabled (`oc get apiserver cluster` — is audit policy configured?)
+- Secret encryption at rest (`spec.encryption` on apiserver resource)
+- Admission controller enforcement (are PSA/webhooks actually enforcing, not just configured?)
+- Impersonation permission analysis (specific `impersonate` verb, not just generic escalation)
+- Cloud workload identity validation (ROSA STS role trust relationships, ARO managed identity)
+- World-writable files in target containers (`find / -perm -o+w -type f`)
+- Sudo/sudoers configuration inside target pods
+
+**Out of scope (complementary tools):**
+- Control plane config auditing → kube-bench
+- Runtime behavior monitoring → Falco
+- Image CVE scanning → Clair/Trivy (on roadmap)
+- Node-level hardening → kube-bench
+- PCI-DSS/HIPAA/SOC2 control mapping → compliance-specific tools
+
 ### Granular Active Check Selection
 
 **Impact: MEDIUM — power user workflow**
