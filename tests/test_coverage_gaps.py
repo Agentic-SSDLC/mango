@@ -12,7 +12,7 @@ class TestMetadataPlatformDetection:
         args = SimpleNamespace(namespace="vuln-operator", all_namespaces=False)
         metadata = collect_scan_metadata(args, "2026-01-01T00:00:00Z")
         assert metadata["scanner"] == "kubectl-recon"
-        assert metadata["scanner_version"] == "1.4.0"
+        assert metadata["scanner_version"] == "1.5.0"
         assert metadata["k8s_version"] == "1.34"
         assert metadata["node_count"] == 2
         assert metadata["scope"] == "namespace: vuln-operator"

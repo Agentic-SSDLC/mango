@@ -2,7 +2,7 @@
 
 This document maps kubectl-recon's capabilities against industry-standard security frameworks. Use it to demonstrate coverage to leadership and auditors, and to identify where complementary tools are needed.
 
-**Last updated:** 2026-05-09 | **Version:** 1.4.0 | **SARIF Rules:** 76 | **Tests:** 529
+**Last updated:** 2026-05-09 | **Version:** 1.5.0 | **SARIF Rules:** 87 | **Tests:** 565
 
 ## OWASP Kubernetes Top 10 (2025)
 
@@ -142,14 +142,15 @@ Source: [Insinuator Namespace-Based Multi-Tenancy Assessment](https://insinuator
 
 | Assessment Area | Coverage | Details |
 |----------------|----------|---------|
-| RBAC cross-namespace permissions | **Partial** | Cluster-admin and wildcards detected; tenant-specific SA-to-namespace matrix on roadmap |
-| NetworkPolicy isolation | **Covered** | Coverage analysis + active cross-namespace probing |
-| CRD cross-namespace references | **Partial** | Cross-operator CRD manipulation checked; tenant-specific CRD references on roadmap |
-| Resource quotas/limits | **Partial** | Pod-level limits flagged; namespace ResourceQuota/LimitRange analysis on roadmap |
-| Webhook tenant scope | **Partial** | Webhook overlap detected; per-tenant scope analysis on roadmap |
-| Annotation-based interference | **Roadmap** | Ingress, storage class, service mesh annotation cross-tenant risks |
-| Node scheduling isolation | **Roadmap** | Node affinity/taint analysis per tenant namespace |
-| DNS-based interference | **Covered** | DNS name squatting and search domain abuse detection |
+| RBAC cross-namespace permissions | **Excellent** | SA-to-namespace isolation matrix with 6 resource/verb tests per SA pair (K8S-SEC-084) |
+| NetworkPolicy isolation | **Excellent** | Per-tenant default-deny check (K8S-SEC-093), cross-tenant allow rules (K8S-SEC-094), active probing via simulated tenant |
+| CRD cross-namespace references | **Covered** | ExternalName service cross-references (K8S-SEC-091), Ingress annotation interference (K8S-SEC-092) |
+| Resource quotas/limits | **Covered** | ResourceQuota (K8S-SEC-088) and LimitRange (K8S-SEC-089) per tenant namespace |
+| Webhook tenant scope | **Covered** | MutatingWebhook/ValidatingWebhook namespace selector analysis (K8S-SEC-087) |
+| Annotation-based interference | **Covered** | NGINX Ingress annotation cross-tenant interference detection (K8S-SEC-092) |
+| Node scheduling isolation | **Covered** | nodeSelector/affinity analysis per tenant (K8S-SEC-090) |
+| DNS-based interference | **Covered** | DNS name squatting and search domain abuse (K8S-SEC-054/055) |
+| Simulated attacker tenant | **Covered** | `--tenant-test` deploys recon pod as neighbor tenant, tests API + network isolation |
 
 ## Compliance Frameworks in Reports
 

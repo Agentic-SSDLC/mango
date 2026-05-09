@@ -108,6 +108,61 @@ _EXTRA_FRAMEWORKS = {
         "hipaa": ["164.312(b) - Audit Controls"],
         "soc2": ["CC4.1 - Monitoring Activities", "CC7.2 - Security Events"],
     },
+    "K8S-SEC-084": {
+        "pci_dss": ["7.1 - Restrict access by business need"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access", "CC6.3 - Role-Based Access"],
+    },
+    "K8S-SEC-085": {
+        "pci_dss": ["1.2 - Network segmentation controls"],
+        "hipaa": ["164.312(e)(1) - Transmission Security"],
+        "soc2": ["CC6.6 - System Boundaries"],
+    },
+    "K8S-SEC-086": {
+        "pci_dss": ["7.1 - Restrict access by business need"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-087": {
+        "pci_dss": ["2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-088": {
+        "pci_dss": ["2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-089": {
+        "pci_dss": ["2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-090": {
+        "pci_dss": ["1.2 - Network segmentation controls"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.6 - System Boundaries"],
+    },
+    "K8S-SEC-091": {
+        "pci_dss": ["7.1 - Restrict access by business need"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-092": {
+        "pci_dss": ["2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-093": {
+        "pci_dss": ["1.2 - Network segmentation controls", "11.4.5 - Segmentation validation"],
+        "hipaa": ["164.312(e)(1) - Transmission Security"],
+        "soc2": ["CC6.6 - System Boundaries"],
+    },
+    "K8S-SEC-094": {
+        "pci_dss": ["1.2 - Network segmentation controls"],
+        "hipaa": ["164.312(e)(1) - Transmission Security"],
+        "soc2": ["CC6.6 - System Boundaries"],
+    },
 }
 
 COMPLIANCE_MAP = {
@@ -728,6 +783,72 @@ COMPLIANCE_MAP = {
         "nist_800_53": ["AU-2 - Audit Events", "AU-3 - Content of Audit Records", "AU-12 - Audit Record Generation"],
         "nsa_cisa": ["Section 7 - Logging: Enable audit logging on API server"],
         "fedramp": ["AU-2 [Low, Moderate, High]", "AU-3 [Low, Moderate, High]", "AU-12 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-084": {
+        "cis_benchmark": ["5.7.1 - Create administrative boundaries using namespaces", "5.1.1 - Ensure RBAC is in use"],
+        "nist_800_53": ["AC-4 - Information Flow Enforcement", "AC-6 - Least Privilege", "SC-4 - Information in Shared System Resources"],
+        "nsa_cisa": ["Section 2 - RBAC: Restrict cross-tenant access"],
+        "fedramp": ["AC-4 [Moderate, High]", "AC-6 [Moderate, High]"],
+    },
+    "K8S-SEC-085": {
+        "cis_benchmark": ["5.3.2 - Ensure NetworkPolicies defined for all namespaces"],
+        "nist_800_53": ["SC-7 - Boundary Protection", "AC-4 - Information Flow Enforcement"],
+        "nsa_cisa": ["Section 6 - Network Separation: Restrict cross-namespace traffic"],
+        "fedramp": ["SC-7 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-086": {
+        "cis_benchmark": ["5.1.5 - Ensure default SA is not actively used", "5.7.1 - Create administrative boundaries"],
+        "nist_800_53": ["AC-4 - Information Flow Enforcement", "AC-6 - Least Privilege"],
+        "nsa_cisa": ["Section 2 - RBAC: Default SA isolation"],
+        "fedramp": ["AC-4 [Moderate, High]", "AC-6 [Moderate, High]"],
+    },
+    "K8S-SEC-087": {
+        "cis_benchmark": [],
+        "nist_800_53": ["SI-7 - Software Integrity", "CM-5 - Access Restrictions for Change", "AC-3 - Access Enforcement"],
+        "nsa_cisa": ["Section 4 - RBAC: Restrict webhook creation scope"],
+        "fedramp": ["SI-7 [Moderate, High]", "CM-5 [Moderate, High]"],
+    },
+    "K8S-SEC-088": {
+        "cis_benchmark": ["5.4.1 - Ensure Resource Quotas are configured"],
+        "nist_800_53": ["SC-6 - Resource Availability", "SC-5 - Denial-of-Service Protection"],
+        "nsa_cisa": ["Section 3 - Pod Security: Configure resource limits"],
+        "fedramp": ["SC-5 [Low, Moderate, High]", "SC-6 [High]"],
+    },
+    "K8S-SEC-089": {
+        "cis_benchmark": ["5.4.1 - Ensure Resource Quotas are configured"],
+        "nist_800_53": ["SC-6 - Resource Availability"],
+        "nsa_cisa": ["Section 3 - Pod Security: Configure LimitRange defaults"],
+        "fedramp": ["SC-6 [High]"],
+    },
+    "K8S-SEC-090": {
+        "cis_benchmark": [],
+        "nist_800_53": ["SC-39 - Process Isolation", "AC-4 - Information Flow Enforcement"],
+        "nsa_cisa": ["Section 3 - Pod Security: Node isolation"],
+        "fedramp": ["SC-39 [Moderate, High]"],
+    },
+    "K8S-SEC-091": {
+        "cis_benchmark": [],
+        "nist_800_53": ["AC-4 - Information Flow Enforcement", "AC-3 - Access Enforcement"],
+        "nsa_cisa": ["Section 6 - Network Separation: Cross-namespace references"],
+        "fedramp": ["AC-4 [Moderate, High]"],
+    },
+    "K8S-SEC-092": {
+        "cis_benchmark": [],
+        "nist_800_53": ["SI-7 - Software Integrity", "AC-3 - Access Enforcement"],
+        "nsa_cisa": ["Section 6 - Network Separation: Ingress annotation interference"],
+        "fedramp": ["SI-7 [Moderate, High]"],
+    },
+    "K8S-SEC-093": {
+        "cis_benchmark": ["5.3.2 - Ensure NetworkPolicies defined for all namespaces"],
+        "nist_800_53": ["SC-7 - Boundary Protection", "AC-4 - Information Flow Enforcement"],
+        "nsa_cisa": ["Section 6 - Network Separation: Default-deny per tenant"],
+        "fedramp": ["SC-7 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-094": {
+        "cis_benchmark": ["5.3.2 - Ensure NetworkPolicies defined for all namespaces"],
+        "nist_800_53": ["SC-7 - Boundary Protection", "AC-4 - Information Flow Enforcement"],
+        "nsa_cisa": ["Section 6 - Network Separation: Cross-tenant network rules"],
+        "fedramp": ["SC-7 [Low, Moderate, High]"],
     },
     "K8S-SEC-059": {
         "cis_benchmark": ["5.2.13 - Minimize the admission of containers with added capabilities"],

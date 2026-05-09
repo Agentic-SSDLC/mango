@@ -79,12 +79,14 @@ def get_logs(pod_name, namespace, tail=50, timeout=30):
         return ""
 
 
-def auth_can_i(verb, resource, sa_namespace=None, sa_name=None, timeout=10):
+def auth_can_i(verb, resource, sa_namespace=None, sa_name=None, target_namespace=None, timeout=10):
     """Test if a service account can perform an action. Returns True/False."""
     try:
         cmd = ["auth", "can-i", verb, resource]
         if sa_namespace and sa_name:
             cmd.append(f"--as=system:serviceaccount:{sa_namespace}:{sa_name}")
+        if target_namespace:
+            cmd.extend(["-n", target_namespace])
         output = run(cmd, timeout=timeout)
         return "yes" in output.decode().lower()
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):

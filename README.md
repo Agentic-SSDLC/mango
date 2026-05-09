@@ -223,6 +223,10 @@ Active Recon:
   --full                   Full assessment: verify + attack-paths + active-recon + target-brief + all formats
   --exploit                Exploitation testing: prove-exploit + test-persistence
   --external-surface       Gather cluster-wide external attack surface (Routes, NodePorts, LBs, API server, console)
+  --tenant-isolation       Passive multi-tenancy checks: SA isolation matrix, webhook scope, quotas, network isolation
+  --tenant-test            Deploy simulated attacker tenant pod to prove isolation
+  --tenant-ns NAME         Use existing namespace as attacker (with --tenant-test)
+  --tenant-namespaces LIST Explicit list of tenant namespaces to test
   --auto-engage            Full autonomous pentest (scan + verify + active-recon + exploit + persistence + report)
 
 Analysis:

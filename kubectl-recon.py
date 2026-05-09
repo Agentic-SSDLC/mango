@@ -187,6 +187,27 @@ CI/CD:
         "Automatically included with -A. Outputs tool-ready formats (hostnames, nmap, Burp URLs).",
     )
     parser.add_argument(
+        "--tenant-isolation",
+        action="store_true",
+        help="Run passive multi-tenancy isolation checks: SA isolation matrix, webhook scope, resource quotas, node scheduling, network isolation.",
+    )
+    parser.add_argument(
+        "--tenant-test",
+        action="store_true",
+        help="Deploy a simulated attacker tenant pod in a separate namespace to test isolation. "
+        "Use --tenant-ns to specify an existing namespace as the attacker.",
+    )
+    parser.add_argument(
+        "--tenant-ns",
+        metavar="NAME",
+        help="Use an existing namespace as the attacker tenant (with --tenant-test).",
+    )
+    parser.add_argument(
+        "--tenant-namespaces",
+        metavar="NS1,NS2,...",
+        help="Explicit list of tenant namespaces to test (with --tenant-isolation).",
+    )
+    parser.add_argument(
         "--quick",
         action="store_true",
         help="Quick recon mode: fast attack surface enumeration with testing guidance. Equivalent to --checks recon --offline-only --target-brief.",
@@ -499,6 +520,28 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
         )
         for sev in all_pod_findings:
             all_pod_findings[sev].extend(active_findings.get(sev, []))
+
+    if "tenant" in args._enabled_checks:
+        from kubectl_recon.scanners.tenant import run_simulated_attacker_tenant, scan_tenant_isolation
+
+        if getattr(args, "tenant_isolation", False):
+            _, tenant_findings, _ = scan_tenant_isolation(
+                namespace=operator_info["namespace"],
+                tenant_namespaces=getattr(args, "tenant_namespaces", None),
+                all_namespaces=args.all_namespaces,
+            )
+            for sev in all_pod_findings:
+                all_pod_findings[sev].extend(tenant_findings.get(sev, []))
+        if getattr(args, "tenant_test", False):
+            _, tenant_test_findings, _ = run_simulated_attacker_tenant(
+                target_ns=operator_info["namespace"],
+                tenant_ns=getattr(args, "tenant_ns", None),
+                image=args.recon_image,
+                timeout=args.recon_timeout,
+                dry_run=args.dry_run,
+            )
+            for sev in all_pod_findings:
+                all_pod_findings[sev].extend(tenant_test_findings.get(sev, []))
 
     operator_findings = generate_operator_findings(operator_info)
     for sev in all_pod_findings:
@@ -1330,7 +1373,7 @@ def main():
 
     # Build enabled checks set
     # PSA checks skipped on OpenShift — SCCs handle enforcement, PSA labels are typically 'privileged'
-    ALL_CHECKS = {"pods", "logs", "network", "psa", "scc", "events", "recon", "rbac", "active"}
+    ALL_CHECKS = {"pods", "logs", "network", "psa", "scc", "events", "recon", "rbac", "active", "tenant"}
     if OC == "oc":
         DEFAULT_CHECKS = {"pods", "logs", "network", "scc", "events", "recon", "rbac"}
     else:
@@ -1367,6 +1410,10 @@ def main():
     if args.active_recon:
         args._enabled_checks.add("active")
 
+    # --tenant-isolation adds tenant check to enabled set
+    if getattr(args, "tenant_isolation", False) or getattr(args, "tenant_test", False):
+        args._enabled_checks.add("tenant")
+
     # Set scan flags from enabled checks for downstream compatibility
     args.scan_pods = "pods" in args._enabled_checks
     args.scan_logs = "logs" in args._enabled_checks
@@ -1382,10 +1429,12 @@ def main():
         args.attack_paths = True
         args.target_brief = True
         args.active_recon = True
+        args.tenant_isolation = True
         args._enabled_checks.add("active")
+        args._enabled_checks.add("tenant")
         if args.output_format == "markdown":
             args.output_format = "all"
-        print("📋 Full assessment mode: verify + attack-paths + active-recon + target-brief", file=sys.stderr)
+        print("📋 Full assessment mode: verify + attack-paths + active-recon + tenant-isolation + target-brief", file=sys.stderr)
 
     if getattr(args, "exploit", False):
         if not args.operator:
@@ -1405,7 +1454,9 @@ def main():
         args.test_persistence = True
         args.target_brief = True
         args.active_recon = True
+        args.tenant_isolation = True
         args._enabled_checks.add("active")
+        args._enabled_checks.add("tenant")
         args.save_engagement = True
         if not args.output:
             args.output = f"engagement-{args.operator}"
@@ -1677,6 +1728,28 @@ def _run_scan_dispatch(args, api_key, config, model, scan_metadata):
                 port_scan_scope=args.port_scan_scope,
             )
         )
+
+    if "tenant" in args._enabled_checks:
+        from kubectl_recon.scanners.tenant import run_simulated_attacker_tenant, scan_tenant_isolation
+
+        if getattr(args, "tenant_isolation", False):
+            _merge_findings(
+                *scan_tenant_isolation(
+                    namespace=ns_arg,
+                    tenant_namespaces=getattr(args, "tenant_namespaces", None),
+                    all_namespaces=ns_all,
+                )
+            )
+        if getattr(args, "tenant_test", False):
+            _merge_findings(
+                *run_simulated_attacker_tenant(
+                    target_ns=ns_arg or "default",
+                    tenant_ns=getattr(args, "tenant_ns", None),
+                    image=args.recon_image,
+                    timeout=args.recon_timeout,
+                    dry_run=args.dry_run,
+                )
+            )
 
     # OFFLINE-ONLY MODE: Print results and exit
     if args.offline_only:

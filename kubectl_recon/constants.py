@@ -2,7 +2,7 @@
 
 import shutil
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 DEFAULT_CONFIG_PATH = "~/.kubectl-recon.yaml"
 DEFAULT_MODEL = "gemini-2.5-pro"
 ENV_API_KEY = "GEMINI_API_KEY"
@@ -88,4 +88,15 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-081": "WorkloadOnControlPlane",
     "K8S-SEC-082": "ControlPlaneToleration",
     "K8S-SEC-083": "AuditLoggingDisabled",
+    "K8S-SEC-084": "CrossTenantResourceAccess",
+    "K8S-SEC-085": "TenantNetworkReach",
+    "K8S-SEC-086": "TenantAPIAccess",
+    "K8S-SEC-087": "WebhookCrossTenantScope",
+    "K8S-SEC-088": "MissingResourceQuota",
+    "K8S-SEC-089": "MissingLimitRange",
+    "K8S-SEC-090": "NoNodeSchedulingIsolation",
+    "K8S-SEC-091": "CrossNamespaceCRDReference",
+    "K8S-SEC-092": "IngressAnnotationInterference",
+    "K8S-SEC-093": "MissingDefaultDenyPerTenant",
+    "K8S-SEC-094": "CrossTenantNetworkAllowed",
 }
