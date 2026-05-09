@@ -198,9 +198,6 @@ Also implemented: live persistence testing (creates/cleans test CRB and webhook 
 - Image registry redirect (K8S-SEC-079)
 - Monitoring injection (K8S-SEC-080)
 
-**Remaining on roadmap:**
-- Cloud identity: ROSA STS role trust analysis, ARO managed identity scope, OIDC trust validation
-
 ### 2. External Attack Surface Intelligence
 
 **Impact: HIGH — feeds external testing tools, prevents noisy scanning**
@@ -332,6 +329,15 @@ Must include: confirmation prompt, auto-cleanup, time-limited execution, and cle
 ---
 
 ## Lower Priority
+
+### Cloud Identity Integration
+
+**Impact: MEDIUM — requires cloud provider access not always available in pentests**
+
+- ROSA STS role trust policy analysis (is trust too broad? any SA can assume cloud role?)
+- ARO managed identity scope (overly permissive?)
+- OIDC provider trust relationship validation
+- Requires AWS CLI / Azure CLI access or SA annotation parsing — not always provided during engagements. Implement when a pentest provides the access to test against.
 
 - Image CVE scanning via Clair/Trivy (other tools cover this, but useful for point-in-time snapshot with dynamic kernel CVE correlation via OSV.dev)
 - Packaging & distribution (PyPI, container, oc plugin registry)
