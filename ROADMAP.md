@@ -191,7 +191,7 @@ Also implemented: live persistence testing (creates/cleans test CRB and webhook 
 
 **linPEAS-style checks from inside the cluster**
 
-6 active recon checks (12-17) run from inside the recon pod:
+Privesc checks run inside TARGET pods (operator, workloads) via exec, not the recon pod:
 - SUID/SGID binary scan with GTFOBins cross-reference (K8S-SEC-060)
 - Effective capabilities decoded from /proc/self/status bitmask (K8S-SEC-061)
 - Writable sensitive paths: cron, sudoers, SSH, systemd (K8S-SEC-062)
@@ -280,6 +280,12 @@ Use with: `oc recon --profile segmentation -n production`
 ### Custom Rules & Policy Engine
 - `.recon-policy.yaml` for organization-specific checks
 - OPA/Rego integration for complex policy logic
+
+### Granular Active Check Selection
+
+**Impact: MEDIUM — power user workflow**
+
+`--active-checks privesc,network,dns,ports` for selecting which active recon categories to run. Extends the `--checks` pattern to active recon.
 
 ### Advanced Active Recon
 - mTLS strict enforcement verification

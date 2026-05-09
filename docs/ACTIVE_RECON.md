@@ -23,10 +23,21 @@ oc recon -n production --active-recon --recon-timeout 300
 
 ## How It Works
 
-1. **Deploy** — creates a pod via `oc run` with strict resource limits (100m CPU, 128Mi memory), `activeDeadlineSeconds` for automatic cleanup
+Active recon runs in two phases:
+
+### Phase 1: Network Recon (Recon Pod)
+1. **Deploy** — creates an ephemeral pod via `oc run` with strict resource limits (100m CPU, 128Mi memory)
 2. **Wait** — `oc wait --for=condition=Ready` until pod is running
-3. **Exec** — runs each check as a separate `oc exec` command, capturing stdout
-4. **Cleanup** — deletes the pod in a `finally` block so it's always removed, even on errors
+3. **Network checks** — runs checks 1-8 from inside the recon pod (metadata probing, egress testing, cross-namespace access, TLS validation, port scanning)
+4. **Cleanup** — deletes the pod in a `finally` block
+
+### Phase 2: Target Pod Privesc (Exec into Targets)
+1. **Discover** — finds running pods in the target namespace (or operator's namespaces)
+2. **Test access** — tries `echo recon-ok` via `oc exec` into each target pod
+3. **Privesc checks** — runs checks 12-26 inside each accessible target pod (SUID binaries, capabilities, writable paths, escape vectors, listening ports via `ss`, SELinux, seccomp)
+4. **Graceful fallback** — pods that can't be exec'd into (distroless, RBAC denied) are logged and skipped
+
+This means privesc findings reference the **actual target pods** (e.g., `vuln-operator/vuln-operator-5d6dcc8bf9-l8zpd`), not the recon pod. Findings from inside a privileged operator pod are far more valuable than findings from a restricted recon pod.
 
 ## Checks Performed (26 total: 8 network + 15 privesc/runtime + 3 operator-specific)
 
