@@ -10,6 +10,353 @@ from kubectl_recon.client import get_json, run_pod, wait_for_pod
 
 DEFAULT_RECON_IMAGE = "alpine/curl:latest"
 
+GTFOBINS = {
+    "find",
+    "vim",
+    "python",
+    "python3",
+    "perl",
+    "nmap",
+    "bash",
+    "sh",
+    "env",
+    "awk",
+    "cp",
+    "mv",
+    "less",
+    "more",
+    "nano",
+    "tar",
+    "zip",
+}
+
+CAP_MAP = {
+    0: "CAP_CHOWN",
+    1: "CAP_DAC_OVERRIDE",
+    2: "CAP_DAC_READ_SEARCH",
+    3: "CAP_FOWNER",
+    5: "CAP_KILL",
+    6: "CAP_SETGID",
+    7: "CAP_SETUID",
+    10: "CAP_NET_BIND_SERVICE",
+    12: "CAP_NET_ADMIN",
+    13: "CAP_NET_RAW",
+    21: "CAP_SYS_ADMIN",
+    16: "CAP_SYS_MODULE",
+    17: "CAP_SYS_RAWIO",
+    19: "CAP_SYS_PTRACE",
+    22: "CAP_SYS_BOOT",
+    18: "CAP_SYS_CHROOT",
+    27: "CAP_MKNOD",
+    29: "CAP_AUDIT_WRITE",
+    24: "CAP_SYS_RESOURCE",
+}
+
+ESCAPE_CAPS = {"CAP_SYS_ADMIN", "CAP_SYS_PTRACE", "CAP_SYS_MODULE", "CAP_SYS_RAWIO"}
+
+
+def _get_target_pods(namespace, operator_info=None):
+    """Discover target pods for privesc scanning via exec."""
+    targets = []
+    if operator_info:
+        all_ns = operator_info.get("all_namespaces", [namespace])
+        for ns in all_ns:
+            for pod in get_json("pods", namespace=ns, extra_args=["--field-selector=status.phase=Running"]):
+                name = pod.get("metadata", {}).get("name", "")
+                if name:
+                    targets.append({"name": name, "namespace": ns})
+    else:
+        for pod in get_json("pods", namespace=namespace, extra_args=["--field-selector=status.phase=Running"]):
+            name = pod.get("metadata", {}).get("name", "")
+            if name:
+                targets.append({"name": name, "namespace": namespace})
+    return targets
+
+
+def _run_privesc_on_pod(target_pod, target_ns, findings):
+    """Run privilege escalation checks inside a target pod via exec.
+
+    Checks SUID binaries, capabilities, writable paths, escape vectors,
+    runtime sockets, listening ports (ss), SELinux, seccomp, and more.
+    """
+    pod_id = f"{target_ns}/{target_pod}"
+
+    # Test exec access first
+    rc, out = _exec_in_pod(target_pod, target_ns, ["echo", "recon-ok"], timeout=5)
+    if rc != 0 or "recon-ok" not in (out or ""):
+        findings["INFO"].append(f"ℹ️  {pod_id}: Cannot exec into pod (no shell or RBAC denied)")
+        return
+
+    print(f"     Scanning {pod_id}...", file=sys.stderr)
+
+    # SUID/SGID binaries
+    rc, out = _exec_in_pod(
+        target_pod, target_ns, ["sh", "-c", "find / -perm -4000 -type f 2>/dev/null | head -20"], timeout=15
+    )
+    if rc == 0 and out and out.strip():
+        suid_bins = [b.strip() for b in out.strip().splitlines() if b.strip()]
+        dangerous = [b for b in suid_bins if any(g in b.split("/")[-1] for g in GTFOBINS)]
+        if dangerous:
+            findings["HIGH"].append(
+                f"⚠️  {pod_id}: SUID binaries enabling privesc: {', '.join(dangerous[:5])} [K8S-SEC-060]"
+            )
+        elif suid_bins:
+            findings["INFO"].append(f"ℹ️  {pod_id}: {len(suid_bins)} SUID binary(ies) found (none known-exploitable)")
+
+    # Effective capabilities
+    rc, out = _exec_in_pod(
+        target_pod, target_ns, ["sh", "-c", "grep CapEff /proc/self/status | awk '{print $NF}'"], timeout=5
+    )
+    if rc == 0 and out and out.strip():
+        try:
+            cap_hex = int(out.strip(), 16)
+            dangerous_caps = [name for bit, name in CAP_MAP.items() if cap_hex & (1 << bit)]
+            escape = [c for c in dangerous_caps if c in ESCAPE_CAPS]
+            if escape:
+                findings["CRITICAL"].append(
+                    f"🚨 {pod_id}: Container escape capabilities: {', '.join(escape)} [K8S-SEC-061]"
+                )
+            elif dangerous_caps:
+                findings["HIGH"].append(
+                    f"⚠️  {pod_id}: Dangerous effective capabilities: {', '.join(dangerous_caps[:8])} [K8S-SEC-061]"
+                )
+        except ValueError:
+            pass
+
+    # Writable auth files + persistence dirs
+    rc, out = _exec_in_pod(
+        target_pod,
+        target_ns,
+        [
+            "sh",
+            "-c",
+            'for f in /etc/passwd /etc/shadow /etc/group /etc/sudoers; do test -w "$f" 2>/dev/null && echo "WRITABLE:$f"; done; '
+            'for d in /etc/cron.d /etc/cron.daily /etc/sudoers.d /root/.ssh /var/spool/cron /etc/systemd/system; do test -w "$d" 2>/dev/null && echo "WRITABLE:$d"; done',
+        ],
+        timeout=5,
+    )
+    if rc == 0 and out and "WRITABLE:" in out:
+        writable = [line.split("WRITABLE:")[1] for line in out.strip().splitlines() if "WRITABLE:" in line]
+        privesc_files = [w for w in writable if w in ("/etc/passwd", "/etc/shadow", "/etc/group", "/etc/sudoers")]
+        persist_dirs = [w for w in writable if w not in privesc_files]
+        if privesc_files:
+            findings["CRITICAL"].append(
+                f"🚨 {pod_id}: Writable auth files: {', '.join(privesc_files)} -- add root user without password [K8S-SEC-062]"
+            )
+        if persist_dirs:
+            findings["HIGH"].append(
+                f"⚠️  {pod_id}: Writable sensitive paths: {', '.join(persist_dirs)} -- persistence possible [K8S-SEC-062]"
+            )
+
+    # Escape vectors (core_pattern, sysrq, ld.so, cgroup, block devices, debugfs, dmesg)
+    rc, out = _exec_in_pod(
+        target_pod,
+        target_ns,
+        [
+            "sh",
+            "-c",
+            "for f in /proc/sysrq-trigger /proc/sys/kernel/core_pattern /etc/ld.so.preload /etc/ld.so.conf; "
+            'do test -w "$f" 2>/dev/null && echo "ESCAPE:$f"; done',
+        ],
+        timeout=5,
+    )
+    if rc == 0 and out and "ESCAPE:" in out:
+        for line in out.strip().splitlines():
+            if "ESCAPE:" not in line:
+                continue
+            ep = line.split("ESCAPE:")[1]
+            if "core_pattern" in ep:
+                findings["CRITICAL"].append(
+                    f"🚨 {pod_id}: Writable /proc/sys/kernel/core_pattern -- execute as root on segfault [K8S-SEC-062]"
+                )
+            elif "sysrq" in ep:
+                findings["CRITICAL"].append(
+                    f"🚨 {pod_id}: Writable /proc/sysrq-trigger -- trigger kernel reboot/crash [K8S-SEC-062]"
+                )
+            elif "ld.so" in ep:
+                findings["CRITICAL"].append(f"🚨 {pod_id}: Writable {ep} -- LD_PRELOAD injection [K8S-SEC-062]")
+
+    rc, out = _exec_in_pod(
+        target_pod,
+        target_ns,
+        ["sh", "-c", "ls /dev/sda* /dev/vda* /dev/xvda* /dev/nvme* 2>/dev/null | head -5"],
+        timeout=5,
+    )
+    if rc == 0 and out and out.strip():
+        findings["CRITICAL"].append(
+            f"🚨 {pod_id}: Host block devices accessible: {out.strip().splitlines()[0]} -- read/write host disk [K8S-SEC-063]"
+        )
+
+    rc, out = _exec_in_pod(
+        target_pod, target_ns, ["sh", "-c", "mount 2>/dev/null | grep -E 'debugfs|tracefs' | head -2"], timeout=5
+    )
+    if rc == 0 and out and out.strip():
+        findings["HIGH"].append(f"⚠️  {pod_id}: Debug filesystem mounted -- kernel debugging access")
+
+    rc, out = _exec_in_pod(target_pod, target_ns, ["sh", "-c", "dmesg 2>/dev/null | head -1"], timeout=5)
+    if rc == 0 and out and out.strip() and "Permission denied" not in out:
+        findings["MEDIUM"].append(f"⚠️  {pod_id}: dmesg readable -- kernel addresses exposed for KASLR bypass")
+
+    rc, out = _exec_in_pod(
+        target_pod,
+        target_ns,
+        [
+            "sh",
+            "-c",
+            'test -w /sys/fs/cgroup/*/release_agent 2>/dev/null && echo "CGROUP_ESCAPE" || '
+            'test -w /sys/fs/cgroup/release_agent 2>/dev/null && echo "CGROUP_ESCAPE" || echo ""',
+        ],
+        timeout=5,
+    )
+    if rc == 0 and "CGROUP_ESCAPE" in (out or ""):
+        findings["CRITICAL"].append(
+            f"🚨 {pod_id}: Writable cgroup release_agent -- classic container escape [K8S-SEC-063]"
+        )
+
+    # Container runtime sockets
+    rc, out = _exec_in_pod(
+        target_pod,
+        target_ns,
+        ["sh", "-c", "ls -la /var/run/docker.sock /var/run/crio/crio.sock /run/containerd/containerd.sock 2>/dev/null"],
+        timeout=5,
+    )
+    if rc == 0 and out and out.strip():
+        findings["CRITICAL"].append(
+            f"🚨 {pod_id}: Container runtime socket accessible -- instant container escape [K8S-SEC-063]"
+        )
+
+    # Listening ports (ss/netstat — much better than nmap from outside)
+    rc, out = _exec_in_pod(
+        target_pod, target_ns, ["sh", "-c", "ss -tlnp 2>/dev/null || netstat -tlnp 2>/dev/null || echo none"], timeout=5
+    )
+    if rc == 0 and out and out.strip() != "none" and "Local" in out:
+        port_lines = [l for l in out.strip().splitlines() if "LISTEN" in l or ":" in l]
+        if port_lines:
+            findings["INFO"].append(f"ℹ️  {pod_id}: {len(port_lines)} listening port(s) detected via ss/netstat")
+
+    # Kernel version
+    rc, out = _exec_in_pod(target_pod, target_ns, ["uname", "-r"], timeout=5)
+    if rc == 0 and out and out.strip():
+        findings["INFO"].append(f"ℹ️  {pod_id}: Kernel version {out.strip()}")
+
+    # Credential env vars
+    rc, out = _exec_in_pod(
+        target_pod,
+        target_ns,
+        ["sh", "-c", "env | grep -iE 'pass|key|token|secret|cred|database|redis|mongo|postgres' | wc -l"],
+        timeout=5,
+    )
+    if rc == 0 and out and out.strip():
+        try:
+            cred_count = int(out.strip())
+            if cred_count > 0:
+                findings["HIGH"].append(f"⚠️  {pod_id}: {cred_count} credential-related environment variable(s) exposed")
+        except ValueError:
+            pass
+
+    # SA token type
+    rc, out = _exec_in_pod(
+        target_pod,
+        target_ns,
+        ["sh", "-c", "cat /var/run/secrets/kubernetes.io/serviceaccount/token 2>/dev/null | head -c 20"],
+        timeout=5,
+    )
+    if rc == 0 and out and out.strip():
+        if out.strip().startswith("eyJ"):
+            findings["INFO"].append(f"ℹ️  {pod_id}: SA token mounted (JWT format)")
+        else:
+            findings["INFO"].append(f"ℹ️  {pod_id}: SA token mounted (bound/projected)")
+
+    # SELinux context
+    rc, out = _exec_in_pod(
+        target_pod, target_ns, ["sh", "-c", "cat /proc/self/attr/current 2>/dev/null || echo unknown"], timeout=5
+    )
+    if rc == 0 and out and out.strip():
+        label = out.strip().rstrip("\x00")
+        if "spc_t" in label:
+            findings["CRITICAL"].append(
+                f"🚨 {pod_id}: SELinux label is spc_t (super privileged container) -- full host access"
+            )
+        elif label and label != "unknown":
+            findings["INFO"].append(f"ℹ️  {pod_id}: SELinux context: {label}")
+
+    # Seccomp profile
+    rc, out = _exec_in_pod(target_pod, target_ns, ["sh", "-c", "grep Seccomp /proc/self/status 2>/dev/null"], timeout=5)
+    if rc == 0 and out:
+        for line in out.strip().splitlines():
+            if "Seccomp:" in line:
+                mode = line.split(":")[-1].strip()
+                if mode == "0":
+                    findings["HIGH"].append(
+                        f"⚠️  {pod_id}: Seccomp disabled (mode 0) -- all syscalls available for escape"
+                    )
+                elif mode == "2":
+                    findings["INFO"].append(f"ℹ️  {pod_id}: Seccomp filter active (mode 2)")
+
+    # AppArmor (vanilla K8s only)
+    from kubectl_recon.constants import OC
+
+    if OC != "oc":
+        rc, out = _exec_in_pod(
+            target_pod,
+            target_ns,
+            ["sh", "-c", "cat /proc/self/attr/apparmor/current 2>/dev/null || echo n/a"],
+            timeout=5,
+        )
+        if rc == 0 and out:
+            profile = out.strip()
+            if "unconfined" in profile.lower():
+                findings["HIGH"].append(f"⚠️  {pod_id}: AppArmor profile is unconfined -- no mandatory access control")
+
+    # Writable bind mounts without nosuid
+    rc, out = _exec_in_pod(
+        target_pod,
+        target_ns,
+        [
+            "sh",
+            "-c",
+            "mount 2>/dev/null | grep -v 'nosuid' | grep -E 'rw,|,rw ' | grep -v 'proc\\|sys\\|dev\\|tmpfs\\|cgroup' | head -5",
+        ],
+        timeout=5,
+    )
+    if rc == 0 and out and out.strip():
+        findings["HIGH"].append(f"⚠️  {pod_id}: Writable bind mount without nosuid -- SUID binary planting possible")
+
+    # Host process visibility (hostPID)
+    rc, out = _exec_in_pod(target_pod, target_ns, ["sh", "-c", "ls /proc/*/cmdline 2>/dev/null | wc -l"], timeout=5)
+    if rc == 0 and out and out.strip():
+        try:
+            if int(out.strip()) > 50:
+                findings["CRITICAL"].append(
+                    f"🚨 {pod_id}: {out.strip()} host processes visible -- hostPID confirmed at runtime"
+                )
+        except ValueError:
+            pass
+
+    # Host network (TCP connection count)
+    rc, out = _exec_in_pod(
+        target_pod, target_ns, ["sh", "-c", "cat /proc/net/tcp 2>/dev/null | wc -l || echo 0"], timeout=5
+    )
+    if rc == 0 and out and out.strip():
+        try:
+            if int(out.strip()) > 20:
+                findings["HIGH"].append(
+                    f"⚠️  {pod_id}: {out.strip()} TCP connections visible -- hostNetwork likely active"
+                )
+        except ValueError:
+            pass
+
+    # Container runtime detection
+    rc, out = _exec_in_pod(target_pod, target_ns, ["sh", "-c", "cat /proc/1/cgroup 2>/dev/null | head -3"], timeout=5)
+    if rc == 0 and out and out.strip():
+        cgroup = out.strip().lower()
+        if "crio" in cgroup:
+            findings["INFO"].append(f"ℹ️  {pod_id}: Container runtime: CRI-O (OpenShift)")
+        elif "containerd" in cgroup:
+            findings["INFO"].append(f"ℹ️  {pod_id}: Container runtime: containerd")
+        elif "docker" in cgroup:
+            findings["INFO"].append(f"ℹ️  {pod_id}: Container runtime: Docker")
+
 
 def _get_services_for_recon(namespace):
     """Get services and their ClusterIPs/ports for targeted probing."""
@@ -389,355 +736,17 @@ def run_active_recon(
                     f"-- Direct path to operator SA token theft"
                 )
 
-        # --- Container Privilege Escalation Checks ---
-        print("\n   [12/23] Scanning for SUID/SGID binaries...", file=sys.stderr)
-        rc, out = _exec_in_pod(
-            pod_name, ns, ["sh", "-c", "find / -perm -4000 -type f 2>/dev/null | head -20"], timeout=15
-        )
-        if rc == 0 and out and out.strip():
-            suid_bins = [b.strip() for b in out.strip().splitlines() if b.strip()]
-            gtfobins = {
-                "find",
-                "vim",
-                "python",
-                "python3",
-                "perl",
-                "nmap",
-                "bash",
-                "sh",
-                "env",
-                "awk",
-                "cp",
-                "mv",
-                "less",
-                "more",
-                "nano",
-                "tar",
-                "zip",
-            }
-            dangerous = [b for b in suid_bins if any(g in b.split("/")[-1] for g in gtfobins)]
-            if dangerous:
-                findings["HIGH"].append(
-                    f"⚠️  {ns}/{pod_name}: SUID binaries enabling privesc: {', '.join(dangerous[:5])} [K8S-SEC-060]"
-                )
-            else:
-                findings["INFO"].append(
-                    f"ℹ️  {ns}/{pod_name}: {len(suid_bins)} SUID binary(ies) found (none known-exploitable)"
-                )
+        # --- Phase 2: Target Pod Privilege Escalation Checks ---
+        # These run inside TARGET pods (operator, workloads), not the recon pod
+        target_pods = _get_target_pods(ns, operator_info)
+        if target_pods:
+            print(f"\n   🔍 Phase 2: Privesc scanning {len(target_pods)} target pod(s)...", file=sys.stderr)
+            for target in target_pods:
+                _run_privesc_on_pod(target["name"], target["namespace"], findings)
+        else:
+            print("\n   ℹ️  No target pods found for privesc scanning", file=sys.stderr)
 
-        print("   [13/23] Checking effective capabilities...", file=sys.stderr)
-        rc, out = _exec_in_pod(
-            pod_name, ns, ["sh", "-c", "grep CapEff /proc/self/status | awk '{print $NF}'"], timeout=5
-        )
-        if rc == 0 and out and out.strip():
-            try:
-                cap_hex = int(out.strip(), 16)
-                cap_map = {
-                    0: "CAP_CHOWN",
-                    1: "CAP_DAC_OVERRIDE",
-                    2: "CAP_DAC_READ_SEARCH",
-                    3: "CAP_FOWNER",
-                    5: "CAP_KILL",
-                    6: "CAP_SETGID",
-                    7: "CAP_SETUID",
-                    10: "CAP_NET_BIND_SERVICE",
-                    12: "CAP_NET_ADMIN",
-                    13: "CAP_NET_RAW",
-                    21: "CAP_SYS_ADMIN",
-                    16: "CAP_SYS_MODULE",
-                    17: "CAP_SYS_RAWIO",
-                    19: "CAP_SYS_PTRACE",
-                    22: "CAP_SYS_BOOT",
-                    18: "CAP_SYS_CHROOT",
-                    27: "CAP_MKNOD",
-                    29: "CAP_AUDIT_WRITE",
-                    24: "CAP_SYS_RESOURCE",
-                }
-                dangerous_caps = [name for bit, name in cap_map.items() if cap_hex & (1 << bit)]
-                escape_caps = [
-                    c
-                    for c in dangerous_caps
-                    if c in ("CAP_SYS_ADMIN", "CAP_SYS_PTRACE", "CAP_SYS_MODULE", "CAP_SYS_RAWIO")
-                ]
-                if escape_caps:
-                    findings["CRITICAL"].append(
-                        f"🚨 {ns}/{pod_name}: Container escape capabilities: {', '.join(escape_caps)} [K8S-SEC-061]"
-                    )
-                elif dangerous_caps:
-                    findings["HIGH"].append(
-                        f"⚠️  {ns}/{pod_name}: Dangerous effective capabilities: {', '.join(dangerous_caps[:8])} [K8S-SEC-061]"
-                    )
-            except ValueError:
-                pass
-
-        print("   [14/23] Checking writable sensitive paths...", file=sys.stderr)
-        rc, out = _exec_in_pod(
-            pod_name,
-            ns,
-            [
-                "sh",
-                "-c",
-                'for f in /etc/passwd /etc/shadow /etc/group /etc/sudoers; do test -w "$f" 2>/dev/null && echo "WRITABLE:$f"; done; for d in /etc/cron.d /etc/cron.daily /etc/sudoers.d /root/.ssh /var/spool/cron /etc/systemd/system; do test -w "$d" 2>/dev/null && echo "WRITABLE:$d"; done',
-            ],
-            timeout=5,
-        )
-        if rc == 0 and out and "WRITABLE:" in out:
-            writable = [line.split("WRITABLE:")[1] for line in out.strip().splitlines() if "WRITABLE:" in line]
-            privesc_files = [w for w in writable if w in ("/etc/passwd", "/etc/shadow", "/etc/group", "/etc/sudoers")]
-            persist_dirs = [w for w in writable if w not in privesc_files]
-            if privesc_files:
-                findings["CRITICAL"].append(
-                    f"🚨 {ns}/{pod_name}: Writable auth files: {', '.join(privesc_files)} "
-                    f"-- add root user without password [K8S-SEC-062]"
-                )
-            if persist_dirs:
-                findings["HIGH"].append(
-                    f"⚠️  {ns}/{pod_name}: Writable sensitive paths: {', '.join(persist_dirs)} "
-                    f"-- persistence possible [K8S-SEC-062]"
-                )
-
-        print("   [15/23] Checking container escape vectors...", file=sys.stderr)
-        rc, out = _exec_in_pod(
-            pod_name,
-            ns,
-            [
-                "sh",
-                "-c",
-                "for f in /proc/sysrq-trigger /proc/sys/kernel/core_pattern /etc/ld.so.preload /etc/ld.so.conf; "
-                'do test -w "$f" 2>/dev/null && echo "ESCAPE:$f"; done',
-            ],
-            timeout=5,
-        )
-        if rc == 0 and out and "ESCAPE:" in out:
-            escape_paths = [line.split("ESCAPE:")[1] for line in out.strip().splitlines() if "ESCAPE:" in line]
-            for ep in escape_paths:
-                if "core_pattern" in ep:
-                    findings["CRITICAL"].append(
-                        f"🚨 {ns}/{pod_name}: Writable /proc/sys/kernel/core_pattern "
-                        f"-- execute arbitrary commands as root on segfault [K8S-SEC-062]"
-                    )
-                elif "sysrq" in ep:
-                    findings["CRITICAL"].append(
-                        f"🚨 {ns}/{pod_name}: Writable /proc/sysrq-trigger "
-                        f"-- trigger kernel reboot, crash, or OOM kill [K8S-SEC-062]"
-                    )
-                elif "ld.so" in ep:
-                    findings["CRITICAL"].append(
-                        f"🚨 {ns}/{pod_name}: Writable {ep} "
-                        f"-- LD_PRELOAD injection into every new process [K8S-SEC-062]"
-                    )
-
-        rc, out = _exec_in_pod(
-            pod_name,
-            ns,
-            ["sh", "-c", "ls /dev/sda* /dev/vda* /dev/xvda* /dev/nvme* 2>/dev/null | head -5"],
-            timeout=5,
-        )
-        if rc == 0 and out and out.strip():
-            findings["CRITICAL"].append(
-                f"🚨 {ns}/{pod_name}: Host block devices accessible: {out.strip().splitlines()[0]} "
-                f"-- read/write entire host disk [K8S-SEC-063]"
-            )
-
-        rc, out = _exec_in_pod(
-            pod_name,
-            ns,
-            ["sh", "-c", "mount 2>/dev/null | grep -E 'debugfs|tracefs' | head -2"],
-            timeout=5,
-        )
-        if rc == 0 and out and out.strip():
-            findings["HIGH"].append(
-                f"⚠️  {ns}/{pod_name}: Debug filesystem mounted: {out.strip().splitlines()[0][:80]} "
-                f"-- kernel debugging access"
-            )
-
-        rc, out = _exec_in_pod(pod_name, ns, ["sh", "-c", "dmesg 2>/dev/null | head -1"], timeout=5)
-        if rc == 0 and out and out.strip() and "Permission denied" not in out:
-            findings["MEDIUM"].append(
-                f"⚠️  {ns}/{pod_name}: dmesg readable -- kernel addresses exposed for KASLR bypass"
-            )
-
-        rc, out = _exec_in_pod(
-            pod_name,
-            ns,
-            [
-                "sh",
-                "-c",
-                'test -w /sys/fs/cgroup/*/release_agent 2>/dev/null && echo "CGROUP_ESCAPE" || '
-                'test -w /sys/fs/cgroup/release_agent 2>/dev/null && echo "CGROUP_ESCAPE" || echo ""',
-            ],
-            timeout=5,
-        )
-        if rc == 0 and "CGROUP_ESCAPE" in (out or ""):
-            findings["CRITICAL"].append(
-                f"🚨 {ns}/{pod_name}: Writable cgroup release_agent "
-                f"-- classic container escape via notify_on_release [K8S-SEC-063]"
-            )
-
-        print("   [16/26] Checking for container runtime sockets...", file=sys.stderr)
-        rc, out = _exec_in_pod(
-            pod_name,
-            ns,
-            [
-                "sh",
-                "-c",
-                "ls -la /var/run/docker.sock /var/run/crio/crio.sock /run/containerd/containerd.sock 2>/dev/null",
-            ],
-            timeout=5,
-        )
-        if rc == 0 and out and out.strip():
-            findings["CRITICAL"].append(
-                f"🚨 {ns}/{pod_name}: Container runtime socket accessible -- instant container escape [K8S-SEC-063]"
-            )
-
-        print("   [16/23] Checking kernel version...", file=sys.stderr)
-        rc, out = _exec_in_pod(pod_name, ns, ["uname", "-r"], timeout=5)
-        if rc == 0 and out and out.strip():
-            findings["INFO"].append(
-                f"ℹ️  {ns}/{pod_name}: Kernel version {out.strip()} -- check for container escape CVEs"
-            )
-
-        print("   [17/23] Scanning for exposed credentials...", file=sys.stderr)
-        rc, out = _exec_in_pod(
-            pod_name,
-            ns,
-            ["sh", "-c", "env | grep -iE 'pass|key|token|secret|cred|database|redis|mongo|postgres' | wc -l"],
-            timeout=5,
-        )
-        if rc == 0 and out and out.strip():
-            try:
-                cred_count = int(out.strip())
-                if cred_count > 0:
-                    findings["HIGH"].append(
-                        f"⚠️  {ns}/{pod_name}: {cred_count} credential-related environment variable(s) exposed inside container"
-                    )
-            except ValueError:
-                pass
-
-        # --- OpenShift / Container Runtime Specific Checks ---
-        print("   [18/23] Checking SELinux context...", file=sys.stderr)
-        rc, out = _exec_in_pod(
-            pod_name, ns, ["sh", "-c", "cat /proc/self/attr/current 2>/dev/null || echo unknown"], timeout=5
-        )
-        if rc == 0 and out and out.strip():
-            label = out.strip().rstrip("\x00")
-            if "spc_t" in label:
-                findings["CRITICAL"].append(
-                    f"🚨 {ns}/{pod_name}: SELinux label is spc_t (super privileged container) -- full host access"
-                )
-            elif label and label != "unknown":
-                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: SELinux context: {label}")
-
-        print("   [19/23] Checking seccomp profile...", file=sys.stderr)
-        rc, out = _exec_in_pod(pod_name, ns, ["sh", "-c", "grep Seccomp /proc/self/status 2>/dev/null"], timeout=5)
-        if rc == 0 and out:
-            for line in out.strip().splitlines():
-                if "Seccomp:" in line:
-                    mode = line.split(":")[-1].strip()
-                    if mode == "0":
-                        findings["HIGH"].append(
-                            f"⚠️  {ns}/{pod_name}: Seccomp disabled (mode 0) -- all syscalls available for escape"
-                        )
-                    elif mode == "2":
-                        findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: Seccomp filter active (mode 2)")
-
-        from kubectl_recon.constants import OC
-
-        if OC != "oc":
-            print("   [20/26] Checking AppArmor profile (vanilla K8s)...", file=sys.stderr)
-            rc, out = _exec_in_pod(
-                pod_name,
-                ns,
-                [
-                    "sh",
-                    "-c",
-                    "cat /proc/self/attr/apparmor/current 2>/dev/null || echo n/a",
-                ],
-                timeout=5,
-            )
-            if rc == 0 and out:
-                profile = out.strip()
-                if profile == "unconfined" or "unconfined" in profile.lower():
-                    findings["HIGH"].append(
-                        f"⚠️  {ns}/{pod_name}: AppArmor profile is unconfined -- no mandatory access control"
-                    )
-                elif profile and profile != "n/a":
-                    findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: AppArmor profile: {profile[:60]}")
-
-        print("   [21/26] Checking writable bind mounts without nosuid...", file=sys.stderr)
-        rc, out = _exec_in_pod(
-            pod_name,
-            ns,
-            [
-                "sh",
-                "-c",
-                "mount 2>/dev/null | grep -v 'nosuid' | grep -E 'rw,|,rw ' | grep -v 'proc\\|sys\\|dev\\|tmpfs\\|cgroup' | head -5",
-            ],
-            timeout=5,
-        )
-        if rc == 0 and out and out.strip():
-            findings["HIGH"].append(
-                f"⚠️  {ns}/{pod_name}: Writable bind mount without nosuid -- SUID binary planting possible on host"
-            )
-
-        print("   [22/26] Checking host process visibility (hostPID)...", file=sys.stderr)
-        rc, out = _exec_in_pod(pod_name, ns, ["sh", "-c", "ls /proc/*/cmdline 2>/dev/null | wc -l"], timeout=5)
-        if rc == 0 and out and out.strip():
-            try:
-                proc_count = int(out.strip())
-                if proc_count > 50:
-                    findings["CRITICAL"].append(
-                        f"🚨 {ns}/{pod_name}: {proc_count} host processes visible -- hostPID confirmed at runtime"
-                    )
-            except ValueError:
-                pass
-
-        print("   [23/26] Checking host network exposure...", file=sys.stderr)
-        rc, out = _exec_in_pod(
-            pod_name,
-            ns,
-            ["sh", "-c", "cat /proc/net/tcp 2>/dev/null | wc -l || echo 0"],
-            timeout=5,
-        )
-        if rc == 0 and out and out.strip():
-            try:
-                tcp_count = int(out.strip())
-                if tcp_count > 20:
-                    findings["HIGH"].append(
-                        f"⚠️  {ns}/{pod_name}: {tcp_count} TCP connections visible -- hostNetwork likely active"
-                    )
-            except ValueError:
-                pass
-
-        print("   [24/26] Checking SA token type...", file=sys.stderr)
-        rc, out = _exec_in_pod(
-            pod_name,
-            ns,
-            ["sh", "-c", "cat /var/run/secrets/kubernetes.io/serviceaccount/token 2>/dev/null | head -c 20"],
-            timeout=5,
-        )
-        if rc == 0 and out and out.strip():
-            token_preview = out.strip()
-            if token_preview.startswith("eyJ"):
-                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: SA token mounted (JWT format)")
-            else:
-                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: SA token mounted (bound/projected)")
-
-        print("   [25/26] Checking CRI-O version...", file=sys.stderr)
-        rc, out = _exec_in_pod(
-            pod_name,
-            ns,
-            ["sh", "-c", "cat /proc/1/cgroup 2>/dev/null | head -3"],
-            timeout=5,
-        )
-        if rc == 0 and out and out.strip():
-            cgroup_info = out.strip()
-            if "crio" in cgroup_info.lower():
-                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: Container runtime: CRI-O (OpenShift)")
-            elif "containerd" in cgroup_info.lower():
-                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: Container runtime: containerd")
-            elif "docker" in cgroup_info.lower():
-                findings["INFO"].append(f"ℹ️  {ns}/{pod_name}: Container runtime: Docker")
+        # Privesc checks now run on target pods via _run_privesc_on_pod() above
 
     except Exception as e:
         print(f"   ❌ Active recon error: {e}", file=sys.stderr)

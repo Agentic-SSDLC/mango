@@ -87,6 +87,10 @@ def _mock_check_output(cmd, **kwargs):
     if "run" in cmd or "delete" in cmd:
         return b""
     if "exec" in cmd:
+        if "recon-ok" in cmd_str:
+            return b"recon-ok\n"
+        if "ss -tlnp" in cmd_str or "netstat -tlnp" in cmd_str:
+            return b"State  Recv-Q Send-Q Local Address:Port\nLISTEN 0      128    0.0.0.0:8080\n"
         if "169.254.169.254" in cmd_str:
             return b"404 Not Found"
         if "ifconfig.me" in cmd_str:

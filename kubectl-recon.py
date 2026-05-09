@@ -461,6 +461,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             args.recon_image,
             args.recon_timeout,
             cross_ns_targets=operator_info["all_namespaces"],
+            operator_info=operator_info,
             port_scan_scope=args.port_scan_scope,
         )
         for sev in all_pod_findings:
