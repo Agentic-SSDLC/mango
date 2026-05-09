@@ -329,6 +329,12 @@ On managed clusters (ROSA, ARO), the attack surface shifts from "compromise the 
 - Infrastructure resource modification — can SA change cloud provider settings?
 - Monitoring injection — can SA modify PrometheusRule/ServiceMonitor to scrape credentials?
 
+**Control plane node isolation checks:**
+- Are any workload pods scheduled on control plane nodes? (pod.spec.nodeName on master-labeled nodes)
+- Do any pods have tolerations for `node-role.kubernetes.io/master` (or wildcard tolerations)?
+- Active test: can we schedule a pod onto a control plane node? (try deploying with master toleration + nodeSelector — proves taint enforcement)
+- On managed clusters (ROSA/ARO) this should be impossible — finding it means a serious misconfiguration
+
 **Cloud-specific identity checks (deeper integration):**
 - ROSA STS role trust policy analysis — is trust too broad (any SA can assume cloud role)?
 - ARO managed identity scope — is it overly permissive?
