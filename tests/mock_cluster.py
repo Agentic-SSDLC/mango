@@ -186,6 +186,23 @@ def _route_get(resource, namespace, all_ns, cmd_str, cmd=None):
         return _load_fixture("vuln_operator_namespace.json")
     if "namespace" in resource and "vuln-workloads" in cmd_str:
         return _load_fixture("vuln_workloads_namespace.json")
+    if "clusterversion" in resource:
+        return json.dumps(
+            {
+                "status": {"desired": {"version": "4.19.30"}},
+            }
+        ).encode()
+    if "infrastructure" in resource:
+        return json.dumps(
+            {
+                "status": {
+                    "platformStatus": {"type": "AWS"},
+                    "controlPlaneTopology": "External",
+                    "etcdDiscoveryDomain": "rosa.test.example.com",
+                    "infrastructureName": "test-infra-123",
+                },
+            }
+        ).encode()
     if ("crd" in resource or "customresourcedefinition" in resource) and "vulnapps" in cmd_str:
         return _load_fixture("vuln_crd_schema.json")
     if "crd" in resource or "customresourcedefinition" in resource:
