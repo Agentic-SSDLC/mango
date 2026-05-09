@@ -1,0 +1,164 @@
+# Security Framework Coverage
+
+This document maps kubectl-recon's capabilities against industry-standard security frameworks. Use it to demonstrate coverage to leadership and auditors, and to identify where complementary tools are needed.
+
+**Last updated:** 2026-05-09 | **Version:** 1.4.0
+
+## OWASP Kubernetes Top 10 (2025)
+
+Source: [owasp.org/www-project-kubernetes-top-ten](https://owasp.org/www-project-kubernetes-top-ten/)
+
+| Risk | Coverage | How We Address It | Gaps / Roadmap |
+|------|----------|-------------------|----------------|
+| **K01** Insecure Workload Configurations | **Excellent** | 32 pod security checks: privileged, hostNetwork, hostPID, root, capabilities, hostPath, image security, resource limits, probes, secrets in env vars, seccomp/SELinux/AppArmor profiles | — |
+| **K02** Overly Permissive Authorization | **Excellent** | 12 RBAC checks: cluster-admin, wildcard roles, escalation verbs, group bindings, aggregate roles, SA permissions | — |
+| **K03** Secrets Management Failures | **Good** | Secrets in env vars (K8S-SEC-009), credentials in logs (K8S-SEC-010), sensitive data in ConfigMaps (K8S-SEC-052/053), credential env vars inside target pods via exec | Roadmap: secret rotation/expiry detection, unused/orphaned secrets |
+| **K04** Lack of Policy Enforcement | **Partial** | PSA label enforcement checked, SCC usage analyzed (8 SCC types), webhook existence detected | Roadmap: admission controller enforcement verification (are webhooks actually blocking?) |
+| **K05** Missing Network Segmentation | **Excellent** | NetworkPolicy coverage, default-deny detection, active cross-namespace access testing, DNS interception, port scanning | — |
+| **K06** Overly Exposed Components | **Good** | Routes, Ingresses, NodePort/LoadBalancer services, metadata service probing, plaintext HTTP detection, TLS validation | Roadmap: external attack surface intelligence (API server accessibility, console/OAuth exposure, node external IPs) |
+| **K07** Misconfigured Cluster Components | **Partial** | Operator blast radius, supply chain (OLM auto-approval), RBAC drift detection | Roadmap: managed control plane checks (audit logging, encryption at rest, proxy config) |
+| **K08** Cluster-to-Cloud Lateral Movement | **Partial** | Cloud metadata service probing (AWS/Azure/GCP), external connection mapping with cloud service detection | Roadmap: ROSA STS role trust analysis, ARO managed identity scope, OIDC trust validation |
+| **K09** Broken Authentication | **Minimal** | Default SA usage flagged, SA token type detection (JWT vs bound) | Roadmap: OAuth config audit, anonymous auth check, token lifetime policies |
+| **K10** Inadequate Logging/Monitoring | **Minimal** | N/A (point-in-time assessment, not continuous monitoring) | Roadmap: audit logging detection. Runtime monitoring out of scope (Falco) |
+
+## MITRE ATT&CK for Containers (v19)
+
+Source: [attack.mitre.org/matrices/enterprise/containers](https://attack.mitre.org/matrices/enterprise/containers/)
+
+### Initial Access
+
+| Technique | ID | Coverage | Details |
+|-----------|----|----------|---------|
+| Exploit Public-Facing Application | T1190 | **Covered** | Routes, Ingresses, NodePort/LoadBalancer exposure mapped. Technology-specific endpoints identified. |
+| Valid Accounts / Default Accounts | T1078 | **Covered** | Default SA usage flagged, overpermissioned SAs detected, cluster-admin bindings found |
+| External Remote Services | T1133 | **Covered** | Exposed services enumerated, kubelet API probed |
+
+### Execution
+
+| Technique | ID | Coverage | Details |
+|-----------|----|----------|---------|
+| Container Administration Command | T1609 | **Covered** | Pod exec permissions checked (auth can-i create pods/exec) |
+| Deploy Container | T1610 | **Covered** | CR creation permissions tested against operator CRDs |
+| Container Orchestration Job | T1053.007 | **Roadmap** | CronJob/Job creation permissions not yet checked |
+
+### Persistence
+
+| Technique | ID | Coverage | Details |
+|-----------|----|----------|---------|
+| RBAC Manipulation | — | **Covered** | ClusterRoleBinding creation (K8S-SEC-056), webhook injection (K8S-SEC-057) |
+| Subscription Tampering | — | **Covered** | OLM Subscription modification (K8S-SEC-058) |
+| HostPath Persistence | — | **Covered** | Writable hostPath to sensitive dirs (K8S-SEC-059) |
+| Implant Internal Image | T1525 | **Roadmap** | Image registry write access not yet checked |
+| Scheduled Task | T1053.007 | **Roadmap** | CronJob creation permissions not yet checked |
+
+### Privilege Escalation
+
+| Technique | ID | Coverage | Details |
+|-----------|----|----------|---------|
+| Escape to Host | T1611 | **Excellent** | SUID binaries, capabilities, writable paths, cgroup release_agent, core_pattern, ld.so.preload, runtime sockets, block devices, SELinux spc_t — all checked inside target pods |
+| Exploitation for Privilege Escalation | T1068 | **Partial** | Kernel version reported for CVE lookup. Roadmap: dynamic CVE correlation via OSV.dev |
+
+### Defense Evasion
+
+| Technique | ID | Coverage | Details |
+|-----------|----|----------|---------|
+| Build Image on Host | T1612 | **Roadmap** | OpenShift Build / buildah access not yet checked |
+| Impair Defenses | T1562 | **Roadmap** | Alertmanager suppression, monitoring injection on roadmap |
+| Indicator Removal | T1070 | **Roadmap** | Audit log deletion permissions not yet checked |
+
+### Credential Access
+
+| Technique | ID | Coverage | Details |
+|-----------|----|----------|---------|
+| Unsecured Credentials | T1552 | **Covered** | Secrets in env vars, credentials in logs, SA tokens mounted, credential env vars inside target pods, ConfigMap content scanning |
+
+### Discovery
+
+| Technique | ID | Coverage | Details |
+|-----------|----|----------|---------|
+| Container & Resource Discovery | T1613 | **Covered** | Pod enumeration, service discovery, DNS enumeration, CRD listing |
+| Network Service Discovery | T1046 | **Covered** | Port scanning (nmap), ss/netstat from inside pods, cross-namespace service probing |
+
+### Lateral Movement
+
+| Technique | ID | Coverage | Details |
+|-----------|----|----------|---------|
+| Exploitation of Remote Services | T1210 | **Covered** | Cross-namespace access testing, operator pod exec, CR-based lateral movement via operator |
+
+### Impact
+
+| Technique | ID | Coverage | Details |
+|-----------|----|----------|---------|
+| Resource Hijacking | T1496 | **Roadmap** | Crypto mining indicators not yet checked |
+| Endpoint Denial of Service | T1499 | **Partial** | No resource limits flagged, single-replica operators detected |
+
+## NSA/CISA Kubernetes Hardening Guide (v1.2)
+
+Source: [NSA/CISA Kubernetes Hardening Guidance](https://media.defense.gov/2022/Aug/29/2003066362/-1/-1/0/CTR_KUBERNETES_HARDENING_GUIDANCE_1.2_20220829.PDF)
+
+| Section | Coverage | Details |
+|---------|----------|---------|
+| **Pod Security** | **Excellent** | Privileged containers, root execution, capabilities, host namespaces, hostPath mounts, read-only filesystem, security contexts |
+| **Network Separation** | **Excellent** | NetworkPolicy coverage, default-deny, cross-namespace testing, DNS interception, TLS validation |
+| **Authentication & Authorization** | **Good** | RBAC analysis, cluster-admin detection, SA permissions, escalation verbs. Roadmap: OAuth audit |
+| **Audit Logging** | **Roadmap** | Audit logging detection on roadmap for managed control planes |
+| **Secrets Management** | **Good** | Env var secrets, ConfigMap content, log scanning. Roadmap: encryption at rest |
+| **Supply Chain** | **Good** | OLM auto-approval, image tag/digest pinning, operator RBAC drift |
+| **Control Plane Hardening** | **Roadmap** | Managed control plane checks on roadmap (API server config, OAuth, encryption) |
+
+## CIS Kubernetes Benchmark (v1.10)
+
+Source: [CIS Kubernetes Benchmark](https://www.cisecurity.org/benchmark/kubernetes)
+
+Compliance mappings are inline with every finding via `COMPLIANCE_MAP`. Coverage:
+
+| Section | Coverage |
+|---------|----------|
+| 5.1 — RBAC & Service Accounts | **Excellent** |
+| 5.2 — Pod Security | **Excellent** |
+| 5.3 — Network Policies | **Good** |
+| 5.4 — Secrets & ConfigMaps | **Good** |
+| 5.5 — Pod Security Standards | **Partial** |
+| 2.x — Control Plane | **Roadmap** (managed clusters) |
+| 4.x — Admission Controllers | **Roadmap** |
+
+## OpenShift-Specific Coverage
+
+| Capability | Coverage | Details |
+|-----------|----------|---------|
+| SCC Analysis | **Excellent** | 8 SCC types analyzed (privileged, anyuid, hostaccess, etc.) |
+| OLM Supply Chain | **Excellent** | CSV analysis, auto-approval detection, RBAC drift |
+| CRD Exploitation | **Excellent** | Schema analysis, exposed SA tracing, config injection |
+| Operator Profiling | **Excellent** | Purpose inference, business impact, data flow mapping |
+| ROSA/ARO Detection | **Covered** | Platform detected from infrastructure resource, managed control plane noted |
+| SELinux Enforcement | **Covered** | spc_t detection inside target pods |
+| CRI-O Runtime | **Covered** | Detected from cgroup paths |
+| OpenShift Routes | **Covered** | Enumerated with TLS termination type |
+
+## Compliance Frameworks in Reports
+
+Every finding includes inline compliance references to:
+
+| Framework | Status |
+|-----------|--------|
+| NIST 800-53 | **Implemented** — control IDs with descriptions and URLs |
+| FedRAMP | **Implemented** — baseline levels (Low/Moderate/High) |
+| CIS Kubernetes Benchmark | **Implemented** — section numbers |
+| NSA/CISA Hardening Guide | **Implemented** — section references |
+| PCI-DSS | **Roadmap** |
+| HIPAA | **Roadmap** |
+| SOC2 | **Roadmap** |
+
+## Summary
+
+| Framework | Fully Covered | Partially Covered | On Roadmap | Out of Scope |
+|-----------|--------------|-------------------|------------|--------------|
+| OWASP K8s Top 10 | K01, K02, K05 | K03, K06, K07, K08 | K04, K09, K10 | — |
+| MITRE ATT&CK Containers | 10 techniques | 3 techniques | 6 techniques | — |
+| NSA/CISA v1.2 | 4 sections | 2 sections | 1 section | — |
+| CIS Benchmark v1.10 | 3 sections | 2 sections | 2 sections | — |
+
+**Complementary tools for areas we don't cover:**
+- Runtime behavior monitoring → Falco
+- Node-level CIS benchmarking → kube-bench
+- Container image CVE scanning → Clair / Trivy

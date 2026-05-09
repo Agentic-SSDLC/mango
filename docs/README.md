@@ -9,6 +9,7 @@ OpenShift/Kubernetes security scanner for pentesters, security auditors, and Dev
 - [Operator Scanning](OPERATOR_SCANNING.md) — scan operators across all their namespaces
 - [Active Recon](ACTIVE_RECON.md) — deploy ephemeral pod for internal probing
 - [Agentic Testing](AGENTIC_TESTING.md) — verification, attack paths, engagement state, iterative MCP workflows
+- [Framework Coverage](FRAMEWORK_COVERAGE.md) — OWASP K8s Top 10, MITRE ATT&CK, NSA/CISA, CIS coverage mapping
 - [Target Brief](TARGET_BRIEF.md) — pentesting reconnaissance report
 - [SARIF Output](SARIF_OUTPUT.md) — CI/CD integration with GitHub, GitLab, Azure DevOps
 - [Performance Optimization](PERFORMANCE_OPTIMIZATION.md) — tuning for large cluster scans
