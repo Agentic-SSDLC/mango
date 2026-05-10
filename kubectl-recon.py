@@ -84,6 +84,7 @@ Workflow shortcuts:
   %(prog)s --operator NAME --full -o report     # Full passive assessment
   %(prog)s --operator NAME --exploit            # Prove exploitation + persistence
   %(prog)s --operator NAME --auto-engage        # Full autonomous pentest
+  %(prog)s --operator NAME --comprehensive      # EVERYTHING — max coverage
 
 Common workflows:
   %(prog)s -n production -o report --format all                    # Scan namespace
@@ -226,6 +227,19 @@ CI/CD:
         "--auto-engage",
         action="store_true",
         help="Full autonomous pentest workflow: scan, verify, attack-paths, active-recon, prove-exploit, test-persistence, target-brief, report. Requires --operator.",
+    )
+    parser.add_argument(
+        "--comprehensive",
+        action="store_true",
+        help="Maximum coverage: everything in --auto-engage plus tenant-test (simulated attacker) "
+        "and online CVE enrichment. The single command for maximum coverage. "
+        "Add -A --external-surface separately for cluster-wide external surface. Requires --operator.",
+    )
+    parser.add_argument(
+        "--online-enrich",
+        action="store_true",
+        help="Query OSV.dev for additional kernel CVEs beyond the built-in database. "
+        "Requires network access. Default: offline-only using built-in CVE database.",
     )
     parser.add_argument(
         "--baseline",
@@ -519,6 +533,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             cross_ns_targets=operator_info["all_namespaces"],
             operator_info=operator_info,
             port_scan_scope=args.port_scan_scope,
+            online_enrich=getattr(args, "online_enrich", False),
         )
         for sev in all_pod_findings:
             all_pod_findings[sev].extend(active_findings.get(sev, []))
@@ -1467,6 +1482,12 @@ def main():
         args.test_persistence = True
         print("💥 Exploit mode: prove-exploit + test-persistence", file=sys.stderr)
 
+    if getattr(args, "comprehensive", False):
+        if not args.operator:
+            print("❌ Error: --comprehensive requires --operator", file=sys.stderr)
+            sys.exit(1)
+        args.auto_engage = True
+
     if getattr(args, "auto_engage", False):
         if not args.operator:
             print("❌ Error: --auto-engage requires --operator", file=sys.stderr)
@@ -1485,10 +1506,21 @@ def main():
             args.output = f"engagement-{args.operator}"
         if args.output_format == "markdown":
             args.output_format = "all"
-        print(
-            "🤖 Auto-engage mode: scan → verify → attack-paths → active-recon → prove-exploit → test-persistence → report",
-            file=sys.stderr,
-        )
+
+        if getattr(args, "comprehensive", False):
+            args.tenant_test = True
+            args.online_enrich = True
+            print(
+                "🔥 Comprehensive mode: ALL checks — scan → verify → attack-paths → active-recon → "
+                "tenant-isolation → tenant-test → online-enrich → "
+                "prove-exploit → test-persistence → report",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "🤖 Auto-engage mode: scan → verify → attack-paths → active-recon → prove-exploit → test-persistence → report",
+                file=sys.stderr,
+            )
 
     config = load_config(args.config)
     model = args.model or config.get("model") or DEFAULT_MODEL
@@ -1750,6 +1782,7 @@ def _run_scan_dispatch(args, api_key, config, model, scan_metadata):
                 args.recon_image,
                 args.recon_timeout,
                 port_scan_scope=args.port_scan_scope,
+                online_enrich=getattr(args, "online_enrich", False),
             )
         )
 

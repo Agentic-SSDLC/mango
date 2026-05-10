@@ -7,7 +7,7 @@ import sys
 from kubectl_recon.client import delete_pod as _client_delete_pod
 from kubectl_recon.client import exec_in_pod as _exec_in_pod
 from kubectl_recon.client import get_json, run_pod, wait_for_pod
-from kubectl_recon.enrichment import match_gtfobins, match_kernel_cves
+from kubectl_recon.enrichment import enrich_from_osv, match_gtfobins, match_kernel_cves
 
 DEFAULT_RECON_IMAGE = "alpine/curl:latest"
 
@@ -54,7 +54,7 @@ def _get_target_pods(namespace, operator_info=None):
     return targets
 
 
-def _run_privesc_on_pod(target_pod, target_ns, findings):
+def _run_privesc_on_pod(target_pod, target_ns, findings, online_enrich=False):
     """Run privilege escalation checks inside a target pod via exec.
 
     Checks SUID binaries, capabilities, writable paths, escape vectors,
@@ -232,11 +232,16 @@ def _run_privesc_on_pod(target_pod, target_ns, findings):
     if rc == 0 and out and out.strip():
         kernel = out.strip()
         cves = match_kernel_cves(kernel)
+        if online_enrich:
+            osv_cves = enrich_from_osv(kernel)
+            if osv_cves:
+                cves.extend(osv_cves)
         if cves:
             top_cve = max(cves, key=lambda c: c["cvss"])
+            source = " (+ OSV.dev)" if online_enrich else ""
             findings["CRITICAL"].append(
                 f"🚨 {pod_id}: Kernel {kernel} vulnerable to {len(cves)} container escape CVE(s) "
-                f"— {top_cve['id']} ({top_cve['name']}, CVSS {top_cve['cvss']}) [K8S-SEC-095]"
+                f"— {top_cve['id']} ({top_cve['name']}, CVSS {top_cve['cvss']}){source} [K8S-SEC-095]"
             )
         else:
             findings["INFO"].append(f"ℹ️  {pod_id}: Kernel version {kernel} (no known container escape CVEs)")
@@ -415,6 +420,7 @@ def run_active_recon(
     cross_ns_targets=None,
     operator_info=None,
     port_scan_scope="top1000",
+    online_enrich=False,
 ):
     """Deploy an ephemeral recon pod and run active checks from inside the cluster."""
     findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
@@ -744,7 +750,7 @@ def run_active_recon(
         if target_pods:
             print(f"\n   🔍 Phase 2: Privesc scanning {len(target_pods)} target pod(s)...", file=sys.stderr)
             for target in target_pods:
-                _run_privesc_on_pod(target["name"], target["namespace"], findings)
+                _run_privesc_on_pod(target["name"], target["namespace"], findings, online_enrich=online_enrich)
         else:
             print("\n   ℹ️  No target pods found for privesc scanning", file=sys.stderr)
 
