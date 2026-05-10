@@ -36,6 +36,12 @@ kubectl-recon is the only Kubernetes security tool built specifically for pentes
 - [Framework Coverage](FRAMEWORK_COVERAGE.md) — OWASP K8s Top 10, MITRE ATT&CK for Containers, NSA/CISA, CIS Benchmark coverage mapping
 - [SARIF Output](SARIF_OUTPUT.md) — CI/CD integration with GitHub Advanced Security, GitLab SAST, Azure DevOps
 
+### Pentest Methodology
+
+- [OpenShift Penetration Testing Guide](OPENSHIFT_PENTEST_GUIDE.md) — comprehensive methodology from namespace-level to full cluster, PTES-aligned phases, OpenShift-specific attack vectors, network segmentation testing, PCI DSS schedule, complementary tools
+- [ROSA Penetration Testing Guide](ROSA_PENTEST_GUIDE.md) — ROSA Classic and HCP specifics: AWS shared responsibility, IMDS, STS role trust, VPC segmentation, Red Hat support case process
+- [ARO Penetration Testing Guide](ARO_PENTEST_GUIDE.md) — Azure-specific: Entra ID, managed identities, NSGs, Key Vault, confidential containers, Microsoft pen testing rules
+
 ### Operations
 
 - [Usage Examples](USAGE_EXAMPLES.md) — common workflows, multi-session engagements, CI/CD pipelines, custom patterns
