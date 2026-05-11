@@ -105,6 +105,10 @@ Requires careful planning:
 - **ClusterOperator integration**: discover system operators via `ClusterOperator` resources and `relatedObjects` (not just OLM CSV). Maps all namespaces, CRDs, and configurations the operator manages.
 - **Red Hat-specific context**: note which findings are expected for the operator's role, which represent real risk, and which are defense-in-depth recommendations. Pentester and auditor audiences need different framing.
 - **Managed platform awareness**: on ROSA/ARO, system operator namespaces are partially Red Hat SRE-managed. Flag what the customer can vs cannot remediate.
+- **Least-privilege analysis**: prove whether cluster-admin is actually needed. Two approaches:
+  - *Audit log analysis*: if API server audit logging is enabled, compare actual API calls the operator SA makes against granted permissions. If the SA has `*` on `*` but only reads configmaps and pods in 3 namespaces, recommend scoping down.
+  - *Static RBAC analysis*: compare ClusterRole rules against the operator's `relatedObjects`, owned CRDs, and managed resources. Flag permissions that grant access to resources the operator doesn't own or manage.
+  - *Minimal role generation*: produce a concrete least-privilege Role/ClusterRole that covers the operator's actual scope — "here's what you have, here's what you need, here's the diff." Gives Red Hat engineering actionable output to tighten operator RBAC.
 
 ### HTML/PDF Report Output
 
