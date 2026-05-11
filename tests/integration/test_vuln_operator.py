@@ -40,8 +40,8 @@ class TestVulnOperatorFindings:
     """Test that the vulnerable operator triggers expected SARIF rules."""
 
     def test_pod_security_findings(self):
-        from kubectl_recon.output.json_output import convert_to_json
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.output.json_output import convert_to_json
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", f"Namespace: {OPERATOR_NS}")
@@ -56,8 +56,8 @@ class TestVulnOperatorFindings:
         assert "K8S-SEC-008" in rules_found, "Expected NoResourceLimits"
 
     def test_secret_in_env(self):
-        from kubectl_recon.output.json_output import convert_to_json
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.output.json_output import convert_to_json
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
@@ -66,14 +66,14 @@ class TestVulnOperatorFindings:
         assert "K8S-SEC-009" in rules_found, "Expected SecretInEnvVar (DB_PASSWORD)"
 
     def test_log_secret_exposure(self):
-        from kubectl_recon.scanners.logs import scan_logs
+        from mango.scanners.logs import scan_logs
 
         summary, patterns, _ = scan_logs(namespace=OPERATOR_NS, log_tail=100)
         assert "AKIA" in summary or "Generic Password" in summary or "No sensitive" in summary
 
     def test_network_policy_missing(self):
-        from kubectl_recon.output.json_output import convert_to_json
-        from kubectl_recon.scanners.network import scan_network_policies
+        from mango.output.json_output import convert_to_json
+        from mango.scanners.network import scan_network_policies
 
         _, findings, _ = scan_network_policies(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
@@ -82,8 +82,8 @@ class TestVulnOperatorFindings:
         assert "K8S-SEC-011" in rules_found, "Expected MissingNetworkPolicy"
 
     def test_rbac_findings(self):
-        from kubectl_recon.output.json_output import convert_to_json
-        from kubectl_recon.scanners.rbac import scan_rbac
+        from mango.output.json_output import convert_to_json
+        from mango.scanners.rbac import scan_rbac
 
         _, findings, _ = scan_rbac(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
@@ -100,7 +100,7 @@ class TestVulnOperatorScanning:
     """Test operator-aware scanning against the vulnerable operator."""
 
     def test_operator_discovery(self):
-        from kubectl_recon.scanners.operator import discover_operator
+        from mango.scanners.operator import discover_operator
 
         info = discover_operator(OPERATOR_NAME)
         assert info["namespace"] == OPERATOR_NS
@@ -109,7 +109,7 @@ class TestVulnOperatorScanning:
         assert info["availability"]["has_resource_limits"] is False
 
     def test_operator_rbac_mapping(self):
-        from kubectl_recon.scanners.operator import discover_operator, map_operator_rbac
+        from mango.scanners.operator import discover_operator, map_operator_rbac
 
         info = discover_operator(OPERATOR_NAME)
         rbac = map_operator_rbac(info["service_accounts"], info["namespace"])
@@ -121,7 +121,7 @@ class TestVulnOperatorScanning:
         )
 
     def test_operator_blast_radius(self):
-        from kubectl_recon.scanners.operator import (
+        from mango.scanners.operator import (
             assess_blast_radius,
             discover_operand_namespaces,
             discover_operator,
@@ -140,7 +140,7 @@ class TestVulnOperatorScanning:
         assert radius == "CRITICAL", f"Expected CRITICAL blast radius, got {radius}"
 
     def test_crd_discovery(self):
-        from kubectl_recon.scanners.operator import discover_operator, discover_operator_crds
+        from mango.scanners.operator import discover_operator, discover_operator_crds
 
         info = discover_operator(OPERATOR_NAME)
         crds = discover_operator_crds(OPERATOR_NAME, info["namespace"], None)
@@ -150,7 +150,7 @@ class TestVulnOperatorScanning:
         assert any("vulnapp" in n.lower() for n in crd_names), f"Expected vulnapps CRD, found: {crd_names}"
 
     def test_operand_namespace_discovery(self):
-        from kubectl_recon.scanners.operator import (
+        from mango.scanners.operator import (
             discover_operand_namespaces,
             discover_operator,
             discover_operator_crds,
@@ -164,7 +164,7 @@ class TestVulnOperatorScanning:
 
     def test_escalation_path_via_cr(self):
         """Verify the escalation path: user creates CR → operator acts with elevated SA."""
-        from kubectl_recon.scanners.operator import (
+        from mango.scanners.operator import (
             assess_blast_radius,
             discover_operand_namespaces,
             discover_operator,
@@ -206,9 +206,9 @@ class TestVulnOperatorVerification:
     """Test verification against the vulnerable operator."""
 
     def test_verify_confirms_privileged(self):
-        from kubectl_recon.analysis.verify import verify_findings
-        from kubectl_recon.output.json_output import convert_to_json
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.analysis.verify import verify_findings
+        from mango.output.json_output import convert_to_json
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
@@ -219,9 +219,9 @@ class TestVulnOperatorVerification:
             assert verified[0]["verification_status"] == "CONFIRMED"
 
     def test_verify_rbac_findings(self):
-        from kubectl_recon.analysis.verify import verify_findings
-        from kubectl_recon.output.json_output import convert_to_json
-        from kubectl_recon.scanners.rbac import scan_rbac
+        from mango.analysis.verify import verify_findings
+        from mango.output.json_output import convert_to_json
+        from mango.scanners.rbac import scan_rbac
 
         _, findings, _ = scan_rbac(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
@@ -237,9 +237,9 @@ class TestVulnOperatorAttackPaths:
     """Test attack path chaining against the vulnerable operator."""
 
     def test_attack_paths_detected(self):
-        from kubectl_recon.analysis.attack_paths import build_attack_paths
-        from kubectl_recon.output.json_output import convert_to_json
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.analysis.attack_paths import build_attack_paths
+        from mango.output.json_output import convert_to_json
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
@@ -249,9 +249,9 @@ class TestVulnOperatorAttackPaths:
         assert any("Container Escape" in p["title"] for p in paths), "Expected container escape attack path"
 
     def test_cluster_admin_path(self):
-        from kubectl_recon.analysis.attack_paths import build_attack_paths
-        from kubectl_recon.output.json_output import convert_to_json
-        from kubectl_recon.scanners.rbac import scan_rbac
+        from mango.analysis.attack_paths import build_attack_paths
+        from mango.output.json_output import convert_to_json
+        from mango.scanners.rbac import scan_rbac
 
         _, findings, _ = scan_rbac(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
@@ -266,7 +266,7 @@ class TestVulnOperatorExploitation:
     """Test operator-specific exploitation analysis."""
 
     def test_crd_schema_analysis(self):
-        from kubectl_recon.scanners.operator_exploit import analyze_crd_schema
+        from mango.scanners.operator_exploit import analyze_crd_schema
 
         exploitable = analyze_crd_schema("vulnapps.vuln.example.com")
         assert len(exploitable) > 0, "Expected exploitable fields in VulnApp CRD"
@@ -276,7 +276,7 @@ class TestVulnOperatorExploitation:
         assert any("command" in f for f in fields), "Expected command field"
 
     def test_exposed_entrypoints(self):
-        from kubectl_recon.scanners.operator_exploit import map_exposed_entrypoints
+        from mango.scanners.operator_exploit import map_exposed_entrypoints
 
         entrypoints = map_exposed_entrypoints([OPERATOR_NS, OPERAND_NS])
         assert len(entrypoints) > 0, "Expected exposed entrypoints (vuln-app has Route + NodePort)"
@@ -284,8 +284,8 @@ class TestVulnOperatorExploitation:
         assert len(vuln_app_ep) > 0, "Expected vuln-app to be exposed"
 
     def test_sa_permission_tracing(self):
-        from kubectl_recon.scanners.operator import discover_operator, discover_operator_crds, map_operator_rbac
-        from kubectl_recon.scanners.operator_exploit import trace_sa_permissions
+        from mango.scanners.operator import discover_operator, discover_operator_crds, map_operator_rbac
+        from mango.scanners.operator_exploit import trace_sa_permissions
 
         info = discover_operator(OPERATOR_NAME)
         rbac = map_operator_rbac(info["service_accounts"], info["namespace"])
@@ -296,14 +296,14 @@ class TestVulnOperatorExploitation:
         assert isinstance(results, list)
 
     def test_full_exploit_analysis(self):
-        from kubectl_recon.scanners.operator import (
+        from mango.scanners.operator import (
             assess_blast_radius,
             discover_operand_namespaces,
             discover_operator,
             discover_operator_crds,
             map_operator_rbac,
         )
-        from kubectl_recon.scanners.operator_exploit import run_operator_exploit_analysis
+        from mango.scanners.operator_exploit import run_operator_exploit_analysis
 
         info = discover_operator(OPERATOR_NAME)
         rbac = map_operator_rbac(info["service_accounts"], info["namespace"])
@@ -318,8 +318,8 @@ class TestVulnOperatorExploitation:
         assert total > 0, "Expected operator exploitation findings"
 
     def test_exploit_demo_dry_run(self):
-        from kubectl_recon.scanners.exploit_demo import run_exploit_demonstrations
-        from kubectl_recon.scanners.operator import (
+        from mango.scanners.exploit_demo import run_exploit_demonstrations
+        from mango.scanners.operator import (
             discover_operand_namespaces,
             discover_operator,
             discover_operator_crds,
@@ -361,7 +361,7 @@ class TestVulnOperatorAdvancedScanning:
     """Test advanced scanning features against the vulnerable operator."""
 
     def test_configmap_content_scanning(self):
-        from kubectl_recon.scanners.rbac import scan_configmap_content
+        from mango.scanners.rbac import scan_configmap_content
 
         _, findings, _ = scan_configmap_content(namespace=OPERAND_NS)
         total = sum(len(v) for v in findings.values())
@@ -370,7 +370,7 @@ class TestVulnOperatorAdvancedScanning:
         assert any("connection string" in f.lower() or "PASSWORD" in f for f in all_findings)
 
     def test_configmap_operator_namespace(self):
-        from kubectl_recon.scanners.rbac import scan_configmap_content
+        from mango.scanners.rbac import scan_configmap_content
 
         _, findings, _ = scan_configmap_content(namespace=OPERATOR_NS)
         total = sum(len(v) for v in findings.values())
@@ -379,7 +379,7 @@ class TestVulnOperatorAdvancedScanning:
         )
 
     def test_group_rbac_detection(self):
-        from kubectl_recon.scanners.rbac import scan_rbac
+        from mango.scanners.rbac import scan_rbac
 
         _, findings, _ = scan_rbac(namespace=OPERATOR_NS)
         all_findings = [f for sev in findings.values() for f in sev]
@@ -388,7 +388,7 @@ class TestVulnOperatorAdvancedScanning:
         )
 
     def test_dns_interception_scan(self):
-        from kubectl_recon.scanners.dns_interception import scan_dns_interception
+        from mango.scanners.dns_interception import scan_dns_interception
 
         _, findings, _ = scan_dns_interception(namespace=OPERAND_NS)
         total = sum(len(v) for v in findings.values())
@@ -397,7 +397,7 @@ class TestVulnOperatorAdvancedScanning:
         assert any("short name" in f.lower() or "search domain" in f.lower() for f in all_findings)
 
     def test_dns_interception_operator_namespace(self):
-        from kubectl_recon.scanners.dns_interception import scan_dns_interception
+        from mango.scanners.dns_interception import scan_dns_interception
 
         _, findings, _ = scan_dns_interception(namespace=OPERATOR_NS)
         all_findings = [f for sev in findings.values() for f in sev]
@@ -411,10 +411,10 @@ class TestVulnOperatorAdvancedScanning:
         assert result["data"]["total_tests"] > 0
 
     def test_evidence_collector(self):
-        from kubectl_recon.analysis.verify import verify_findings
-        from kubectl_recon.evidence import get_collector, reset_collector
-        from kubectl_recon.output.json_output import convert_to_json
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.analysis.verify import verify_findings
+        from mango.evidence import get_collector, reset_collector
+        from mango.output.json_output import convert_to_json
+        from mango.scanners.pods import scan_pod_security
 
         reset_collector()
         _, findings, _ = scan_pod_security(namespace=OPERATOR_NS)
@@ -426,10 +426,10 @@ class TestVulnOperatorAdvancedScanning:
             assert collector.summary(), "Expected evidence summary"
 
     def test_hypotheses_generated(self):
-        from kubectl_recon.analysis.hypotheses import generate_hypotheses
-        from kubectl_recon.output.json_output import convert_to_json
-        from kubectl_recon.scanners.operator import discover_operator, map_operator_rbac
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.analysis.hypotheses import generate_hypotheses
+        from mango.output.json_output import convert_to_json
+        from mango.scanners.operator import discover_operator, map_operator_rbac
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace=OPERATOR_NS)
         json_result = convert_to_json(findings, "", "test")
@@ -450,7 +450,7 @@ class TestMultiOperatorScanning:
     """Test multi-operator scanning features."""
 
     def test_scan_all_operators(self):
-        from kubectl_recon.scanners.multi_operator import scan_all_operators
+        from mango.scanners.multi_operator import scan_all_operators
 
         summary, profiles, findings = scan_all_operators()
         assert len(profiles) >= 1, "Expected at least 1 operator profiled"
@@ -459,7 +459,7 @@ class TestMultiOperatorScanning:
         assert vuln_ops[0]["blast_radius"] == "CRITICAL"
 
     def test_cross_operator_findings(self):
-        from kubectl_recon.scanners.multi_operator import scan_all_operators
+        from mango.scanners.multi_operator import scan_all_operators
 
         _, profiles, findings = scan_all_operators()
         total = sum(len(v) for v in findings.values())
@@ -473,7 +473,7 @@ class TestMultiOperatorScanning:
         assert result["data"]["operator_count"] >= 1
 
     def test_external_connections(self):
-        from kubectl_recon.scanners.external_connections import scan_external_connections
+        from mango.scanners.external_connections import scan_external_connections
 
         _, findings, _ = scan_external_connections(namespace=OPERAND_NS)
         assert isinstance(findings, dict)
@@ -486,7 +486,7 @@ class TestMultiOperatorScanning:
             result = subprocess.run(
                 [
                     "python3",
-                    "kubectl-recon.py",
+                    "mango.py",
                     "--scan-all-operators",
                     "--offline-only",
                     "-o",
@@ -515,7 +515,7 @@ class TestVulnOperatorCLI:
             result = subprocess.run(
                 [
                     "python3",
-                    "kubectl-recon.py",
+                    "mango.py",
                     "--operator",
                     OPERATOR_NAME,
                     "--offline-only",

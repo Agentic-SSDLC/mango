@@ -6,16 +6,16 @@ Checks running pods for 40+ security misconfigurations, vulnerabilities, and har
 
 ```bash
 # All checks including pod security run by default
-oc recon -n production -o report --format all
+oc mango -n production -o report --format all
 
 # Pod security checks only
-oc recon -n production --checks pods
+oc mango -n production --checks pods
 
 # Verify findings at runtime
-oc recon -n production --checks pods --verify
+oc mango -n production --checks pods --verify
 
 # With attack path analysis
-oc recon -n production --checks pods --attack-paths --format json
+oc mango -n production --checks pods --attack-paths --format json
 ```
 
 ## What Gets Checked

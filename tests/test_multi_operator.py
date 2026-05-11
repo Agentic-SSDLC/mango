@@ -7,7 +7,7 @@ from tests.mock_cluster import mock_cluster
 
 class TestDiscoverAllOperators:
     def test_finds_operators(self, mock_cluster):
-        from kubectl_recon.scanners.multi_operator import discover_all_operators
+        from mango.scanners.multi_operator import discover_all_operators
 
         operators = discover_all_operators()
         assert isinstance(operators, list)
@@ -15,7 +15,7 @@ class TestDiscoverAllOperators:
         assert len(vuln_ops) >= 1
 
     def test_operator_structure(self, mock_cluster):
-        from kubectl_recon.scanners.multi_operator import discover_all_operators
+        from mango.scanners.multi_operator import discover_all_operators
 
         operators = discover_all_operators()
         if operators:
@@ -28,7 +28,7 @@ class TestDiscoverAllOperators:
 
 class TestCrossOperatorRisks:
     def test_shared_namespace_detection(self):
-        from kubectl_recon.scanners.multi_operator import _find_cross_operator_risks
+        from mango.scanners.multi_operator import _find_cross_operator_risks
 
         profiles = [
             {
@@ -56,7 +56,7 @@ class TestCrossOperatorRisks:
         assert any("shared-ns" in f and "Shared" in f for f in findings["MODERATE"])
 
     def test_multiple_cluster_admins(self):
-        from kubectl_recon.scanners.multi_operator import _find_cross_operator_risks
+        from mango.scanners.multi_operator import _find_cross_operator_risks
 
         profiles = [
             {
@@ -86,7 +86,7 @@ class TestCrossOperatorRisks:
 
 class TestFormatReport:
     def test_format_report(self):
-        from kubectl_recon.scanners.multi_operator import format_multi_operator_report
+        from mango.scanners.multi_operator import format_multi_operator_report
 
         profiles = [
             {
@@ -115,7 +115,7 @@ class TestFormatReport:
 
 class TestScanAllOperators:
     def test_scan_returns_results(self, mock_cluster):
-        from kubectl_recon.scanners.multi_operator import scan_all_operators
+        from mango.scanners.multi_operator import scan_all_operators
 
         summary, profiles, findings = scan_all_operators()
         assert isinstance(summary, str)

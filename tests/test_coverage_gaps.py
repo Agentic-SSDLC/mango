@@ -7,11 +7,11 @@ class TestMetadataPlatformDetection:
     def test_collect_scan_metadata(self, mock_cluster):
         from types import SimpleNamespace
 
-        from kubectl_recon.output.metadata import collect_scan_metadata
+        from mango.output.metadata import collect_scan_metadata
 
         args = SimpleNamespace(namespace="vuln-operator", all_namespaces=False)
         metadata = collect_scan_metadata(args, "2026-01-01T00:00:00Z")
-        assert metadata["scanner"] == "kubectl-recon"
+        assert metadata["scanner"] == "mango"
         assert metadata["scanner_version"] == "1.5.0"
         assert metadata["k8s_version"] == "1.34"
         assert metadata["node_count"] == 2
@@ -21,7 +21,7 @@ class TestMetadataPlatformDetection:
     def test_rosa_platform_detection(self, mock_cluster):
         from types import SimpleNamespace
 
-        from kubectl_recon.output.metadata import collect_scan_metadata
+        from mango.output.metadata import collect_scan_metadata
 
         args = SimpleNamespace(namespace="default", all_namespaces=False)
         metadata = collect_scan_metadata(args, "2026-01-01T00:00:00Z")
@@ -32,14 +32,14 @@ class TestMetadataPlatformDetection:
     def test_all_namespaces_scope(self, mock_cluster):
         from types import SimpleNamespace
 
-        from kubectl_recon.output.metadata import collect_scan_metadata
+        from mango.output.metadata import collect_scan_metadata
 
         args = SimpleNamespace(namespace="default", all_namespaces=True)
         metadata = collect_scan_metadata(args, "2026-01-01T00:00:00Z")
         assert metadata["scope"] == "cluster-wide"
 
     def test_add_scan_stats(self):
-        from kubectl_recon.output.metadata import add_scan_stats
+        from mango.output.metadata import add_scan_stats
 
         metadata = {}
         findings = {"CRITICAL": ["f1", "f2"], "IMPORTANT": ["f3"], "MODERATE": [], "LOW": [], "INFO": []}
@@ -49,17 +49,17 @@ class TestMetadataPlatformDetection:
         assert metadata["findings_by_severity"]["CRITICAL"] == 2
 
     def test_add_scan_stats_empty(self):
-        from kubectl_recon.output.metadata import add_scan_stats
+        from mango.output.metadata import add_scan_stats
 
         metadata = {}
         add_scan_stats(metadata)
         assert "total_findings" not in metadata
 
     def test_format_metadata_header_with_stats(self):
-        from kubectl_recon.output.metadata import format_metadata_header
+        from mango.output.metadata import format_metadata_header
 
         metadata = {
-            "scanner": "kubectl-recon",
+            "scanner": "mango",
             "scanner_version": "1.4.0",
             "scan_start": "2026-01-01",
             "scan_end": "2026-01-01",
@@ -78,7 +78,7 @@ class TestMetadataPlatformDetection:
 
 class TestRemediationReverification:
     def test_reverify_rbac_finding(self, mock_cluster):
-        from kubectl_recon.analysis.remediation import _reverify_fixed
+        from mango.analysis.remediation import _reverify_fixed
 
         fixed = [
             {
@@ -93,7 +93,7 @@ class TestRemediationReverification:
         assert results[0]["status"] in ("CONFIRMED_FIXED", "STILL_PRESENT")
 
     def test_reverify_pod_spec_missing_pod(self, mock_cluster):
-        from kubectl_recon.analysis.remediation import _reverify_fixed
+        from mango.analysis.remediation import _reverify_fixed
 
         fixed = [
             {"rule_id": "K8S-SEC-001", "namespace": "vuln-operator", "pod": "nonexistent-pod"},
@@ -103,7 +103,7 @@ class TestRemediationReverification:
         assert results[0]["status"] in ("CONFIRMED_FIXED", "NOT_VERIFIED")
 
     def test_reverify_pod_spec_checks_run(self, mock_cluster):
-        from kubectl_recon.analysis.remediation import _reverify_fixed
+        from mango.analysis.remediation import _reverify_fixed
 
         fixed = [
             {"rule_id": "K8S-SEC-001", "namespace": "vuln-operator", "pod": "vuln-operator-8484cbd976-dx7lv"},
@@ -113,7 +113,7 @@ class TestRemediationReverification:
         assert results[0]["evidence"] != ""
 
     def test_reverify_hostnetwork(self, mock_cluster):
-        from kubectl_recon.analysis.remediation import _reverify_fixed
+        from mango.analysis.remediation import _reverify_fixed
 
         fixed = [
             {"rule_id": "K8S-SEC-002", "namespace": "vuln-operator", "pod": "vuln-operator-8484cbd976-dx7lv"},
@@ -122,7 +122,7 @@ class TestRemediationReverification:
         assert results[0]["status"] in ("CONFIRMED_FIXED", "STILL_PRESENT")
 
     def test_reverify_hostpid(self, mock_cluster):
-        from kubectl_recon.analysis.remediation import _reverify_fixed
+        from mango.analysis.remediation import _reverify_fixed
 
         fixed = [
             {"rule_id": "K8S-SEC-003", "namespace": "vuln-operator", "pod": "vuln-operator-8484cbd976-dx7lv"},
@@ -131,7 +131,7 @@ class TestRemediationReverification:
         assert results[0]["status"] in ("CONFIRMED_FIXED", "STILL_PRESENT")
 
     def test_reverify_unverifiable_rule(self):
-        from kubectl_recon.analysis.remediation import _reverify_fixed
+        from mango.analysis.remediation import _reverify_fixed
 
         fixed = [
             {"rule_id": "K8S-SEC-007", "namespace": "ns", "pod": "pod-1"},
@@ -140,7 +140,7 @@ class TestRemediationReverification:
         assert results[0]["status"] == "NOT_VERIFIED"
 
     def test_extract_sa_name(self):
-        from kubectl_recon.analysis.remediation import _extract_sa_name
+        from mango.analysis.remediation import _extract_sa_name
 
         assert _extract_sa_name({"message": "SA 'vuln-operator-sa' has access"}) == "vuln-operator-sa"
         assert _extract_sa_name({"message": "no sa here"}) is None
@@ -148,7 +148,7 @@ class TestRemediationReverification:
 
 class TestBehaviorGaps:
     def test_correlate_audit_logs(self, mock_cluster):
-        from kubectl_recon.analysis.behavior import correlate_audit_logs
+        from mango.analysis.behavior import correlate_audit_logs
 
         operator_info = {"namespace": "vuln-operator", "service_accounts": ["vuln-operator-sa"]}
         state_before = {"timestamp": 0}
@@ -156,7 +156,7 @@ class TestBehaviorGaps:
         assert isinstance(entries, list)
 
     def test_correlate_audit_logs_no_cr(self, mock_cluster):
-        from kubectl_recon.analysis.behavior import correlate_audit_logs
+        from mango.analysis.behavior import correlate_audit_logs
 
         operator_info = {"namespace": "vuln-operator", "service_accounts": ["vuln-operator-sa"]}
         state_before = {"timestamp": 0}
@@ -164,7 +164,7 @@ class TestBehaviorGaps:
         assert isinstance(entries, list)
 
     def test_observe_multi_cr_behavior(self, mock_cluster):
-        from kubectl_recon.analysis.behavior import observe_multi_cr_behavior
+        from mango.analysis.behavior import observe_multi_cr_behavior
 
         operator_info = {
             "namespace": "vuln-operator",
@@ -177,7 +177,7 @@ class TestBehaviorGaps:
         assert result["total_crs_tracked"] == 2
 
     def test_analyze_operator_logs_mixed(self):
-        from kubectl_recon.analysis.behavior import analyze_operator_logs
+        from mango.analysis.behavior import analyze_operator_logs
 
         logs = [
             "2026-01-01 Reconciling VulnApp test-cr",
@@ -198,21 +198,21 @@ class TestBehaviorGaps:
 
 class TestPersistenceLiveTest:
     def test_live_test_crb(self, mock_cluster):
-        from kubectl_recon.scanners.persistence import _live_test_crb
+        from mango.scanners.persistence import _live_test_crb
 
         result = _live_test_crb("vuln-operator-sa", "vuln-operator")
         assert "evidence" in result
         assert isinstance(result["evidence"], list)
 
     def test_live_test_webhook(self, mock_cluster):
-        from kubectl_recon.scanners.persistence import _live_test_webhook
+        from mango.scanners.persistence import _live_test_webhook
 
         result = _live_test_webhook()
         assert "evidence" in result
         assert isinstance(result["evidence"], list)
 
     def test_check_rbac_persistence_live(self, mock_cluster):
-        from kubectl_recon.scanners.persistence import _check_rbac_persistence
+        from mango.scanners.persistence import _check_rbac_persistence
 
         result = _check_rbac_persistence("vuln-operator-sa", "vuln-operator", dry_run=False)
         assert result["can_persist"] is True
@@ -220,7 +220,7 @@ class TestPersistenceLiveTest:
         assert len(result["evidence"]) > 1
 
     def test_check_webhook_injection_live(self, mock_cluster):
-        from kubectl_recon.scanners.persistence import _check_webhook_injection
+        from mango.scanners.persistence import _check_webhook_injection
 
         result = _check_webhook_injection("vuln-operator-sa", "vuln-operator", dry_run=False)
         assert result["can_persist"] is True
@@ -229,7 +229,7 @@ class TestPersistenceLiveTest:
 
 class TestEngagementGaps:
     def test_finding_transition_tracking(self):
-        from kubectl_recon.engagement import EngagementState
+        from mango.engagement import EngagementState
 
         eng = EngagementState(path="/tmp/test-eng")
         eng.start_session(target="test", cluster_context={})
@@ -244,7 +244,7 @@ class TestEngagementGaps:
         assert eng.finding_transitions[0]["to_status"] == "CONFIRMED"
 
     def test_agent_context_save_and_format(self):
-        from kubectl_recon.engagement import EngagementState
+        from mango.engagement import EngagementState
 
         eng = EngagementState(path="/tmp/test-eng")
         eng.start_session(target="test", cluster_context={})
@@ -261,13 +261,13 @@ class TestEngagementGaps:
         assert "test persistence" in output
 
     def test_agent_context_empty(self):
-        from kubectl_recon.engagement import EngagementState
+        from mango.engagement import EngagementState
 
         eng = EngagementState(path="/tmp/test-eng")
         assert eng.format_agent_context() == ""
 
     def test_add_note(self):
-        from kubectl_recon.engagement import EngagementState
+        from mango.engagement import EngagementState
 
         eng = EngagementState(path="/tmp/test-eng")
         eng.start_session(target="test", cluster_context={})
@@ -277,7 +277,7 @@ class TestEngagementGaps:
         assert eng.notes[0]["category"] == "accepted-risk"
 
     def test_notes_in_investigation_trail(self):
-        from kubectl_recon.engagement import EngagementState
+        from mango.engagement import EngagementState
 
         eng = EngagementState(path="/tmp/test-eng")
         eng.start_session(target="test", cluster_context={})

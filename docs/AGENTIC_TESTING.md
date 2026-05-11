@@ -1,6 +1,6 @@
 # Agentic Security Testing
 
-kubectl-recon supports agentic penetration testing workflows where an AI agent (Claude via MCP, or Gemini via API) iteratively scans, verifies, and analyzes cluster security. The agent decides what to probe next based on what it finds.
+mango supports agentic penetration testing workflows where an AI agent (Claude via MCP, or Gemini via API) iteratively scans, verifies, and analyzes cluster security. The agent decides what to probe next based on what it finds.
 
 ## How It Works
 
@@ -14,13 +14,13 @@ analyze() → identify high-risk findings → verify() → active_recon() if nee
 
 ```bash
 # Step 1: Scan everything, verify findings, chain attack paths
-oc recon -n production --offline-only --verify --attack-paths --format all -o report
+oc mango -n production --offline-only --verify --attack-paths --format all -o report
 
 # Step 2: Active recon on interesting namespaces
-oc recon -n production --active-recon --offline-only --format json
+oc mango -n production --active-recon --offline-only --format json
 
 # Step 3: Deep dive into a concerning operator
-oc recon --operator cluster-monitoring-operator --offline-only --verify --attack-paths --format all -o operator-report
+oc mango --operator cluster-monitoring-operator --offline-only --verify --attack-paths --format all -o operator-report
 ```
 
 ### Claude Code Workflow (MCP)
@@ -28,7 +28,7 @@ oc recon --operator cluster-monitoring-operator --offline-only --verify --attack
 Register the MCP server, then ask Claude to assess your cluster:
 
 ```bash
-claude mcp add kubectl-recon -- python /path/to/mcp_server.py
+claude mcp add mango -- python /path/to/mcp_server.py
 ```
 
 Claude has 20 tools available. The typical flow:
@@ -192,7 +192,7 @@ This makes every claim in the report auditable -- reviewers can trace exactly wh
 
 ## Engagement State
 
-Real pentests span multiple sessions. `--save-engagement` persists findings, evidence, hypotheses, and attack paths to `.recon-engagement/state.json`. `--resume` loads prior state and merges new results.
+Real pentests span multiple sessions. `--save-engagement` persists findings, evidence, hypotheses, and attack paths to `.mango-engagement/state.json`. `--resume` loads prior state and merges new results.
 
 ### Multi-Cluster Tracking
 
@@ -225,7 +225,7 @@ AI agents can save analysis context (`save_agent_context()`) with summaries, key
 
 ```bash
 # Autonomous mode: scan + verify + attack-paths + prove-exploit + test-persistence + report
-oc recon --operator target-operator --auto-engage
+oc mango --operator target-operator --auto-engage
 ```
 
 This enables `--verify`, `--attack-paths`, `--prove-exploit`, `--test-persistence`, and `--save-engagement` automatically, producing a complete assessment in all output formats.
@@ -234,11 +234,11 @@ This enables `--verify`, `--attack-paths`, `--prove-exploit`, `--test-persistenc
 
 ```bash
 # Session 1: Initial scan
-oc recon --operator target-operator --save-engagement --offline-only --verify --attack-paths -o report --format all
+oc mango --operator target-operator --save-engagement --offline-only --verify --attack-paths -o report --format all
 
 # Session 2: Deeper testing on same or different cluster
-oc recon --operator target-operator --save-engagement --resume --active-recon --prove-exploit --offline-only -o report --format all
+oc mango --operator target-operator --save-engagement --resume --active-recon --prove-exploit --offline-only -o report --format all
 
 # Session 3: Compare against baseline to validate fixes
-oc recon --operator target-operator --save-engagement --resume --baseline report.json --offline-only -o final --format all
+oc mango --operator target-operator --save-engagement --resume --baseline report.json --offline-only -o final --format all
 ```

@@ -1,8 +1,8 @@
-# kubectl-recon Roadmap
+# mango Roadmap
 
 ## Vision
 
-kubectl-recon is an **AI-first agentic penetration testing tool** for OpenShift/Kubernetes operators. The AI agent doesn't just report findings — it investigates, tests hypotheses, proves exploitability, and produces deliverables indistinguishable from a senior pentester's work.
+mango is an **AI-first agentic penetration testing tool** for OpenShift/Kubernetes operators. The AI agent doesn't just report findings — it investigates, tests hypotheses, proves exploitability, and produces deliverables indistinguishable from a senior pentester's work.
 
 The tool exists at the intersection of three capabilities no other tool combines:
 
@@ -83,13 +83,13 @@ Findings tagged CONFIRMED/POTENTIAL via runtime probes. 14 attack path templates
 **Impact: HIGH — audit workflow**
 
 - Comment progress and attach reports to existing JIRA issue
-- `--jira-issue KEY-123` flag, configurable in `.kubectl-recon.yaml`
+- `--jira-issue KEY-123` flag, configurable in `.mango.yaml`
 
 ### Finding Lifecycle
 
 **Impact: MODERATE — repeat assessments**
 
-- `.recon-ignore` for acknowledged findings with tracker refs and expiry
+- `.mango-ignore` for acknowledged findings with tracker refs and expiry
 - `--fail-on` only triggers on new unacknowledged findings
 - Finding deduplication across namespaces
 

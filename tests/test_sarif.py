@@ -2,7 +2,7 @@
 
 import json
 
-from kubectl_recon.output.sarif import convert_to_sarif, write_sarif_output
+from mango.output.sarif import convert_to_sarif, write_sarif_output
 
 
 class TestConvertToSarif:
@@ -41,11 +41,11 @@ class TestConvertToSarif:
                 assert "fedramp" in comp
 
     def test_tool_version(self):
-        from kubectl_recon.constants import VERSION
+        from mango.constants import VERSION
 
         result = convert_to_sarif({}, "", "test")
         driver = result["runs"][0]["tool"]["driver"]
-        assert driver["name"] == "kubectl-recon"
+        assert driver["name"] == "mango"
         assert driver["version"] == VERSION
 
     def test_metadata_included(self):
@@ -94,7 +94,7 @@ class TestWriteSarifOutput:
         assert "$schema" in loaded
         assert len(loaded["runs"]) == 1
         assert len(loaded["runs"][0]["results"]) == 1
-        assert loaded["runs"][0]["tool"]["driver"]["name"] == "kubectl-recon"
+        assert loaded["runs"][0]["tool"]["driver"]["name"] == "mango"
 
     def test_write_empty_findings(self, tmp_path):
         sarif_data = convert_to_sarif({}, "", "test")

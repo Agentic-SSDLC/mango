@@ -4,7 +4,7 @@ import json
 import os
 import tempfile
 
-from kubectl_recon.config import get_api_key, load_config, load_custom_patterns
+from mango.config import get_api_key, load_config, load_custom_patterns
 
 
 class TestLoadConfig:
@@ -22,7 +22,7 @@ class TestLoadConfig:
         assert result["model"] == "gemini-pro"
 
     def test_default_path_no_crash(self):
-        result = load_config("~/.kubectl-recon.yaml")
+        result = load_config("~/.mango.yaml")
         assert isinstance(result, dict)
 
 

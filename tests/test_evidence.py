@@ -1,6 +1,6 @@
 """Tests for structured evidence collection."""
 
-from kubectl_recon.evidence import Evidence, EvidenceCollector, reset_collector
+from mango.evidence import Evidence, EvidenceCollector, reset_collector
 
 
 class TestEvidence:

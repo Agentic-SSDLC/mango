@@ -1,6 +1,6 @@
 # Security Framework Coverage
 
-This document maps kubectl-recon's capabilities against industry-standard security frameworks. Use it to demonstrate coverage to leadership and auditors, and to identify where complementary tools are needed.
+This document maps mango's capabilities against industry-standard security frameworks. Use it to demonstrate coverage to leadership and auditors, and to identify where complementary tools are needed.
 
 **Last updated:** 2026-05-09 | **Version:** 1.5.0 | **SARIF Rules:** 88 | **Tests:** 597
 

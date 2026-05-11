@@ -6,17 +6,17 @@ Scan an operator by name instead of namespace. The tool discovers every namespac
 
 ```bash
 # List available operators
-oc recon --list-operators
-oc recon --list-operators -n openshift-monitoring
+oc mango --list-operators
+oc mango --list-operators -n openshift-monitoring
 
 # Scan an operator
-oc recon --operator cluster-monitoring-operator -o report --format all
+oc mango --operator cluster-monitoring-operator -o report --format all
 
 # Operator recon — attack surface across all namespaces
-oc recon --operator cluster-monitoring-operator --target-brief -o recon.md
+oc mango --operator cluster-monitoring-operator --target-brief -o recon.md
 
 # With verification and attack paths
-oc recon --operator cluster-monitoring-operator --verify --attack-paths --format json
+oc mango --operator cluster-monitoring-operator --verify --attack-paths --format json
 ```
 
 ## What Gets Discovered

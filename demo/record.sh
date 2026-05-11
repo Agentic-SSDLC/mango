@@ -89,7 +89,7 @@ echo "# Discover operators in the cluster"
 echo ""
 sleep 3
 
-python kubectl-recon.py --list-operators 2>/dev/null | head -15
+python mango.py --list-operators 2>/dev/null | head -15
 
 sleep 5
 echo ""
@@ -97,7 +97,7 @@ echo "# Scan vuln-operator -- discovers scope, maps RBAC, scans all namespaces"
 echo ""
 sleep 3
 
-python kubectl-recon.py --operator vuln-operator --offline-only 2>&1 | head -50
+python mango.py --operator vuln-operator --offline-only 2>&1 | head -50
 
 sleep 6
 echo ""
@@ -117,7 +117,7 @@ echo "# Generate structured report with verification and attack paths"
 echo ""
 sleep 3
 
-python kubectl-recon.py --operator vuln-operator --offline-only \
+python mango.py --operator vuln-operator --offline-only \
     --verify --attack-paths \
     -o "$OUTPUT" --format all 2>&1 | tail -10
 
@@ -152,7 +152,7 @@ sleep 3
 
 echo "# Dry run first -- see what checks will run:"
 echo ""
-python kubectl-recon.py --operator vuln-operator --checks active \
+python mango.py --operator vuln-operator --checks active \
     --dry-run --offline-only 2>/dev/null | head -15
 
 sleep 6
@@ -161,7 +161,7 @@ echo "# Now run for real:"
 echo ""
 sleep 2
 
-python kubectl-recon.py --operator vuln-operator --checks active \
+python mango.py --operator vuln-operator --checks active \
     --offline-only 2>&1 | grep -E '🎯|✅|⚠️|🚨|Deploying|Waiting|Running|Cleaning|Check|ACTIVE' | head -20
 
 sleep 6
@@ -188,7 +188,7 @@ if [[ -z "${GEMINI_API_KEY:-}" ]]; then
     sleep 2
     head -80 examples/sample-reports/07-gemini-ai-report.md | tail -65
 else
-    python kubectl-recon.py --operator vuln-operator -o "$OUTPUT" 2>&1 | tail -5
+    python mango.py --operator vuln-operator -o "$OUTPUT" 2>&1 | tail -5
     sleep 3
     echo ""
     head -80 "$OUTPUT" | tail -65
@@ -210,7 +210,7 @@ cd "$(dirname "$0")/../.."
 echo ""
 echo "# Agentic Penetration Testing with Claude Code"
 echo ""
-echo "# kubectl-recon is an MCP plugin with 20 tools."
+echo "# mango is an MCP plugin with 20 tools."
 echo "# Claude acts as the pentester -- iterating to build the best report."
 echo ""
 sleep 5
@@ -254,7 +254,7 @@ for name in sorted(tools.keys()):
 sleep 6
 echo ""
 echo "# To try it:"
-echo "#   claude mcp add kubectl-recon -- python mcp_server.py"
+echo "#   claude mcp add mango -- python mcp_server.py"
 echo "#   'Analyze vuln-operator and produce a security audit report'"
 echo ""
 echo "# Claude iterates autonomously -- verify, active recon, final report"
@@ -274,10 +274,10 @@ sleep 3
 
 echo "# Gate deployments on security findings:"
 echo ""
-echo '$ python kubectl-recon.py -n vuln-operator --offline-only --fail-on CRITICAL --checks pods'
+echo '$ python mango.py -n vuln-operator --offline-only --fail-on CRITICAL --checks pods'
 echo ""
 sleep 3
-python kubectl-recon.py -n vuln-operator --offline-only --fail-on CRITICAL --checks pods 2>/dev/null || true
+python mango.py -n vuln-operator --offline-only --fail-on CRITICAL --checks pods 2>/dev/null || true
 echo ""
 echo "# Exit code 2 = CRITICAL findings found = deployment blocked"
 
@@ -307,7 +307,7 @@ echo "# Generate target-specific testing guidance for pentesters:"
 echo ""
 sleep 3
 
-python kubectl-recon.py --operator vuln-operator --offline-only --target-brief --checks pods 2>/dev/null \
+python mango.py --operator vuln-operator --offline-only --target-brief --checks pods 2>/dev/null \
     | grep -A 2 "Exposed Services\|NodePort\|Route\|Service Account\|Testing Guidance\|Attack Surface" \
     | head -25
 
@@ -324,16 +324,16 @@ set -e
 cd "$(dirname "$0")/../.."
 
 echo ""
-echo "  kubectl-recon: AI-First OpenShift/Kubernetes Security Scanner"
+echo "  mango: AI-First OpenShift/Kubernetes Security Scanner"
 echo ""
 sleep 4
 
 echo "# Scan an operator -- discovers scope automatically"
-echo '$ oc recon --operator vuln-operator --verify --attack-paths -o report --format all'
+echo '$ oc mango --operator vuln-operator --verify --attack-paths -o report --format all'
 echo ""
 sleep 3
 
-python kubectl-recon.py --operator vuln-operator --offline-only --verify --attack-paths 2>&1 \
+python mango.py --operator vuln-operator --offline-only --verify --attack-paths 2>&1 \
     | grep -E "Discovering|Scanning|SCAN COMPLETE|findings|CONFIRMED|attack path" | head -8
 
 sleep 6
@@ -355,7 +355,7 @@ check_prereqs
 
 case "$TARGET" in
     all)
-        record_demo "00-highlight"    "kubectl-recon: Highlight Reel"
+        record_demo "00-highlight"    "mango: Highlight Reel"
         record_demo "01-operator-scan" "Operator Discovery & Scanning"
         record_demo "02-report"        "Structured Security Report"
         record_demo "03-active-recon"  "Active In-Cluster Reconnaissance"
@@ -364,7 +364,7 @@ case "$TARGET" in
         record_demo "06-pipeline"      "CI/CD Pipeline Integration"
         record_demo "07-target-brief"  "Penetration Testing Target Brief"
         ;;
-    highlight)  record_demo "00-highlight"     "kubectl-recon: Highlight Reel" ;;
+    highlight)  record_demo "00-highlight"     "mango: Highlight Reel" ;;
     operator)   record_demo "01-operator-scan"  "Operator Discovery & Scanning" ;;
     report)     record_demo "02-report"         "Structured Security Report" ;;
     recon)      record_demo "03-active-recon"   "Active In-Cluster Reconnaissance" ;;

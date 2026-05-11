@@ -1,18 +1,18 @@
-# kubectl-recon Project Structure
+# mango Project Structure
 
-This document describes the organization of the kubectl-recon repository following Python best practices.
+This document describes the organization of the mango repository following Python best practices.
 
 ## Directory Layout
 
 ```
-kubectl-recon/
+mango/
 ├── README.md                      # Main documentation (start here!)
 ├── CONTRIBUTING.md                # Contribution guidelines
 ├── LICENSE                        # Project license
 ├── MANIFEST.in                    # Package distribution manifest
 ├── .gitignore                     # Git ignore patterns
 ├── .mcp.json                     # MCP server configuration
-├── kubectl-recon.py              # Main CLI entry point
+├── mango.py              # Main CLI entry point
 ├── mcp_server.py                 # MCP server (16 tools for AI assistant integration)
 │
 ├── docs/                          # Detailed documentation
@@ -26,7 +26,7 @@ kubectl-recon/
 │   ├── SARIF_OUTPUT.md            # CI/CD integration with SARIF
 │   └── PERFORMANCE_OPTIMIZATION.md # Large cluster tuning
 │
-├── kubectl_recon/                 # Core package
+├── mango/                 # Core package
 │   ├── client.py                  # Cluster client (single subprocess patch point)
 │   ├── constants.py               # SARIF rules, version, CLI name
 │   ├── findings.py                # Finding details and explanations
@@ -59,7 +59,7 @@ kubectl-recon/
 - **MANIFEST.in** - Specifies files to include in distribution packages
 - **.gitignore** - Files and directories to ignore in git
 - **.mcp.json** - Configuration for the MCP (Model Context Protocol) server
-- **kubectl-recon.py** - The main executable script
+- **mango.py** - The main executable script
 - **mcp_server.py** - MCP server exposing 16 tools for AI assistant integration
 
 ### docs/

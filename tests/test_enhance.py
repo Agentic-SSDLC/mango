@@ -1,6 +1,6 @@
 """Tests for finding enhancement and policy checking."""
 
-from kubectl_recon.analysis.enhance import check_fail_on_policy, enhance_offline_findings
+from mango.analysis.enhance import check_fail_on_policy, enhance_offline_findings
 
 
 class TestCheckFailOnPolicy:

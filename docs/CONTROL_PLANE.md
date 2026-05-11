@@ -1,6 +1,6 @@
 # Control Plane Scanning
 
-kubectl-recon checks control plane configuration and tests managed service attack scenarios that node-level tools like kube-bench can't reach on ROSA, ARO, and other managed OpenShift clusters.
+mango checks control plane configuration and tests managed service attack scenarios that node-level tools like kube-bench can't reach on ROSA, ARO, and other managed OpenShift clusters.
 
 ## Why This Matters
 
@@ -57,13 +57,13 @@ All checks are **read-only** (`auth can-i`). No resources are created or modifie
 
 ```bash
 # Control plane checks run automatically as part of standard scans
-oc recon -n production --offline-only
+oc mango -n production --offline-only
 
 # Cluster-wide — tests all SAs across all namespaces
-oc recon -A --offline-only
+oc mango -A --offline-only
 
 # With operator — tests operator SAs for managed service attacks
-oc recon --operator cluster-monitoring-operator --offline-only
+oc mango --operator cluster-monitoring-operator --offline-only
 ```
 
 Control plane scanning is part of the default check set when `rbac` checks are enabled (which they are by default). No extra flags needed.
@@ -72,7 +72,7 @@ Control plane scanning is part of the default check set when `rbac` checks are e
 
 On managed platforms:
 - **kube-bench can't run** — no access to control plane nodes
-- **kubectl-recon fills the gap** — checks audit logging, TLS, and managed service attack surfaces via the API
+- **mango fills the gap** — checks audit logging, TLS, and managed service attack surfaces via the API
 - **Platform detected automatically** — infrastructure resource reveals AWS/Azure/GCP and managed control plane topology
 - **Managed platform noted in reports** — scan metadata includes platform type and version
 

@@ -1,6 +1,6 @@
 """Tests for compliance context building."""
 
-from kubectl_recon.analysis.compliance import build_compliance_context, get_compliance_context
+from mango.analysis.compliance import build_compliance_context, get_compliance_context
 
 
 class TestGetComplianceContext:

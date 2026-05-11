@@ -1,8 +1,8 @@
-# kubectl-recon Documentation
+# mango Documentation
 
 **AI-powered penetration testing for OpenShift/Kubernetes operators.**
 
-kubectl-recon is the only Kubernetes security tool built specifically for pentesters. It doesn't just find misconfigurations — it maps operator blast radius, proves exploitation chains with evidence, tests multi-tenancy isolation from a real attacker's perspective, and produces PTES-aligned reports with compliance mappings across 7 frameworks.
+mango is the only Kubernetes security tool built specifically for pentesters. It doesn't just find misconfigurations — it maps operator blast radius, proves exploitation chains with evidence, tests multi-tenancy isolation from a real attacker's perspective, and produces PTES-aligned reports with compliance mappings across 7 frameworks.
 
 ## What Makes This Different
 
@@ -51,29 +51,29 @@ kubectl-recon is the only Kubernetes security tool built specifically for pentes
 
 ```bash
 # Scan a namespace
-oc recon -n production --offline-only -o report --format all
+oc mango -n production --offline-only -o report --format all
 
 # Scan an operator — blast radius across all namespaces
-oc recon --operator cluster-monitoring-operator --offline-only -o report --format all
+oc mango --operator cluster-monitoring-operator --offline-only -o report --format all
 
 # Full assessment — verify + attack paths + active recon + tenant isolation
-oc recon --operator target-operator --full -o report
+oc mango --operator target-operator --full -o report
 
 # Full autonomous pentest — everything + exploitation + persistence testing
-oc recon --operator target-operator --auto-engage
+oc mango --operator target-operator --auto-engage
 
 # Test multi-tenancy isolation
-oc recon -n target-ns --tenant-isolation --offline-only
-oc recon --tenant-test --tenant-ns attacker-ns -n target-ns --offline-only
+oc mango -n target-ns --tenant-isolation --offline-only
+oc mango --tenant-test --tenant-ns attacker-ns -n target-ns --offline-only
 
 # External surface for targeted testing
-oc recon -A --external-surface --offline-only
+oc mango -A --external-surface --offline-only
 
 # Pipeline gate
-oc recon -n staging --fail-on CRITICAL --format sarif -o scan.sarif
+oc mango -n staging --fail-on CRITICAL --format sarif -o scan.sarif
 
 # Claude Code (MCP)
-claude mcp add kubectl-recon -- python /path/to/mcp_server.py
+claude mcp add mango -- python /path/to/mcp_server.py
 # "Analyze the security of openshift-monitoring"
 # "Scan the cluster-monitoring-operator and prove exploitation"
 ```

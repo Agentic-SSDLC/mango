@@ -1,10 +1,10 @@
 #!/bin/bash
-# Feature test script for kubectl-recon
+# Feature test script for mango
 # Requires: authenticated oc/kubectl session, Python 3.7+
 # Optional: GEMINI_API_KEY for AI tests, mcp package for MCP tests
 
 set -e
-SCRIPT="python3 kubectl-recon.py"
+SCRIPT="python3 mango.py"
 NS="${1:-openshift-monitoring}"
 OPERATOR="${2:-cluster-monitoring-operator}"
 OUTDIR="/tmp/recon-tests"
@@ -52,7 +52,7 @@ skip_test() {
 }
 
 echo "========================================"
-echo "kubectl-recon Feature Tests"
+echo "mango Feature Tests"
 echo "========================================"
 echo "Namespace: $NS"
 echo "Operator:  $OPERATOR"

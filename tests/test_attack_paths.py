@@ -1,6 +1,6 @@
 """Tests for attack path chaining."""
 
-from kubectl_recon.analysis.attack_paths import build_attack_paths
+from mango.analysis.attack_paths import build_attack_paths
 
 
 class TestBuildAttackPaths:

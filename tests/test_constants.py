@@ -1,8 +1,8 @@
 """Tests for constants and compliance mapping."""
 
-from kubectl_recon.compliance import COMPLIANCE_MAP
-from kubectl_recon.constants import SARIF_RULE_NAMES, SEVERITY_ORDER, VERSION
-from kubectl_recon.security import DANGEROUS_CAPABILITIES, PERMISSIVE_SCCS, SENSITIVE_HOST_PATHS
+from mango.compliance import COMPLIANCE_MAP
+from mango.constants import SARIF_RULE_NAMES, SEVERITY_ORDER, VERSION
+from mango.security import DANGEROUS_CAPABILITIES, PERMISSIVE_SCCS, SENSITIVE_HOST_PATHS
 
 
 class TestConstants:

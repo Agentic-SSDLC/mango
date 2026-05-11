@@ -5,8 +5,8 @@ from tests.mock_cluster import mock_cluster
 
 class TestCaptureOperatorState:
     def test_captures_state(self, mock_cluster):
-        from kubectl_recon.analysis.behavior import capture_operator_state
-        from kubectl_recon.scanners.operator import discover_operator
+        from mango.analysis.behavior import capture_operator_state
+        from mango.scanners.operator import discover_operator
 
         info = discover_operator("vuln-operator")
         info["all_namespaces"] = ["vuln-operator", "vuln-workloads"]
@@ -20,8 +20,8 @@ class TestCaptureOperatorState:
         assert "vuln-operator" in state["resources_before"]
 
     def test_captures_pod_names(self, mock_cluster):
-        from kubectl_recon.analysis.behavior import capture_operator_state
-        from kubectl_recon.scanners.operator import discover_operator
+        from mango.analysis.behavior import capture_operator_state
+        from mango.scanners.operator import discover_operator
 
         info = discover_operator("vuln-operator")
         info["all_namespaces"] = ["vuln-operator"]
@@ -36,8 +36,8 @@ class TestCaptureOperatorState:
 
 class TestObserveOperatorBehavior:
     def test_no_changes_detected(self, mock_cluster):
-        from kubectl_recon.analysis.behavior import capture_operator_state, observe_operator_behavior
-        from kubectl_recon.scanners.operator import discover_operator
+        from mango.analysis.behavior import capture_operator_state, observe_operator_behavior
+        from mango.scanners.operator import discover_operator
 
         info = discover_operator("vuln-operator")
         info["all_namespaces"] = ["vuln-operator"]
@@ -54,7 +54,7 @@ class TestObserveOperatorBehavior:
 
 class TestFormatBehaviorEvidence:
     def test_format_empty_observation(self):
-        from kubectl_recon.analysis.behavior import format_behavior_evidence
+        from mango.analysis.behavior import format_behavior_evidence
 
         observation = {
             "new_resources": [],
@@ -66,7 +66,7 @@ class TestFormatBehaviorEvidence:
         assert any("No observable changes" in e for e in evidence)
 
     def test_format_with_resources(self):
-        from kubectl_recon.analysis.behavior import format_behavior_evidence
+        from mango.analysis.behavior import format_behavior_evidence
 
         observation = {
             "new_resources": [
@@ -93,7 +93,7 @@ class TestFormatBehaviorEvidence:
         assert any("CLUSTER EVENTS" in e for e in evidence)
 
     def test_format_with_log_truncation(self):
-        from kubectl_recon.analysis.behavior import format_behavior_evidence
+        from mango.analysis.behavior import format_behavior_evidence
 
         observation = {
             "new_resources": [],
@@ -107,7 +107,7 @@ class TestFormatBehaviorEvidence:
 
 class TestAnalyzeOperatorLogs:
     def test_detects_reconciliation_triggers(self):
-        from kubectl_recon.analysis.behavior import analyze_operator_logs
+        from mango.analysis.behavior import analyze_operator_logs
 
         logs = [
             "2026-01-01T00:00:00Z Reconciling VulnApp recon-test",
@@ -119,14 +119,14 @@ class TestAnalyzeOperatorLogs:
         assert "Reconciling" in result["reconciliation_triggers"][0]
 
     def test_detects_errors(self):
-        from kubectl_recon.analysis.behavior import analyze_operator_logs
+        from mango.analysis.behavior import analyze_operator_logs
 
         logs = ["2026-01-01 error: permission denied", "2026-01-01 fatal: cannot connect"]
         result = analyze_operator_logs(logs)
         assert len(result["errors"]) == 2
 
     def test_detects_credentials(self):
-        from kubectl_recon.analysis.behavior import analyze_operator_logs
+        from mango.analysis.behavior import analyze_operator_logs
 
         logs = ["2026-01-01 AKIAIOSFODNN7EXAMPLE found in env"]
         result = analyze_operator_logs(logs)
@@ -134,27 +134,27 @@ class TestAnalyzeOperatorLogs:
         assert "AWS Access Key" in result["credential_access"][0]
 
     def test_detects_api_references(self):
-        from kubectl_recon.analysis.behavior import analyze_operator_logs
+        from mango.analysis.behavior import analyze_operator_logs
 
         logs = ["2026-01-01 creating deployment in namespace production"]
         result = analyze_operator_logs(logs)
         assert len(result["api_references"]) == 1
 
     def test_summary_with_triggers(self):
-        from kubectl_recon.analysis.behavior import analyze_operator_logs
+        from mango.analysis.behavior import analyze_operator_logs
 
         logs = ["Reconciling VulnApp test-cr"]
         result = analyze_operator_logs(logs)
         assert "reconciliation event" in result["summary"]
 
     def test_summary_empty_logs(self):
-        from kubectl_recon.analysis.behavior import analyze_operator_logs
+        from mango.analysis.behavior import analyze_operator_logs
 
         result = analyze_operator_logs([])
         assert result["summary"] == "no notable log activity"
 
     def test_summary_with_errors(self):
-        from kubectl_recon.analysis.behavior import analyze_operator_logs
+        from mango.analysis.behavior import analyze_operator_logs
 
         logs = ["error: something failed"]
         result = analyze_operator_logs(logs)
@@ -163,8 +163,8 @@ class TestAnalyzeOperatorLogs:
 
 class TestObserveOperatorBehaviorEnhanced:
     def test_new_keys_present(self, mock_cluster):
-        from kubectl_recon.analysis.behavior import capture_operator_state, observe_operator_behavior
-        from kubectl_recon.scanners.operator import discover_operator
+        from mango.analysis.behavior import capture_operator_state, observe_operator_behavior
+        from mango.scanners.operator import discover_operator
 
         info = discover_operator("vuln-operator")
         info["all_namespaces"] = ["vuln-operator"]
@@ -179,8 +179,8 @@ class TestObserveOperatorBehaviorEnhanced:
         assert isinstance(observation["reconciliation_duration_s"], float)
 
     def test_narrative_includes_cr_name(self, mock_cluster):
-        from kubectl_recon.analysis.behavior import capture_operator_state, observe_operator_behavior
-        from kubectl_recon.scanners.operator import discover_operator
+        from mango.analysis.behavior import capture_operator_state, observe_operator_behavior
+        from mango.scanners.operator import discover_operator
 
         info = discover_operator("vuln-operator")
         info["all_namespaces"] = ["vuln-operator"]
@@ -194,8 +194,8 @@ class TestObserveOperatorBehaviorEnhanced:
         assert "VulnApp" in observation["reconciliation_narrative"]
 
     def test_narrative_without_cr_name(self, mock_cluster):
-        from kubectl_recon.analysis.behavior import capture_operator_state, observe_operator_behavior
-        from kubectl_recon.scanners.operator import discover_operator
+        from mango.analysis.behavior import capture_operator_state, observe_operator_behavior
+        from mango.scanners.operator import discover_operator
 
         info = discover_operator("vuln-operator")
         info["all_namespaces"] = ["vuln-operator"]
@@ -208,7 +208,7 @@ class TestObserveOperatorBehaviorEnhanced:
 
 class TestWebhookEffectiveness:
     def test_webhook_test_structure(self, mock_cluster):
-        from kubectl_recon.analysis.behavior import test_webhook_effectiveness
+        from mango.analysis.behavior import test_webhook_effectiveness
 
         operator_info = {
             "namespace": "vuln-operator",

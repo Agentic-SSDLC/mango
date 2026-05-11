@@ -5,7 +5,7 @@ from tests.mock_cluster import mock_cluster
 
 class TestRBACPersistence:
     def test_sa_can_create_crb(self, mock_cluster):
-        from kubectl_recon.scanners.persistence import _check_rbac_persistence
+        from mango.scanners.persistence import _check_rbac_persistence
 
         result = _check_rbac_persistence("vuln-operator-sa", "vuln-operator")
         assert result["can_persist"] is True
@@ -15,7 +15,7 @@ class TestRBACPersistence:
         assert any("yes" in e for e in result["evidence"])
 
     def test_result_structure(self, mock_cluster):
-        from kubectl_recon.scanners.persistence import _check_rbac_persistence
+        from mango.scanners.persistence import _check_rbac_persistence
 
         result = _check_rbac_persistence("default", "default")
         assert "mechanism" in result
@@ -28,7 +28,7 @@ class TestRBACPersistence:
 
 class TestWebhookInjection:
     def test_sa_can_create_webhooks(self, mock_cluster):
-        from kubectl_recon.scanners.persistence import _check_webhook_injection
+        from mango.scanners.persistence import _check_webhook_injection
 
         result = _check_webhook_injection("vuln-operator-sa", "vuln-operator")
         assert result["can_persist"] is True
@@ -36,7 +36,7 @@ class TestWebhookInjection:
         assert result["severity"] == "CRITICAL"
 
     def test_result_has_evidence(self, mock_cluster):
-        from kubectl_recon.scanners.persistence import _check_webhook_injection
+        from mango.scanners.persistence import _check_webhook_injection
 
         result = _check_webhook_injection("vuln-operator-sa", "vuln-operator")
         assert len(result["evidence"]) > 0
@@ -44,7 +44,7 @@ class TestWebhookInjection:
 
 class TestSubscriptionTampering:
     def test_sa_can_modify_subscription(self, mock_cluster):
-        from kubectl_recon.scanners.persistence import _check_subscription_tampering
+        from mango.scanners.persistence import _check_subscription_tampering
 
         result = _check_subscription_tampering("vuln-operator-sa", "vuln-operator")
         assert result["rule_id"] == "K8S-SEC-058"
@@ -54,8 +54,8 @@ class TestSubscriptionTampering:
 
 class TestHostPathPersistence:
     def test_writable_hostpath_detected(self, mock_cluster):
-        from kubectl_recon.scanners.operator import discover_operator
-        from kubectl_recon.scanners.persistence import _check_hostpath_persistence
+        from mango.scanners.operator import discover_operator
+        from mango.scanners.persistence import _check_hostpath_persistence
 
         info = discover_operator("vuln-operator")
         info["all_namespaces"] = ["vuln-operator"]
@@ -65,7 +65,7 @@ class TestHostPathPersistence:
         assert any("CONFIRMED" in e for e in result["evidence"])
 
     def test_result_structure(self, mock_cluster):
-        from kubectl_recon.scanners.persistence import _check_hostpath_persistence
+        from mango.scanners.persistence import _check_hostpath_persistence
 
         info = {"namespace": "vuln-operator", "all_namespaces": ["vuln-operator"]}
         result = _check_hostpath_persistence(info)
@@ -76,8 +76,8 @@ class TestHostPathPersistence:
 
 class TestPersistenceIntegration:
     def test_full_persistence_scan(self, mock_cluster):
-        from kubectl_recon.scanners.operator import discover_operator
-        from kubectl_recon.scanners.persistence import test_persistence_mechanisms
+        from mango.scanners.operator import discover_operator
+        from mango.scanners.persistence import test_persistence_mechanisms
 
         info = discover_operator("vuln-operator")
         info["all_namespaces"] = ["vuln-operator", "vuln-workloads"]
@@ -90,8 +90,8 @@ class TestPersistenceIntegration:
         assert result["summary"]["persistence_possible"] > 0
 
     def test_findings_populated(self, mock_cluster):
-        from kubectl_recon.scanners.operator import discover_operator
-        from kubectl_recon.scanners.persistence import test_persistence_mechanisms
+        from mango.scanners.operator import discover_operator
+        from mango.scanners.persistence import test_persistence_mechanisms
 
         info = discover_operator("vuln-operator")
         info["all_namespaces"] = ["vuln-operator"]
@@ -101,7 +101,7 @@ class TestPersistenceIntegration:
         assert has_findings
 
     def test_persistence_in_report(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": ["finding"], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         persistence = {
@@ -125,7 +125,7 @@ class TestPersistenceIntegration:
 
 class TestRemediationValidation:
     def test_finds_fixed_findings(self):
-        from kubectl_recon.analysis.remediation import compare_with_baseline
+        from mango.analysis.remediation import compare_with_baseline
 
         baseline = {
             "findings": [
@@ -142,7 +142,7 @@ class TestRemediationValidation:
         assert result["summary"]["unchanged_count"] == 1
 
     def test_finds_new_findings(self):
-        from kubectl_recon.analysis.remediation import compare_with_baseline
+        from mango.analysis.remediation import compare_with_baseline
 
         baseline = {"findings": [], "metadata": {"scan_start": "2026-01-01"}}
         current = [{"rule_id": "K8S-SEC-001", "severity": "IMPORTANT", "namespace": "ns", "pod": "pod-1"}]
@@ -151,7 +151,7 @@ class TestRemediationValidation:
         assert result["summary"]["fixed_count"] == 0
 
     def test_unchanged_findings(self):
-        from kubectl_recon.analysis.remediation import compare_with_baseline
+        from mango.analysis.remediation import compare_with_baseline
 
         finding = {"rule_id": "K8S-SEC-001", "severity": "IMPORTANT", "namespace": "ns", "pod": "pod-abc12"}
         baseline = {"findings": [finding], "metadata": {"scan_start": "2026-01-01"}}
@@ -159,7 +159,7 @@ class TestRemediationValidation:
         assert result["summary"]["unchanged_count"] == 1
 
     def test_severity_summary(self):
-        from kubectl_recon.analysis.remediation import compare_with_baseline
+        from mango.analysis.remediation import compare_with_baseline
 
         baseline = {
             "findings": [
@@ -171,7 +171,7 @@ class TestRemediationValidation:
         assert result["summary"]["by_severity"]["fixed"]["CRITICAL"] == 1
 
     def test_pod_hash_matching(self):
-        from kubectl_recon.analysis.remediation import compare_with_baseline
+        from mango.analysis.remediation import compare_with_baseline
 
         baseline = {
             "findings": [
@@ -187,7 +187,7 @@ class TestRemediationValidation:
         assert result["summary"]["new_count"] == 0
 
     def test_remediation_in_report(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         remediation = {
@@ -209,7 +209,7 @@ class TestRemediationValidation:
         assert "1 fixed" in report
 
     def test_empty_baseline(self):
-        from kubectl_recon.analysis.remediation import compare_with_baseline
+        from mango.analysis.remediation import compare_with_baseline
 
         baseline = {"findings": [], "metadata": {"scan_start": "2026-01-01"}}
         result = compare_with_baseline([], baseline)
@@ -218,7 +218,7 @@ class TestRemediationValidation:
         assert result["summary"]["unchanged_count"] == 0
 
     def test_reverification_included(self):
-        from kubectl_recon.analysis.remediation import compare_with_baseline
+        from mango.analysis.remediation import compare_with_baseline
 
         baseline = {
             "findings": [
@@ -232,7 +232,7 @@ class TestRemediationValidation:
         assert result["reverification"][0]["rule_id"] == "K8S-SEC-001"
 
     def test_reverification_confirmed_fixed_count(self):
-        from kubectl_recon.analysis.remediation import compare_with_baseline
+        from mango.analysis.remediation import compare_with_baseline
 
         baseline = {
             "findings": [
@@ -246,7 +246,7 @@ class TestRemediationValidation:
     def test_baseline_from_file(self, tmp_path):
         import json
 
-        from kubectl_recon.analysis.remediation import compare_with_baseline
+        from mango.analysis.remediation import compare_with_baseline
 
         baseline = {
             "findings": [{"rule_id": "K8S-SEC-001", "severity": "CRITICAL", "namespace": "ns", "pod": "pod-1"}],
@@ -262,28 +262,28 @@ class TestRemediationValidation:
 
 class TestFingerprintFinding:
     def test_strips_pod_hash(self):
-        from kubectl_recon.analysis.remediation import _fingerprint_finding
+        from mango.analysis.remediation import _fingerprint_finding
 
         fp1 = _fingerprint_finding({"rule_id": "K8S-SEC-001", "namespace": "ns", "pod": "app-abc12-xyz99"})
         fp2 = _fingerprint_finding({"rule_id": "K8S-SEC-001", "namespace": "ns", "pod": "app-def34-uvw88"})
         assert fp1 == fp2
 
     def test_different_rules_different_fingerprint(self):
-        from kubectl_recon.analysis.remediation import _fingerprint_finding
+        from mango.analysis.remediation import _fingerprint_finding
 
         fp1 = _fingerprint_finding({"rule_id": "K8S-SEC-001", "namespace": "ns", "pod": "pod-1"})
         fp2 = _fingerprint_finding({"rule_id": "K8S-SEC-002", "namespace": "ns", "pod": "pod-1"})
         assert fp1 != fp2
 
     def test_missing_pod(self):
-        from kubectl_recon.analysis.remediation import _fingerprint_finding
+        from mango.analysis.remediation import _fingerprint_finding
 
         fp = _fingerprint_finding({"rule_id": "K8S-SEC-001", "namespace": "ns"})
         assert "K8S-SEC-001" in fp
         assert "ns" in fp
 
     def test_missing_namespace(self):
-        from kubectl_recon.analysis.remediation import _fingerprint_finding
+        from mango.analysis.remediation import _fingerprint_finding
 
         fp = _fingerprint_finding({"rule_id": "K8S-SEC-001", "pod": "pod-1"})
         assert "K8S-SEC-001" in fp
@@ -291,9 +291,9 @@ class TestFingerprintFinding:
 
 class TestPersistenceEvidence:
     def test_evidence_recorded_on_persistence_scan(self, mock_cluster):
-        from kubectl_recon.evidence import get_collector, reset_collector
-        from kubectl_recon.scanners.operator import discover_operator
-        from kubectl_recon.scanners.persistence import test_persistence_mechanisms
+        from mango.evidence import get_collector, reset_collector
+        from mango.scanners.operator import discover_operator
+        from mango.scanners.persistence import test_persistence_mechanisms
 
         reset_collector()
         info = discover_operator("vuln-operator")
@@ -310,7 +310,7 @@ class TestPersistenceEvidence:
 
 class TestPersistenceAttackPaths:
     def test_rbac_persistence_attack_path(self):
-        from kubectl_recon.analysis.attack_paths import build_attack_paths
+        from mango.analysis.attack_paths import build_attack_paths
 
         findings = [
             {
@@ -326,7 +326,7 @@ class TestPersistenceAttackPaths:
         assert any("Persistent" in n or "RBAC Backdoor" in n for n in path_names)
 
     def test_webhook_injection_attack_path(self):
-        from kubectl_recon.analysis.attack_paths import build_attack_paths
+        from mango.analysis.attack_paths import build_attack_paths
 
         findings = [
             {
@@ -344,7 +344,7 @@ class TestPersistenceAttackPaths:
 
 class TestPersistenceReportRendering:
     def test_all_mitigated_rendering(self):
-        from kubectl_recon.output.markdown import _format_persistence_section
+        from mango.output.markdown import _format_persistence_section
 
         results = {
             "persistence_checks": [
@@ -373,7 +373,7 @@ class TestPersistenceReportRendering:
         assert "Webhook" in section
 
     def test_mixed_results_rendering(self):
-        from kubectl_recon.output.markdown import _format_persistence_section
+        from mango.output.markdown import _format_persistence_section
 
         results = {
             "persistence_checks": [
@@ -402,7 +402,7 @@ class TestPersistenceReportRendering:
         assert "No" in section
 
     def test_remediation_new_findings_table(self):
-        from kubectl_recon.output.markdown import _format_remediation_section
+        from mango.output.markdown import _format_remediation_section
 
         results = {
             "baseline_date": "2026-01-01",

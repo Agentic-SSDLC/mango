@@ -1,6 +1,6 @@
-# Migration Guide: kubectl-gemini → kubectl-recon
+# Migration Guide: kubectl-gemini → mango
 
-The project has been renamed from `kubectl-gemini` to `kubectl-recon` to better reflect its purpose as a reconnaissance and security scanning tool for pentesters and security teams.
+The project has been renamed from `kubectl-gemini` to `mango` to better reflect its purpose as a reconnaissance and security scanning tool for pentesters and security teams.
 
 ## Why the Change?
 
@@ -15,12 +15,12 @@ The project has been renamed from `kubectl-gemini` to `kubectl-recon` to better 
 
 | Old | New |
 |-----|-----|
-| `kubectl-gemini.py` | `kubectl-recon.py` |
-| `~/.kubectl-gemini.yaml` | `~/.kubectl-recon.yaml` |
+| `kubectl-gemini.py` | `mango.py` |
+| `~/.kubectl-gemini.yaml` | `~/.mango.yaml` |
 
 ### Command Usage
 
-All commands are the same, just replace `kubectl-gemini` or `kubectl gemini` with `kubectl-recon` or `kubectl recon`:
+All commands are the same, just replace `kubectl-gemini` or `kubectl gemini` with `mango` or `oc mango`:
 
 **Before:**
 ```bash
@@ -30,8 +30,8 @@ kubectl gemini -A --target-brief
 
 **After:**
 ```bash
-oc recon -n production -o audit.md
-oc recon -A --target-brief
+oc mango -n production -o audit.md
+oc mango -A --target-brief
 ```
 
 ### Configuration File
@@ -45,7 +45,7 @@ model: "gemini-2.5-pro"
 
 **After:**
 ```yaml
-# ~/.kubectl-recon.yaml
+# ~/.mango.yaml
 api_key: "your-api-key"
 model: "gemini-2.5-pro"
 ```
@@ -58,15 +58,15 @@ Note: The API is still Gemini - only the tool name changed!
 
 ```bash
 # Rename the script
-mv kubectl-gemini.py kubectl-recon.py
+mv kubectl-gemini.py mango.py
 
 # Rename config file (if you have one)
-mv ~/.kubectl-gemini.yaml ~/.kubectl-recon.yaml
+mv ~/.kubectl-gemini.yaml ~/.mango.yaml
 
 # Update kubectl plugin (if installed)
-sudo mv /usr/local/bin/kubectl-gemini /usr/local/bin/kubectl-recon
+sudo mv /usr/local/bin/kubectl-gemini /usr/local/bin/mango
 # or
-mv ~/.kube/plugins/kubectl-gemini ~/.kube/plugins/kubectl-recon
+mv ~/.kube/plugins/kubectl-gemini ~/.kube/plugins/mango
 ```
 
 ### 2. For CI/CD Pipelines
@@ -80,8 +80,8 @@ Update your CI/CD scripts to use the new name:
   run: curl -O https://raw.githubusercontent.com/yourrepo/kubectl-gemini.py
 
 # After
-- name: Download kubectl-recon
-  run: curl -O https://raw.githubusercontent.com/yourrepo/kubectl-recon.py
+- name: Download mango
+  run: curl -O https://raw.githubusercontent.com/yourrepo/mango.py
 ```
 
 **GitLab CI:**
@@ -90,7 +90,7 @@ Update your CI/CD scripts to use the new name:
 - curl -O https://raw.githubusercontent.com/yourrepo/kubectl-gemini.py
 
 # After
-- curl -O https://raw.githubusercontent.com/yourrepo/kubectl-recon.py
+- curl -O https://raw.githubusercontent.com/yourrepo/mango.py
 ```
 
 **Shell Scripts:**
@@ -99,7 +99,7 @@ Update your CI/CD scripts to use the new name:
 python3 kubectl-gemini.py -n production --offline-only --format sarif -o results.sarif
 
 # After
-python3 kubectl-recon.py -n production --offline-only --format sarif -o results.sarif
+python3 mango.py -n production --offline-only --format sarif -o results.sarif
 ```
 
 ### 3. For Aliases and Wrappers
@@ -111,7 +111,7 @@ If you have shell aliases or wrapper scripts:
 alias k8s-scan='kubectl gemini'
 
 # After
-alias k8s-scan='kubectl recon'
+alias k8s-scan='oc mango'
 ```
 
 ## What Didn't Change
@@ -129,13 +129,13 @@ alias k8s-scan='kubectl recon'
 
 However:
 - Old config files work if renamed
-- SARIF output is still valid (just shows "kubectl-recon" as the tool name)
+- SARIF output is still valid (just shows "mango" as the tool name)
 - All scan results have the same format
 
 ## Quick Migration Checklist
 
-- [ ] Rename `kubectl-gemini.py` to `kubectl-recon.py`
-- [ ] Rename `~/.kubectl-gemini.yaml` to `~/.kubectl-recon.yaml` (if exists)
+- [ ] Rename `kubectl-gemini.py` to `mango.py`
+- [ ] Rename `~/.kubectl-gemini.yaml` to `~/.mango.yaml` (if exists)
 - [ ] Update kubectl plugin installation (if installed as plugin)
 - [ ] Update CI/CD pipelines to use new script name
 - [ ] Update shell aliases/functions
@@ -147,9 +147,9 @@ However:
 If you encounter issues during migration:
 
 1. Check that you renamed all files correctly
-2. Verify your config file is at `~/.kubectl-recon.yaml`
-3. Test with: `python3 kubectl-recon.py --help`
-4. Open an issue at: https://github.com/anthropics/kubectl-recon/issues
+2. Verify your config file is at `~/.mango.yaml`
+3. Test with: `python3 mango.py --help`
+4. Open an issue at: https://github.com/anthropics/mango/issues
 
 ## Timeline
 
@@ -159,4 +159,4 @@ If you encounter issues during migration:
 
 ---
 
-**TL;DR:** Rename `kubectl-gemini` to `kubectl-recon` everywhere. Everything else works the same!
+**TL;DR:** Rename `kubectl-gemini` to `mango` everywhere. Everything else works the same!

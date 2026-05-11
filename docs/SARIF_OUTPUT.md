@@ -1,6 +1,6 @@
 # SARIF Output for CI/CD Integration
 
-kubectl-recon can output security findings in **SARIF format** (Static Analysis Results Interchange Format), making it easy to integrate with CI/CD platforms like GitHub, GitLab, Azure DevOps, and more.
+mango can output security findings in **SARIF format** (Static Analysis Results Interchange Format), making it easy to integrate with CI/CD platforms like GitHub, GitLab, Azure DevOps, and more.
 
 ## What is SARIF?
 
@@ -18,14 +18,14 @@ SARIF (Static Analysis Results Interchange Format) is a standard JSON format for
 
 ```bash
 # Generate SARIF report
-oc recon -n production --offline-only --format sarif -o results.sarif
+oc mango -n production --offline-only --format sarif -o results.sarif
 ```
 
 ### All Formats at Once (Recommended for CI/CD)
 
 ```bash
 # Generate Markdown, SARIF, and JSON in a single run
-oc recon -n production --offline-only --format all -o results
+oc mango -n production --offline-only --format all -o results
 # Produces: results.md, results.sarif, results.json
 ```
 
@@ -33,7 +33,7 @@ oc recon -n production --offline-only --format all -o results
 
 ```bash
 # Generate SARIF report only
-oc recon -n production --offline-only --format sarif -o results.sarif
+oc mango -n production --offline-only --format sarif -o results.sarif
 ```
 
 **Important:** SARIF output requires:
@@ -46,7 +46,7 @@ oc recon -n production --offline-only --format sarif -o results.sarif
 
 ```bash
 # Scan everything and output to SARIF
-oc recon -n production --offline-only --format sarif -o results.sarif
+oc mango -n production --offline-only --format sarif -o results.sarif
 ```
 
 This will:
@@ -90,14 +90,14 @@ jobs:
           echo "${{ secrets.KUBECONFIG }}" > kubeconfig
           export KUBECONFIG=kubeconfig
 
-      - name: Install kubectl-recon
+      - name: Install mango
         run: |
-          curl -O https://raw.githubusercontent.com/yourrepo/kubectl-recon.py
-          chmod +x kubectl-recon.py
+          curl -O https://raw.githubusercontent.com/yourrepo/mango.py
+          chmod +x mango.py
 
       - name: Run security scan
         run: |
-          python3 kubectl-recon.py \
+          python3 mango.py \
             -n production \
             \
             --offline-only \
@@ -132,10 +132,10 @@ k8s-security-scan:
   stage: test
   image: python:3.11
   script:
-    - curl -O https://raw.githubusercontent.com/yourrepo/kubectl-recon.py
-    - chmod +x kubectl-recon.py
+    - curl -O https://raw.githubusercontent.com/yourrepo/mango.py
+    - chmod +x mango.py
     - |
-      python3 kubectl-recon.py \
+      python3 mango.py \
         -n production \
         \
         --offline-only \
@@ -174,12 +174,12 @@ steps:
       versionSpec: '3.11'
 
   - script: |
-      curl -O https://raw.githubusercontent.com/yourrepo/kubectl-recon.py
-      chmod +x kubectl-recon.py
-    displayName: 'Install kubectl-recon'
+      curl -O https://raw.githubusercontent.com/yourrepo/mango.py
+      chmod +x mango.py
+    displayName: 'Install mango'
 
   - script: |
-      python3 kubectl-recon.py \
+      python3 mango.py \
         -n production \
         \
         --offline-only \
@@ -206,9 +206,9 @@ pipeline {
             steps {
                 script {
                     sh '''
-                        curl -O https://raw.githubusercontent.com/yourrepo/kubectl-recon.py
-                        chmod +x kubectl-recon.py
-                        python3 kubectl-recon.py \
+                        curl -O https://raw.githubusercontent.com/yourrepo/mango.py
+                        chmod +x mango.py
+                        python3 mango.py \
                             -n production \
                             \
                             --offline-only \
@@ -246,7 +246,7 @@ Example output:
     {
       "tool": {
         "driver": {
-          "name": "kubectl-recon",
+          "name": "mango",
           "version": "1.0.0",
           "rules": [
             {
@@ -301,7 +301,7 @@ Example output:
 
 ## Supported Security Checks
 
-kubectl-recon defines 48 SARIF rules (K8S-SEC-001 through K8S-SEC-033 and K8S-SEC-040 through K8S-SEC-055) covering pod security, RBAC,
+mango defines 48 SARIF rules (K8S-SEC-001 through K8S-SEC-033 and K8S-SEC-040 through K8S-SEC-055) covering pod security, RBAC,
 network, operators, active recon, and operator exploitation. Key rules shown below:
 
 | Rule ID | Name | Description | Severity |
@@ -323,7 +323,7 @@ network, operators, active recon, and operator exploitation. Key rules shown bel
 
 ```bash
 # Scan all namespaces
-oc recon -A --offline-only --format sarif -o cluster-scan.sarif
+oc mango -A --offline-only --format sarif -o cluster-scan.sarif
 ```
 
 ### Fail Build on Critical Issues
@@ -333,7 +333,7 @@ oc recon -A --offline-only --format sarif -o cluster-scan.sarif
 # ci-scan.sh
 
 # Run scan
-oc recon -n production --offline-only --format sarif -o results.sarif
+oc mango -n production --offline-only --format sarif -o results.sarif
 
 # Check for critical (error level) findings
 ERRORS=$(jq '[.runs[0].results[] | select(.level=="error")] | length' results.sarif)
@@ -352,7 +352,7 @@ fi
 
 ```bash
 # Generate SARIF
-oc recon -n prod --offline-only --format sarif -o results.sarif
+oc mango -n prod --offline-only --format sarif -o results.sarif
 
 # Extract only errors (CRITICAL/HIGH)
 jq '.runs[0].results[] | select(.level=="error")' results.sarif
@@ -439,7 +439,7 @@ Install the **SARIF Viewer** extension:
 
 ```bash
 # Always use --offline-only for CI/CD (fast, no API key)
-oc recon -n prod --offline-only --format sarif -o results.sarif
+oc mango -n prod --offline-only --format sarif -o results.sarif
 ```
 
 ### 2. Version Control SARIF Files
@@ -457,7 +457,7 @@ git add baseline-security.sarif
 ```bash
 # Weekly scan with date
 DATE=$(date +%Y%m%d)
-oc recon -n prod --offline-only --format sarif -o "scans/scan-${DATE}.sarif"
+oc mango -n prod --offline-only --format sarif -o "scans/scan-${DATE}.sarif"
 
 # Compare week over week
 jq '.runs[0].results | length' scans/scan-20240101.sarif  # 45 issues
@@ -482,10 +482,10 @@ jq '.runs[0].results | length' scans/scan-20240108.sarif  # 38 issues (improveme
 **Q: SARIF file is empty or has no results**
 ```bash
 # Make sure you're scanning pods
-oc recon -n prod --offline-only --format sarif -o results.sarif
+oc mango -n prod --offline-only --format sarif -o results.sarif
 
 # Or use
-oc recon -n prod --offline-only --format sarif -o results.sarif
+oc mango -n prod --offline-only --format sarif -o results.sarif
 ```
 
 **Q: GitHub not showing security alerts**
@@ -506,7 +506,7 @@ sarif validate results.sarif
 **Q: Want both SARIF and Markdown?**
 ```bash
 # Generate all formats at once (recommended)
-oc recon -n prod --offline-only --format all -o results
+oc mango -n prod --offline-only --format all -o results
 # Produces: results.md, results.sarif, results.json
 ```
 
@@ -524,11 +524,11 @@ DATE=$(date +%Y%m%d-%H%M%S)
 echo "🔍 Running Kubernetes security scan..."
 
 # 1. Generate SARIF for CI/CD
-oc recon -n $NAMESPACE --offline-only --format sarif -o results.sarif
+oc mango -n $NAMESPACE --offline-only --format sarif -o results.sarif
 echo "✅ SARIF report generated"
 
 # 2. Generate human-readable report
-oc recon -n $NAMESPACE --offline-only --verbose -o report-${DATE}.md
+oc mango -n $NAMESPACE --offline-only --verbose -o report-${DATE}.md
 echo "✅ Markdown report generated"
 
 # 3. Check for blockers

@@ -1,10 +1,10 @@
 # Multi-Tenancy Isolation Testing
 
-Shared Kubernetes clusters are only as secure as their namespace isolation. kubectl-recon systematically tests whether tenants can access each other's resources, network, and nodes — and proves it with a simulated attacker tenant.
+Shared Kubernetes clusters are only as secure as their namespace isolation. mango systematically tests whether tenants can access each other's resources, network, and nodes — and proves it with a simulated attacker tenant.
 
 ## Why This Matters
 
-Generic scanners check if NetworkPolicies exist. kubectl-recon asks the real question: **"If I'm tenant A, what can I actually see and reach in tenant B?"** It answers this from both RBAC and network perspectives, with both passive analysis and active proof.
+Generic scanners check if NetworkPolicies exist. mango asks the real question: **"If I'm tenant A, what can I actually see and reach in tenant B?"** It answers this from both RBAC and network perspectives, with both passive analysis and active proof.
 
 ## Two Modes
 
@@ -37,22 +37,22 @@ The pod is automatically cleaned up after testing.
 
 ```bash
 # Passive checks — discover all non-system namespaces, test isolation between them
-oc recon -A --tenant-isolation --offline-only
+oc mango -A --tenant-isolation --offline-only
 
 # Passive checks — test specific tenant namespaces
-oc recon -n target-ns --tenant-isolation --tenant-namespaces team-alpha,team-beta --offline-only
+oc mango -n target-ns --tenant-isolation --tenant-namespaces team-alpha,team-beta --offline-only
 
 # Active test — create a temporary attacker namespace, test against target
-oc recon --tenant-test -n target-ns --offline-only
+oc mango --tenant-test -n target-ns --offline-only
 
 # Active test — use an existing namespace as the attacker
-oc recon --tenant-test --tenant-ns team-alpha -n team-beta --offline-only
+oc mango --tenant-test --tenant-ns team-alpha -n team-beta --offline-only
 
 # Dry-run — see what would happen without creating anything
-oc recon --tenant-test -n target-ns --dry-run
+oc mango --tenant-test -n target-ns --dry-run
 
 # Combined with full assessment
-oc recon --operator target-operator --full -o report
+oc mango --operator target-operator --full -o report
 # --full automatically includes --tenant-isolation
 ```
 

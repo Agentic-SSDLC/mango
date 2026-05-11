@@ -5,7 +5,7 @@ from tests.mock_cluster import mock_cluster
 
 class TestBuildOperatorProfile:
     def test_profile_from_csv_metadata(self):
-        from kubectl_recon.scanners.operator import build_operator_profile
+        from mango.scanners.operator import build_operator_profile
 
         csv_data = {
             "spec": {
@@ -26,7 +26,7 @@ class TestBuildOperatorProfile:
         assert profile["data_sensitivity"] == "IMPORTANT"
 
     def test_profile_without_csv(self):
-        from kubectl_recon.scanners.operator import build_operator_profile
+        from mango.scanners.operator import build_operator_profile
 
         operator_info = {"image": "postgres-operator:latest", "operator_name": "postgres-operator"}
         profile = build_operator_profile(operator_info)
@@ -36,7 +36,7 @@ class TestBuildOperatorProfile:
         assert profile["data_sensitivity"] == "IMPORTANT"
 
     def test_purpose_inference_from_image(self):
-        from kubectl_recon.scanners.operator import build_operator_profile
+        from mango.scanners.operator import build_operator_profile
 
         operator_info = {"image": "quay.io/org/cert-manager-controller:v1.0", "operator_name": "cert-manager"}
         profile = build_operator_profile(operator_info)
@@ -44,7 +44,7 @@ class TestBuildOperatorProfile:
         assert profile["data_sensitivity"] == "CRITICAL"
 
     def test_purpose_inference_from_keywords(self):
-        from kubectl_recon.scanners.operator import build_operator_profile
+        from mango.scanners.operator import build_operator_profile
 
         csv_data = {"spec": {"keywords": ["monitoring", "prometheus", "metrics"]}}
         operator_info = {"image": "some-image:latest", "operator_name": "some-operator"}
@@ -52,7 +52,7 @@ class TestBuildOperatorProfile:
         assert profile["inferred_category"] == "monitoring"
 
     def test_purpose_inference_from_crd_descriptions(self):
-        from kubectl_recon.scanners.operator import build_operator_profile
+        from mango.scanners.operator import build_operator_profile
 
         operator_info = {"image": "my-operator:latest", "operator_name": "my-operator"}
         crd_descs = [
@@ -63,7 +63,7 @@ class TestBuildOperatorProfile:
         assert profile["inferred_category"] == "database"
 
     def test_purpose_inference_from_env_vars(self):
-        from kubectl_recon.scanners.operator import build_operator_profile
+        from mango.scanners.operator import build_operator_profile
 
         operator_info = {
             "image": "my-operator:latest",
@@ -74,7 +74,7 @@ class TestBuildOperatorProfile:
         assert profile["inferred_category"] == "messaging"
 
     def test_data_sensitivity_mapping(self):
-        from kubectl_recon.scanners.operator import build_operator_profile
+        from mango.scanners.operator import build_operator_profile
 
         operator_info = {"image": "vault-operator:latest", "operator_name": "vault-operator"}
         profile = build_operator_profile(operator_info)
@@ -82,7 +82,7 @@ class TestBuildOperatorProfile:
         assert "authentication" in profile["business_impact"]
 
     def test_business_impact_with_cluster_admin(self):
-        from kubectl_recon.scanners.operator import build_operator_profile
+        from mango.scanners.operator import build_operator_profile
 
         operator_info = {
             "image": "postgres-operator:latest",
@@ -93,7 +93,7 @@ class TestBuildOperatorProfile:
         assert "cluster-admin" in profile["business_impact"]
 
     def test_business_impact_fallback(self):
-        from kubectl_recon.scanners.operator import build_operator_profile
+        from mango.scanners.operator import build_operator_profile
 
         operator_info = {"image": "custom-thing:latest", "operator_name": "custom-thing"}
         profile = build_operator_profile(operator_info)
@@ -101,7 +101,7 @@ class TestBuildOperatorProfile:
         assert profile["data_sensitivity"] == "MODERATE"
 
     def test_manages_from_crd_descriptions(self):
-        from kubectl_recon.scanners.operator import build_operator_profile
+        from mango.scanners.operator import build_operator_profile
 
         operator_info = {"image": "op:latest", "operator_name": "op"}
         crd_descs = [
@@ -113,14 +113,14 @@ class TestBuildOperatorProfile:
         assert "Number of replicas" in profile["manages"]
 
     def test_profile_wired_into_operator_info(self, mock_cluster):
-        from kubectl_recon.scanners.operator import (
+        from mango.scanners.operator import (
             build_operator_profile,
             discover_operator,
             discover_operator_crds,
             get_csv_data,
             map_operator_rbac,
         )
-        from kubectl_recon.scanners.operator_exploit import extract_crd_descriptions
+        from mango.scanners.operator_exploit import extract_crd_descriptions
 
         csv_data = get_csv_data("vuln-operator")
         info = discover_operator("vuln-operator")
@@ -142,7 +142,7 @@ class TestBuildOperatorProfile:
 
 class TestExtractCrdDescriptions:
     def test_extract_descriptions(self, mock_cluster):
-        from kubectl_recon.scanners.operator_exploit import extract_crd_descriptions
+        from mango.scanners.operator_exploit import extract_crd_descriptions
 
         descs = extract_crd_descriptions("vulnapps.vuln.example.com")
         assert len(descs) > 0
@@ -151,13 +151,13 @@ class TestExtractCrdDescriptions:
         assert all(d.get("description") for d in descs)
 
     def test_empty_crd(self, mock_cluster):
-        from kubectl_recon.scanners.operator_exploit import extract_crd_descriptions
+        from mango.scanners.operator_exploit import extract_crd_descriptions
 
         descs = extract_crd_descriptions("nonexistent.example.com")
         assert descs == []
 
     def test_descriptions_have_content(self, mock_cluster):
-        from kubectl_recon.scanners.operator_exploit import extract_crd_descriptions
+        from mango.scanners.operator_exploit import extract_crd_descriptions
 
         descs = extract_crd_descriptions("vulnapps.vuln.example.com")
         for d in descs:
@@ -168,7 +168,7 @@ class TestExtractCrdDescriptions:
 
 class TestProfileInReport:
     def test_profile_in_markdown_report(self, mock_cluster):
-        from kubectl_recon.scanners.operator import (
+        from mango.scanners.operator import (
             build_operator_profile,
             discover_operator,
             discover_operator_crds,
@@ -193,7 +193,7 @@ class TestProfileInReport:
         assert "Security Testing Inc" in report
 
     def test_profile_in_ascii_report(self, mock_cluster):
-        from kubectl_recon.scanners.operator import (
+        from mango.scanners.operator import (
             build_operator_profile,
             discover_operator,
             discover_operator_crds,
@@ -217,7 +217,7 @@ class TestProfileInReport:
         assert "VulnApp Operator" in report
 
     def test_no_profile_when_absent(self, mock_cluster):
-        from kubectl_recon.scanners.operator import (
+        from mango.scanners.operator import (
             discover_operator,
             format_operator_report,
             map_operator_rbac,

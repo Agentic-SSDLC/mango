@@ -1,4 +1,4 @@
-"""MCP server for kubectl-recon — exposes OpenShift/Kubernetes security scanning as Claude tools."""
+"""MCP server for mango — exposes OpenShift/Kubernetes security scanning as Claude tools."""
 
 import json
 import re
@@ -8,21 +8,21 @@ from datetime import datetime
 
 from mcp.server.fastmcp import FastMCP
 
-from kubectl_recon.analysis.attack_paths import build_attack_paths
-from kubectl_recon.analysis.compliance import build_compliance_context
-from kubectl_recon.analysis.enhance import check_fail_on_policy
-from kubectl_recon.analysis.verify import verify_findings
+from mango.analysis.attack_paths import build_attack_paths
+from mango.analysis.compliance import build_compliance_context
+from mango.analysis.enhance import check_fail_on_policy
+from mango.analysis.verify import verify_findings
 
 # Import from the package
-from kubectl_recon.constants import OC, VERSION
-from kubectl_recon.output.json_output import convert_to_json
-from kubectl_recon.scanners.active import run_active_recon as _run_active_recon
-from kubectl_recon.scanners.events import get_event_summary as _get_event_summary
-from kubectl_recon.scanners.logs import scan_logs as _scan_logs
-from kubectl_recon.scanners.network import scan_network_policies as _scan_network_policies
-from kubectl_recon.scanners.network import scan_psa_labels as _scan_psa_labels
-from kubectl_recon.scanners.network import scan_scc_usage as _scan_scc_usage
-from kubectl_recon.scanners.operator import (
+from mango.constants import OC, VERSION
+from mango.output.json_output import convert_to_json
+from mango.scanners.active import run_active_recon as _run_active_recon
+from mango.scanners.events import get_event_summary as _get_event_summary
+from mango.scanners.logs import scan_logs as _scan_logs
+from mango.scanners.network import scan_network_policies as _scan_network_policies
+from mango.scanners.network import scan_psa_labels as _scan_psa_labels
+from mango.scanners.network import scan_scc_usage as _scan_scc_usage
+from mango.scanners.operator import (
     assess_blast_radius,
     build_operator_profile,
     detect_rbac_drift,
@@ -35,13 +35,13 @@ from kubectl_recon.scanners.operator import (
     get_csv_data,
     map_operator_rbac,
 )
-from kubectl_recon.scanners.pods import scan_pod_security as _scan_pod_security
-from kubectl_recon.scanners.rbac import scan_rbac as _scan_rbac
-from kubectl_recon.scanners.recon import gather_recon_data as _gather_recon_data
-from kubectl_recon.scanners.resources import get_cluster_resources, get_namespaced_resources
+from mango.scanners.pods import scan_pod_security as _scan_pod_security
+from mango.scanners.rbac import scan_rbac as _scan_rbac
+from mango.scanners.recon import gather_recon_data as _gather_recon_data
+from mango.scanners.resources import get_cluster_resources, get_namespaced_resources
 
 mcp = FastMCP(
-    name="kubectl-recon",
+    name="mango",
     instructions=(
         "OpenShift and Kubernetes security scanner for penetration testing and FedRAMP compliance. "
         "When used as a Claude plugin, Claude provides AI-powered security analysis equivalent "
@@ -70,7 +70,7 @@ def _namespace_info(namespace: str | None, all_namespaces: bool) -> str:
 
 def _collect_metadata(namespace: str | None, all_namespaces: bool) -> dict:
     meta = {
-        "scanner": "kubectl-recon",
+        "scanner": "mango",
         "scanner_version": VERSION,
         "scan_start": datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
         "scope": _namespace_info(namespace, all_namespaces),
@@ -559,7 +559,7 @@ def analyze(
             rbac, operator_info["crds_owned"], operator_info["webhooks"], operator_info["operand_namespaces"]
         )
 
-        from kubectl_recon.scanners.operator_exploit import extract_crd_descriptions
+        from mango.scanners.operator_exploit import extract_crd_descriptions
 
         crd_descs = []
         for crd in operator_info["crds_owned"]:
@@ -631,7 +631,7 @@ def analyze(
     compliance_context = build_compliance_context(all_pod_findings)
 
     # Build analysis framework — same structure Gemini gets
-    from kubectl_recon.output.report_structure import format_guidelines_for_prompt
+    from mango.output.report_structure import format_guidelines_for_prompt
 
     report_guidelines = format_guidelines_for_prompt()
 
@@ -720,7 +720,7 @@ significantly more valuable than one with only POTENTIAL findings.
     if attack_paths:
         data["attack_paths"] = attack_paths
 
-    from kubectl_recon.analysis.hypotheses import format_hypotheses_for_agent, generate_hypotheses
+    from mango.analysis.hypotheses import format_hypotheses_for_agent, generate_hypotheses
 
     hypotheses = generate_hypotheses(
         pod_json["findings"],
@@ -732,7 +732,7 @@ significantly more valuable than one with only POTENTIAL findings.
         data["investigation_hypotheses"] = hypotheses
         data["analysis_framework"] += format_hypotheses_for_agent(hypotheses)
 
-    from kubectl_recon.evidence import get_collector
+    from mango.evidence import get_collector
 
     collector = get_collector()
     if collector.items:
@@ -792,7 +792,7 @@ def scan_operator(
         rbac, operator_info["crds_owned"], operator_info["webhooks"], operator_info["operand_namespaces"]
     )
 
-    from kubectl_recon.scanners.operator_exploit import extract_crd_descriptions
+    from mango.scanners.operator_exploit import extract_crd_descriptions
 
     crd_descs = []
     for crd in operator_info["crds_owned"]:
@@ -878,7 +878,7 @@ def scan_all_operators() -> str:
     metadata = _collect_metadata(None, True)
     warnings = []
 
-    from kubectl_recon.scanners.multi_operator import scan_all_operators as _scan_all
+    from mango.scanners.multi_operator import scan_all_operators as _scan_all
 
     summary, profiles, cross_findings = _scan_all()
 
@@ -942,7 +942,7 @@ def test_operator_escalation(
         rbac, operator_info["crds_owned"], {}, operator_info["operand_namespaces"]
     )
 
-    from kubectl_recon.scanners.operator_exploit import (
+    from mango.scanners.operator_exploit import (
         analyze_crd_schema,
         check_operator_config_injection,
         map_exposed_entrypoints,
@@ -1037,8 +1037,8 @@ def prove_exploit(
         rbac, operator_info["crds_owned"], {}, operator_info["operand_namespaces"]
     )
 
-    from kubectl_recon.scanners.exploit_demo import run_exploit_demonstrations, test_sa_capabilities
-    from kubectl_recon.scanners.operator_exploit import map_exposed_entrypoints
+    from mango.scanners.exploit_demo import run_exploit_demonstrations, test_sa_capabilities
+    from mango.scanners.operator_exploit import map_exposed_entrypoints
 
     demo_results = run_exploit_demonstrations(operator_info, dry_run=dry_run)
 
@@ -1119,8 +1119,8 @@ def test_webhooks(
     operand_ns = discover_operand_namespaces(crds, operator_info["namespace"])
     operator_info["all_namespaces"] = sorted({operator_info["namespace"]} | set(operand_ns))
 
-    from kubectl_recon.analysis.behavior import test_webhook_effectiveness
-    from kubectl_recon.scanners.operator_exploit import analyze_crd_schema
+    from mango.analysis.behavior import test_webhook_effectiveness
+    from mango.scanners.operator_exploit import analyze_crd_schema
 
     all_results = []
     for crd in crds:
@@ -1279,7 +1279,7 @@ def test_persistence(
     operand_ns = discover_operand_namespaces(operator_info["crds_owned"], operator_info["namespace"])
     operator_info["all_namespaces"].extend(operand_ns)
 
-    from kubectl_recon.scanners.persistence import test_persistence_mechanisms
+    from mango.scanners.persistence import test_persistence_mechanisms
 
     results = test_persistence_mechanisms(operator_info, dry_run=dry_run)
 
@@ -1312,7 +1312,7 @@ def scan_tenant_isolation(
     metadata = _collect_metadata(namespace, all_namespaces)
     warnings = []
 
-    from kubectl_recon.scanners.tenant import scan_tenant_isolation as _scan_tenant_isolation
+    from mango.scanners.tenant import scan_tenant_isolation as _scan_tenant_isolation
 
     summary, findings, warning = _scan_tenant_isolation(
         namespace=namespace or "default",
@@ -1357,7 +1357,7 @@ def scan_tenant_test(
     metadata = _collect_metadata(target_namespace, False)
     warnings = []
 
-    from kubectl_recon.scanners.tenant import run_simulated_attacker_tenant
+    from mango.scanners.tenant import run_simulated_attacker_tenant
 
     summary, findings, warning = run_simulated_attacker_tenant(
         target_ns=target_namespace,
@@ -1403,11 +1403,11 @@ def scan_external_surface(
     metadata = _collect_metadata(namespace, all_namespaces)
     warnings = []
 
-    from kubectl_recon.scanners.external_surface import (
+    from mango.scanners.external_surface import (
         format_external_surface,
         format_for_tools,
     )
-    from kubectl_recon.scanners.external_surface import (
+    from mango.scanners.external_surface import (
         scan_external_surface as _scan_external,
     )
 

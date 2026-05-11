@@ -1,6 +1,6 @@
 """Tests for hypothesis-driven investigation."""
 
-from kubectl_recon.analysis.hypotheses import format_hypotheses_for_agent, generate_hypotheses
+from mango.analysis.hypotheses import format_hypotheses_for_agent, generate_hypotheses
 
 
 class TestGenerateHypotheses:
