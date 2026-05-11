@@ -609,6 +609,18 @@ FINDING_DETAILS = {
         "attack": "1. Identify pods without sidecar in mesh-enabled namespaces\n2. Traffic to/from these pods is not encrypted or authenticated\n3. Mesh authorization policies do not apply — any pod can reach it\n4. Attacker uses sidecar-less pod as pivot point to bypass mesh controls",
         "remediation": "Remove the sidecar.istio.io/inject: 'false' annotation, or ensure the pod template includes the istio-proxy sidecar. Restart the pod to trigger injection.",
     },
+    "K8S-SEC-099": {
+        "title": "Run-Level Admission Bypass",
+        "description": "A namespace has the openshift.io/run-level label set to 0 or 1, which completely disables all admission plugins including Security Context Constraints, ImagePolicy, ClusterResourceQuota, and SCCExecRestrictions. Pods in this namespace have no security restrictions.",
+        "attack": "1. Identify or create a namespace with openshift.io/run-level=0\n2. Deploy a pod with privileged: true, hostPID: true, hostNetwork: true\n3. No SCC or admission webhook blocks the deployment\n4. Escape to host via privileged access — full node compromise",
+        "remediation": "Remove the openshift.io/run-level label from any non-system namespace. Use OPA/Gatekeeper to prevent users from setting this label. Only OpenShift platform components should use run-levels.",
+    },
+    "K8S-SEC-100": {
+        "title": "Namespace Run-Level Escalation",
+        "description": "A service account has permission to create or update namespaces. This allows setting the openshift.io/run-level label to bypass all admission controls and deploy fully privileged pods.",
+        "attack": "1. Use SA token to create a new namespace with openshift.io/run-level=0\n2. All admission plugins are bypassed in the new namespace\n3. Deploy a privileged pod with host access\n4. Escape to host — full cluster compromise from a namespace create permission",
+        "remediation": "Restrict namespace create and update permissions to cluster administrators only. Use admission webhooks (OPA/Gatekeeper) to block the openshift.io/run-level label on user-created namespaces.",
+    },
     "K8S-SEC-999": {
         "title": "Unclassified Finding",
         "description": "This finding does not match a known rule pattern. Review the finding message for details.",

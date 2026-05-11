@@ -103,4 +103,6 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-096": "WeakMeshMTLS",
     "K8S-SEC-097": "OverlyPermissiveAuthzPolicy",
     "K8S-SEC-098": "MissingSidecarInjection",
+    "K8S-SEC-099": "RunLevelAdmissionBypass",
+    "K8S-SEC-100": "NamespaceRunLevelEscalation",
 }

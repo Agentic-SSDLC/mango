@@ -183,6 +183,16 @@ _EXTRA_FRAMEWORKS = {
         "hipaa": ["164.312(e)(1) - Transmission Security"],
         "soc2": ["CC6.6 - System Boundaries"],
     },
+    "K8S-SEC-099": {
+        "pci_dss": ["2.2.1 - Secure configuration standards", "7.1 - Restrict access by business need"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-100": {
+        "pci_dss": ["7.1 - Restrict access by business need"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access", "CC6.3 - Role-Based Access"],
+    },
 }
 
 COMPLIANCE_MAP = {
@@ -893,6 +903,18 @@ COMPLIANCE_MAP = {
         "nist_800_53": ["SC-8 - Transmission Confidentiality and Integrity", "AC-3 - Access Enforcement"],
         "nsa_cisa": ["Section 6 - Network Separation: Ensure sidecar injection for mesh policies"],
         "fedramp": ["SC-8 [Moderate, High]", "AC-3 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-099": {
+        "cis_benchmark": ["5.7.1 - Create administrative boundaries using namespaces"],
+        "nist_800_53": ["AC-3 - Access Enforcement", "AC-6 - Least Privilege", "CM-7 - Least Functionality"],
+        "nsa_cisa": ["Section 3 - Pod Security: Do not use run-level labels on user namespaces"],
+        "fedramp": ["AC-3 [Low, Moderate, High]", "AC-6 [Moderate, High]"],
+    },
+    "K8S-SEC-100": {
+        "cis_benchmark": ["5.1.1 - Ensure RBAC is in use"],
+        "nist_800_53": ["AC-6 - Least Privilege", "AC-6(9) - Log Use of Privileged Functions"],
+        "nsa_cisa": ["Section 2 - RBAC: Restrict namespace creation to administrators"],
+        "fedramp": ["AC-6 [Moderate, High]", "AC-6(9) [Moderate, High]"],
     },
     "K8S-SEC-059": {
         "cis_benchmark": ["5.2.13 - Minimize the admission of containers with added capabilities"],
