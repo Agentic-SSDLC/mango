@@ -96,3 +96,61 @@ class TestParseLocation:
     def test_invalid_format(self):
         result = parse_finding_location("not a finding")
         assert result is None
+
+
+class TestClassifyNewRules:
+    """Ensure newer SARIF rules (084+) are classified correctly."""
+
+    def test_cross_tenant_resource_access(self):
+        assert classify_finding("Cross-tenant resource access isolation failure") == "K8S-SEC-084"
+
+    def test_tenant_network_reach(self):
+        assert classify_finding("Tenant network reach to target services") == "K8S-SEC-085"
+
+    def test_tenant_api_access(self):
+        assert classify_finding("Tenant API access to target namespace") == "K8S-SEC-086"
+
+    def test_webhook_cross_tenant_scope(self):
+        assert classify_finding("Webhook has cluster-wide tenant scope") == "K8S-SEC-087"
+
+    def test_missing_resource_quota(self):
+        assert classify_finding("No ResourceQuota configured") == "K8S-SEC-088"
+
+    def test_missing_limit_range(self):
+        assert classify_finding("No LimitRange configured") == "K8S-SEC-089"
+
+    def test_no_node_scheduling_isolation(self):
+        assert classify_finding("No node scheduling isolation constraints") == "K8S-SEC-090"
+
+    def test_cross_namespace_crd_reference(self):
+        assert classify_finding("Cross-namespace CRD reference to other tenant") == "K8S-SEC-091"
+
+    def test_ingress_annotation_interference(self):
+        assert classify_finding("Ingress annotation interference via snippet") == "K8S-SEC-092"
+
+    def test_missing_default_deny_tenant(self):
+        assert classify_finding("No default-deny for tenant namespace") == "K8S-SEC-093"
+
+    def test_cross_tenant_network_allowed(self):
+        assert classify_finding("Cross-tenant network traffic allowed by policy") == "K8S-SEC-094"
+
+    def test_kernel_cve(self):
+        assert classify_finding("Kernel vulnerable to container escape CVE") == "K8S-SEC-095"
+
+    def test_mtls_permissive(self):
+        assert classify_finding("PeerAuthentication mTLS PERMISSIVE mode") == "K8S-SEC-096"
+
+    def test_authz_policy_allow(self):
+        assert classify_finding("AuthorizationPolicy ALLOW with no rules") == "K8S-SEC-097"
+
+    def test_sidecar_injection(self):
+        assert classify_finding("Sidecar injection disabled missing istio-proxy") == "K8S-SEC-098"
+
+    def test_runlevel_bypass(self):
+        assert classify_finding("openshift.io/run-level=0 set on namespace") == "K8S-SEC-099"
+
+    def test_runlevel_escalation(self):
+        assert classify_finding("SA can create namespaces run-level escalation") == "K8S-SEC-100"
+
+    def test_unknown_still_catches(self):
+        assert classify_finding("some completely unknown finding text") == "K8S-SEC-999"

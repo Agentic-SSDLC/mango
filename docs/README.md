@@ -50,6 +50,7 @@ mango is the only Kubernetes security tool built specifically for pentesters. It
 
 - [Usage Examples](USAGE_EXAMPLES.md) — common workflows, multi-session engagements, CI/CD pipelines, custom patterns
 - [Performance Optimization](PERFORMANCE_OPTIMIZATION.md) — smart defaults, namespace batching, parallel workers for large clusters
+- [Testing Strategy](TESTING.md) — test pyramid, mock cluster, adding tests for new features
 
 ## Quick Start
 
