@@ -80,7 +80,7 @@ Deploys an ephemeral pod inside the cluster and probes from the attacker's persp
 | Cross-namespace | Services in other namespaces reachable | K8S-SEC-024 |
 | TLS validation | Expired certs, weak ciphers on internal services | K8S-SEC-021 |
 | Plaintext | Internal services accepting unencrypted HTTP | K8S-SEC-025 |
-| Undeclared ports | Open ports not in container spec (nmap scan) | — |
+| Undeclared ports | Open ports not in container spec (nmap from recon pod, complements ss inside target) | — |
 
 **Container Privesc (exec into target pods):**
 
