@@ -150,6 +150,64 @@ Optional `--destructive` flag for staging clusters with explicit permission:
 - OIDC provider trust relationship validation
 - Requires AWS/Azure CLI access — implement when engagements provide it
 
+### File Capabilities Scanning (getcap)
+
+**Impact: MODERATE — container privesc coverage**
+
+Currently we decode effective capabilities from `/proc/self/status` (CapEff bitmask). `getcap -r /` finds binaries with **file-level capabilities** set (e.g., `cap_net_raw+ep` on a binary), which is a separate privesc vector. A binary with `cap_setuid+ep` can escalate to root regardless of the container's effective capability set.
+
+Source: ansible-openshift-initial-recon `get_pod_caps` role.
+
+### who-can Analysis
+
+**Impact: MODERATE — RBAC visibility from the other direction**
+
+Currently we test "can SA X do Y?" via `auth can-i`. The reverse question — "who can do Y in namespace Z?" — requires `oc who-can`. This shows ALL subjects (users, groups, SAs) with a permission, not just the ones we're scanning. Useful for identifying unexpected access paths.
+
+Key resources to check: `create pods`, `create pods/exec`, `get secrets`, `update configmaps`, `create namespaces`.
+
+Source: ansible-openshift-initial-recon `who_can` role.
+
+### Metrics Port Identification
+
+**Impact: LOW — information disclosure**
+
+After port scanning, probe each open port for `/metrics` endpoint. Prometheus metrics often expose internal application state, database connection counts, error rates, and sometimes credentials in metric labels. Currently we find open ports but don't classify what they serve.
+
+Source: ansible-openshift-initial-recon `run_full_tcp_scan` role.
+
+### ClusterOperator Discovery
+
+**Impact: LOW — built-in operator coverage**
+
+Currently we discover operators via OLM CSV. Built-in OpenShift operators (dns-operator, ingress-operator, etc.) are managed via ClusterOperator resources with `relatedObjects` that list their namespaces, CRDs, and configurations. Parsing these would extend coverage to platform operators without OLM subscriptions.
+
+Source: ansible-openshift-initial-recon `inspect_co_crd` role.
+
+### RBAC Boundary Testing via Test Users
+
+**Impact: LOW — requires cluster modification**
+
+Create HTPasswd test users with specific roles (view, edit, admin, cluster-admin, self-provisioner) and test what each can access. Proves RBAC boundaries by logging in as each role and running `auth can-i --list`. Requires modifying the cluster's OAuth configuration — destructive, should be under `--destructive` flag.
+
+Source: ansible-openshift-initial-recon `create_basic_users` role.
+
+### FlowSchema / API Priority Abuse
+
+**Impact: LOW — niche, availability-only impact**
+
+Check if SAs can create/modify FlowSchemas (`flowschemas.flowcontrol.apiserver.k8s.io`). A malicious FlowSchema can starve legitimate API requests by assigning platform-critical operations (controller reconciliation, kubelet heartbeats) to low-priority queues, or prioritize attacker API calls during high load. Impact is availability (API DoS), not confidentiality or integrity. Requires cluster-scoped permissions that typically imply significant existing access.
+
+Source: ansible-openshift-initial-recon `inspect_co_crd` role inspects FlowSchemas via ClusterOperator relatedObjects.
+
+### Enhanced nmap Service Detection
+
+**Impact: LOW — nice-to-have for deeper port analysis**
+
+Currently our recon pod nmap scan uses `-sT --open -T4` (TCP connect, fast). The ansible repo uses `-Pn -sC -sV -p- --traceroute` which adds service version detection (`-sV`) and default NSE scripts (`-sC`). This identifies specific service versions (e.g., "Apache httpd 2.4.57" vs just "open port 8080"), runs basic vulnerability checks via NSE scripts, and traces network paths. Trade-off is significantly slower scans. Could be an option on the existing `--port-scan` flag (e.g., `--port-scan detailed`).
+
+Source: ansible-openshift-initial-recon `run_full_tcp_scan` role.
+
 ---
 
 ## Lower Priority
