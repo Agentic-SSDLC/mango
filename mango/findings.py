@@ -591,6 +591,24 @@ FINDING_DETAILS = {
         "attack": "1. Compromise a pod via application vulnerability\n2. Identify kernel version via uname -r\n3. Exploit known container escape CVE (Dirty Pipe, nf_tables UAF, OverlayFS, etc.)\n4. Gain root access on the underlying node\n5. Access all pods on the node, read secrets from kubelet, pivot to other nodes",
         "remediation": "Update the node's kernel to a version that patches the identified CVEs. On managed platforms (ROSA/ARO), ensure the cluster is running the latest supported version. On self-managed clusters, apply kernel patches and reboot nodes.",
     },
+    "K8S-SEC-096": {
+        "title": "Weak Mesh mTLS Enforcement",
+        "description": "Service mesh PeerAuthentication is set to PERMISSIVE or DISABLE. Pods accept plaintext connections alongside or instead of mTLS, allowing traffic interception and spoofing.",
+        "attack": "1. Compromise a pod or gain network position inside the cluster\n2. Send plaintext requests to mesh services (PERMISSIVE accepts both)\n3. Intercept unencrypted traffic between services\n4. Spoof service identity without valid mTLS certificate",
+        "remediation": "Set PeerAuthentication to STRICT mode:\n```yaml\napiVersion: security.istio.io/v1beta1\nkind: PeerAuthentication\nmetadata:\n  name: default\n  namespace: istio-system\nspec:\n  mtls:\n    mode: STRICT\n```",
+    },
+    "K8S-SEC-097": {
+        "title": "Overly Permissive Authorization Policy",
+        "description": "An AuthorizationPolicy allows traffic from any source or with no restrictions. This bypasses the intended access controls of the service mesh.",
+        "attack": "1. Compromise any pod in the mesh\n2. Send requests to the target service — authorization policy allows all sources\n3. Access APIs and data that should be restricted to specific services\n4. Lateral movement across the mesh without identity verification",
+        "remediation": "Add explicit source restrictions to AuthorizationPolicy rules. Specify source principals, namespaces, or IP blocks in the 'from' field.",
+    },
+    "K8S-SEC-098": {
+        "title": "Missing Sidecar Injection",
+        "description": "A pod in a mesh-enabled namespace is missing the istio-proxy sidecar container. This pod bypasses all mesh security policies including mTLS enforcement and authorization policies.",
+        "attack": "1. Identify pods without sidecar in mesh-enabled namespaces\n2. Traffic to/from these pods is not encrypted or authenticated\n3. Mesh authorization policies do not apply — any pod can reach it\n4. Attacker uses sidecar-less pod as pivot point to bypass mesh controls",
+        "remediation": "Remove the sidecar.istio.io/inject: 'false' annotation, or ensure the pod template includes the istio-proxy sidecar. Restart the pod to trigger injection.",
+    },
     "K8S-SEC-999": {
         "title": "Unclassified Finding",
         "description": "This finding does not match a known rule pattern. Review the finding message for details.",
