@@ -19,6 +19,7 @@ def scan_control_plane(namespace=None, all_namespaces=False):
     _check_ingress_controller(findings)
     _check_proxy_config(findings)
     _check_node_isolation(findings, namespace, all_namespaces)
+    _check_runlevel_bypass(findings, namespace, all_namespaces)
 
     total = sum(len(v) for v in findings.values())
     summary = "--- CONTROL PLANE SCAN ---\n"
@@ -206,3 +207,66 @@ def _check_node_isolation(findings, namespace, all_namespaces):
                         f"-- can be scheduled anywhere including control plane [K8S-SEC-082]"
                     )
                     break
+
+
+RUNLEVEL_SYSTEM_NAMESPACES = {
+    "default", "kube-system", "kube-public",
+    "openshift", "openshift-infra", "openshift-node",
+}
+
+
+def _check_runlevel_bypass(findings, namespace, all_namespaces):
+    namespaces = get_json("namespaces")
+    if not namespaces:
+        return
+
+    for ns_obj in namespaces:
+        ns_name = ns_obj.get("metadata", {}).get("name", "")
+        labels = ns_obj.get("metadata", {}).get("labels", {})
+        run_level = labels.get("openshift.io/run-level")
+
+        if run_level is None:
+            continue
+        if run_level not in ("0", "1"):
+            continue
+
+        if ns_name in RUNLEVEL_SYSTEM_NAMESPACES or ns_name.startswith("openshift-"):
+            findings["INFO"].append(
+                f"ℹ️  {ns_name}: openshift.io/run-level={run_level} "
+                f"-- all admission bypassed (SCC, ImagePolicy, ResourceQuota). "
+                f"Expected for platform components [K8S-SEC-099]"
+            )
+            continue
+
+        findings["CRITICAL"].append(
+            f"🚨 {ns_name}: openshift.io/run-level={run_level} set on non-system namespace "
+            f"-- ALL admission bypassed (SCC, ImagePolicy, ResourceQuota, SCCExecRestrictions). "
+            f"Pods in this namespace run with no security restrictions [K8S-SEC-099]"
+        )
+
+    ns_list = []
+    if all_namespaces:
+        ns_list = [ns.get("metadata", {}).get("name", "") for ns in namespaces]
+    else:
+        ns_list = [namespace or "default"]
+
+    for ns in ns_list:
+        sas = get_json("serviceaccounts", namespace=ns)
+        for sa_obj in sas:
+            sa_name = sa_obj.get("metadata", {}).get("name", "")
+            if sa_name == "default":
+                continue
+
+            can_create_ns = auth_can_i("create", "namespaces", sa_namespace=ns, sa_name=sa_name)
+            can_label_ns = auth_can_i("update", "namespaces", sa_namespace=ns, sa_name=sa_name)
+
+            if can_create_ns:
+                findings["CRITICAL"].append(
+                    f"🚨 {ns}/{sa_name}: SA can create namespaces "
+                    f"-- can set openshift.io/run-level to bypass all admission controls [K8S-SEC-100]"
+                )
+            elif can_label_ns:
+                findings["IMPORTANT"].append(
+                    f"⚠️  {ns}/{sa_name}: SA can update namespaces "
+                    f"-- can add openshift.io/run-level label to bypass admission controls [K8S-SEC-100]"
+                )
