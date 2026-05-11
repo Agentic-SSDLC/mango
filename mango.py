@@ -53,6 +53,7 @@ from mango.scanners.rbac import (
 )
 from mango.scanners.recon import format_recon_report, gather_recon_data
 from mango.scanners.resources import get_cluster_resources, get_namespaced_resources, sanitize_data
+from mango.scanners.service_mesh import scan_service_mesh
 from mango.security import DEFAULT_LOG_PATTERNS
 
 SEVERITY_RANK = {"LOW": 0, "MODERATE": 1, "IMPORTANT": 2, "CRITICAL": 3}
@@ -492,6 +493,7 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
         if "network" in args._enabled_checks:
             extras.append(scan_dns_interception(namespace=ns, operator_info=operator_info)[1])
             extras.append(scan_external_connections(namespace=ns, operator_info=operator_info)[1])
+            extras.append(scan_service_mesh(namespace=ns)[1])
         for extra in extras:
             for sev in all_pod_findings:
                 all_pod_findings[sev].extend(extra.get(sev, []))
@@ -1265,6 +1267,7 @@ def scan_namespace_batched(args, api_key, model, scan_metadata=None):
             if "network" in args._enabled_checks:
                 extras.append(scan_dns_interception(namespace=ns)[1])
                 extras.append(scan_external_connections(namespace=ns)[1])
+                extras.append(scan_service_mesh(namespace=ns)[1])
             for extra_findings in extras:
                 for severity in all_pod_findings:
                     all_pod_findings[severity].extend(extra_findings.get(severity, []))
@@ -1756,6 +1759,7 @@ def _run_scan_dispatch(args, api_key, config, model, scan_metadata):
     if "network" in args._enabled_checks:
         _merge_findings(*scan_dns_interception(namespace=ns_arg, all_namespaces=ns_all))
         _merge_findings(*scan_external_connections(namespace=ns_arg, all_namespaces=ns_all))
+        _merge_findings(*scan_service_mesh(namespace=ns_arg, all_namespaces=ns_all))
 
     if getattr(args, "external_surface", False) or args.all_namespaces:
         from mango.scanners.external_surface import scan_external_surface

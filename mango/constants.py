@@ -100,4 +100,7 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-093": "MissingDefaultDenyPerTenant",
     "K8S-SEC-094": "CrossTenantNetworkAllowed",
     "K8S-SEC-095": "KernelContainerEscapeCVE",
+    "K8S-SEC-096": "WeakMeshMTLS",
+    "K8S-SEC-097": "OverlyPermissiveAuthzPolicy",
+    "K8S-SEC-098": "MissingSidecarInjection",
 }

@@ -131,6 +131,12 @@ def classify_finding(message):
         return "K8S-SEC-094"
     elif "KERNEL" in msg_upper and ("CVE" in msg_upper or "CONTAINER ESCAPE" in msg_upper):
         return "K8S-SEC-095"
+    elif "PEERAUTHENTICATION" in msg_upper and ("MTLS" in msg_upper or "PERMISSIVE" in msg_upper or "DISABLE" in msg_upper):
+        return "K8S-SEC-096"
+    elif "AUTHORIZATIONPOLICY" in msg_upper and ("ALLOW" in msg_upper or "EMPTY" in msg_upper):
+        return "K8S-SEC-097"
+    elif "SIDECAR" in msg_upper and ("INJECTION" in msg_upper or "ISTIO-PROXY" in msg_upper or "MISSING" in msg_upper):
+        return "K8S-SEC-098"
     return "K8S-SEC-999"
 
 
@@ -212,4 +218,7 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-093": "MissingDefaultDenyPerTenant",
     "K8S-SEC-094": "CrossTenantNetworkAllowed",
     "K8S-SEC-095": "KernelContainerEscapeCVE",
+    "K8S-SEC-096": "WeakMeshMTLS",
+    "K8S-SEC-097": "OverlyPermissiveAuthzPolicy",
+    "K8S-SEC-098": "MissingSidecarInjection",
 }

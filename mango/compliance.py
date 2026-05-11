@@ -168,6 +168,21 @@ _EXTRA_FRAMEWORKS = {
         "hipaa": ["164.312(a)(1) - Access Control"],
         "soc2": ["CC6.1 - Logical Access"],
     },
+    "K8S-SEC-096": {
+        "pci_dss": ["4.1 - Strong cryptography for transmission"],
+        "hipaa": ["164.312(e)(1) - Transmission Security"],
+        "soc2": ["CC6.6 - System Boundaries"],
+    },
+    "K8S-SEC-097": {
+        "pci_dss": ["7.1 - Restrict access by business need"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-098": {
+        "pci_dss": ["4.1 - Strong cryptography for transmission", "1.2 - Network segmentation controls"],
+        "hipaa": ["164.312(e)(1) - Transmission Security"],
+        "soc2": ["CC6.6 - System Boundaries"],
+    },
 }
 
 COMPLIANCE_MAP = {
@@ -860,6 +875,24 @@ COMPLIANCE_MAP = {
         "nist_800_53": ["SI-2 - Flaw Remediation", "RA-5 - Vulnerability Monitoring and Scanning"],
         "nsa_cisa": ["Section 3 - Pod Security: Keep kernel and container runtime updated"],
         "fedramp": ["SI-2 [Low, Moderate, High]", "RA-5 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-096": {
+        "cis_benchmark": [],
+        "nist_800_53": ["SC-8 - Transmission Confidentiality and Integrity", "SC-23 - Session Authenticity"],
+        "nsa_cisa": ["Section 6 - Network Separation: Enforce mTLS between services"],
+        "fedramp": ["SC-8 [Moderate, High]"],
+    },
+    "K8S-SEC-097": {
+        "cis_benchmark": [],
+        "nist_800_53": ["AC-3 - Access Enforcement", "AC-4 - Information Flow Enforcement"],
+        "nsa_cisa": ["Section 2 - RBAC: Restrict service-to-service access"],
+        "fedramp": ["AC-3 [Low, Moderate, High]", "AC-4 [Moderate, High]"],
+    },
+    "K8S-SEC-098": {
+        "cis_benchmark": [],
+        "nist_800_53": ["SC-8 - Transmission Confidentiality and Integrity", "AC-3 - Access Enforcement"],
+        "nsa_cisa": ["Section 6 - Network Separation: Ensure sidecar injection for mesh policies"],
+        "fedramp": ["SC-8 [Moderate, High]", "AC-3 [Low, Moderate, High]"],
     },
     "K8S-SEC-059": {
         "cis_benchmark": ["5.2.13 - Minimize the admission of containers with added capabilities"],
