@@ -152,5 +152,8 @@ class TestClassifyNewRules:
     def test_runlevel_escalation(self):
         assert classify_finding("SA can create namespaces run-level escalation") == "K8S-SEC-100"
 
+    def test_file_capabilities(self):
+        assert classify_finding("File capabilities enabling privesc") == "K8S-SEC-101"
+
     def test_unknown_still_catches(self):
         assert classify_finding("some completely unknown finding text") == "K8S-SEC-999"

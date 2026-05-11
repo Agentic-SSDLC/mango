@@ -113,6 +113,8 @@ def _mock_check_output(cmd, **kwargs):
             return b"/usr/bin/passwd\n/usr/bin/su\n/usr/bin/find\n/usr/bin/vim\n"
         if "CapEff" in cmd_str:
             return b"00000000a80435fb\n"
+        if "getcap" in cmd_str:
+            return b"/usr/bin/python3.11 cap_setuid+ep\n/usr/bin/ping cap_net_raw+ep\n"
         if "WRITABLE:" in cmd_str:
             return b""
         if "docker.sock" in cmd_str or "crio.sock" in cmd_str:

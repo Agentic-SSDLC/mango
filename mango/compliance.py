@@ -193,6 +193,11 @@ _EXTRA_FRAMEWORKS = {
         "hipaa": ["164.312(a)(1) - Access Control"],
         "soc2": ["CC6.1 - Logical Access", "CC6.3 - Role-Based Access"],
     },
+    "K8S-SEC-101": {
+        "pci_dss": ["2.2.1 - Secure configuration standards"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
 }
 
 COMPLIANCE_MAP = {
@@ -915,6 +920,12 @@ COMPLIANCE_MAP = {
         "nist_800_53": ["AC-6 - Least Privilege", "AC-6(9) - Log Use of Privileged Functions"],
         "nsa_cisa": ["Section 2 - RBAC: Restrict namespace creation to administrators"],
         "fedramp": ["AC-6 [Moderate, High]", "AC-6(9) [Moderate, High]"],
+    },
+    "K8S-SEC-101": {
+        "cis_benchmark": ["5.2.13 - Minimize the admission of containers with added capabilities"],
+        "nist_800_53": ["AC-6 - Least Privilege", "CM-7 - Least Functionality"],
+        "nsa_cisa": ["Section 3 - Pod Security: Remove file capabilities from container images"],
+        "fedramp": ["AC-6 [Moderate, High]", "CM-7 [Moderate, High]"],
     },
     "K8S-SEC-059": {
         "cis_benchmark": ["5.2.13 - Minimize the admission of containers with added capabilities"],
