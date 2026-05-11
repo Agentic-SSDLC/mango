@@ -1,4 +1,6 @@
-# mango
+<p align="center">
+  <img src="logo_by_gemini.png" alt="mango — OpenShift Penetration Testing Tool" width="600">
+</p>
 
 AI-powered penetration testing platform for OpenShift/Kubernetes operators. Autonomous scanning, operator exploitation testing, container privilege escalation detection, persistence analysis, and PTES-aligned reporting. Works with Claude (MCP plugin) or Gemini (API), on ROSA, ARO, or any Kubernetes cluster.
 

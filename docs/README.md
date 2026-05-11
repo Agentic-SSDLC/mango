@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../logo_by_gemini.png" alt="mango — OpenShift Penetration Testing Tool" width="500">
+</p>
+
 # mango Documentation
 
 **AI-powered penetration testing for OpenShift/Kubernetes operators.**
