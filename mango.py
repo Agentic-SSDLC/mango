@@ -743,13 +743,28 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
             hypotheses_text=hypotheses_text,
         )
 
+        structured_report = format_markdown_report(
+            scan_metadata=scan_metadata,
+            pod_security_findings=all_pod_findings,
+            log_summary=log_summary or "",
+            operator_info=operator_info,
+            target_brief_recon=combined_recon if target_brief_text else None,
+            namespace_info=namespace_info,
+            full_output=args.full_output,
+            verified_findings=verified,
+            attack_paths=paths,
+            exploit_results=exploit_results,
+            hypotheses=hypotheses,
+            persistence_results=persistence_results,
+            remediation_results=remediation_results,
+            external_surface=external_surface_data,
+        )
+
         if args.output:
             try:
-                scan_metadata["scan_end"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
                 with open(args.output, "w") as f:
-                    f.write(format_metadata_header(scan_metadata) + "\n")
-                    f.write(format_operator_report(operator_info, full_output=args.full_output, markdown=True))
-                    f.write("\n\n")
+                    f.write(structured_report)
+                    f.write("\n\n---\n\n## AI Analysis\n\n")
                     f.write(full_report)
                 print(f"✅ Report saved to: {args.output}")
             except OSError as e:

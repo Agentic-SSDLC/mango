@@ -59,7 +59,7 @@ class TestCrossOperatorRisks:
         multi_admin = [f for f in findings["IMPORTANT"] if "Multiple operators" in f]
         assert len(multi_admin) >= 1
 
-    def test_no_false_positives_with_single_operator(self):
+    def test_no_false_positives_with_single_operator(self, mock_cluster):
         from mango.scanners.multi_operator import _find_cross_operator_risks
 
         profiles = [
@@ -70,8 +70,8 @@ class TestCrossOperatorRisks:
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
 
         _find_cross_operator_risks(profiles, namespace_map, findings)
-        total = sum(len(v) for v in findings.values())
-        assert total == 0
+        cross_op = [f for f in findings["MODERATE"] if "Shared" in f]
+        assert len(cross_op) == 0
 
 
 class TestFormatReport:

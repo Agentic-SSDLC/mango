@@ -2,8 +2,8 @@
   "metadata": {
     "scanner": "mango",
     "scanner_version": "1.5.0",
-    "scan_start": "2026-05-11T16:04:13Z",
-    "scan_end": "2026-05-11T16:07:04Z",
+    "scan_start": "2026-05-11T16:23:26Z",
+    "scan_end": "2026-05-11T16:27:43Z",
     "args": "--operator vuln-operator --full -o examples/sample-reports/02-ai-full-assessment --format all",
     "k8s_version": "1.32",
     "platform": "OpenShift (ROSA)",
@@ -15,25 +15,25 @@
       "vuln-operator",
       "vuln-workloads"
     ],
-    "total_findings": 286,
+    "total_findings": 291,
     "findings_by_severity": {
-      "CRITICAL": 55,
-      "IMPORTANT": 132,
+      "CRITICAL": 56,
+      "IMPORTANT": 134,
       "MODERATE": 34,
       "LOW": 28,
-      "INFO": 37
+      "INFO": 39
     },
     "namespaces_scanned": 2
   },
   "namespace": "Operator: vuln-operator",
   "summary": {
-    "total": 288,
+    "total": 293,
     "by_severity": {
-      "CRITICAL": 57,
-      "IMPORTANT": 132,
+      "CRITICAL": 58,
+      "IMPORTANT": 134,
       "MODERATE": 34,
       "LOW": 28,
-      "INFO": 37
+      "INFO": 39
     }
   },
   "findings": [
@@ -880,7 +880,7 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "recon-33950",
+      "pod": "recon-36518",
       "message": "Recon pod SA can CREATE VulnApp CRs -- Direct escalation to operator SA (vuln-operator-sa)",
       "exploitability": {
         "perspectives": [
@@ -898,7 +898,7 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "recon-33950",
+      "pod": "recon-36518",
       "message": "Recon pod SA can modify Secrets in operator namespace -- Credential injection risk",
       "exploitability": {
         "perspectives": [
@@ -916,7 +916,7 @@
       "rule_id": "K8S-SEC-030",
       "check_type": "OverpermissionedServiceAccount",
       "namespace": "vuln-operator",
-      "pod": "recon-33950",
+      "pod": "recon-36518",
       "message": "Recon pod SA can exec into pods in operator namespace 'vuln-operator' -- Direct path to operator SA token theft",
       "compliance": {
         "cis_benchmark": [
@@ -978,7 +978,48 @@
       "rule_id": "K8S-SEC-095",
       "check_type": "KernelContainerEscapeCVE",
       "namespace": "vuln-operator",
-      "pod": "recon-33950",
+      "pod": "recon-36518",
+      "message": "Kernel 5.14.0-570.112.1.el9_6.x86_64 vulnerable to 6 container escape CVE(s) \u2014 CVE-2022-0847 (Dirty Pipe, CVSS 7.8) [K8S-SEC-095]",
+      "compliance": {
+        "cis_benchmark": [],
+        "nist_800_53": [
+          "SI-2 - Flaw Remediation",
+          "RA-5 - Vulnerability Monitoring and Scanning"
+        ],
+        "nsa_cisa": [
+          "Section 3 - Pod Security: Keep kernel and container runtime updated"
+        ],
+        "fedramp": [
+          "SI-2 [Low, Moderate, High]",
+          "RA-5 [Low, Moderate, High]"
+        ],
+        "pci_dss": [
+          "2.2.1 - Secure configuration standards"
+        ],
+        "hipaa": [
+          "164.312(a)(1) - Access Control"
+        ],
+        "soc2": [
+          "CC6.1 - Logical Access"
+        ]
+      },
+      "exploitability": {
+        "perspectives": [
+          "compromised_pod"
+        ],
+        "prerequisite": "pod_compromise",
+        "exploit_position": "Requires code execution inside a pod running on the vulnerable kernel",
+        "pentester_note": "Kernel escape CVEs are the highest-value privesc vector. Check if the CVE requires capabilities (CAP_SYS_ADMIN) or unprivileged user namespaces. Combine with any pod compromise vector."
+      },
+      "verification_status": "POTENTIAL",
+      "verification_evidence": "Config-based finding, no runtime verification available"
+    },
+    {
+      "severity": "CRITICAL",
+      "rule_id": "K8S-SEC-095",
+      "check_type": "KernelContainerEscapeCVE",
+      "namespace": "vuln-operator",
+      "pod": "recon-58509",
       "message": "Kernel 5.14.0-570.112.1.el9_6.x86_64 vulnerable to 6 container escape CVE(s) \u2014 CVE-2022-0847 (Dirty Pipe, CVSS 7.8) [K8S-SEC-095]",
       "compliance": {
         "cis_benchmark": [],
@@ -1178,7 +1219,7 @@
       "check_type": "Unknown",
       "namespace": "vuln-operator",
       "pod": "vuln-operator-5478d59848-j8lj2",
-      "message": "313 host processes visible -- hostPID confirmed at runtime",
+      "message": "316 host processes visible -- hostPID confirmed at runtime",
       "exploitability": {
         "perspectives": [
           "compromised_pod"
@@ -5197,7 +5238,7 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "recon-33950",
+      "pod": "recon-36518",
       "message": "Recon pod SA can modify ConfigMaps in operator namespace -- Config injection risk",
       "exploitability": {
         "perspectives": [
@@ -5215,7 +5256,7 @@
       "rule_id": "K8S-SEC-061",
       "check_type": "DangerousEffectiveCapabilities",
       "namespace": "vuln-operator",
-      "pod": "recon-33950",
+      "pod": "recon-36518",
       "message": "Dangerous effective capabilities: CAP_CHOWN, CAP_DAC_OVERRIDE, CAP_FOWNER, CAP_KILL, CAP_SETGID, CAP_SETUID, CAP_NET_BIND_SERVICE [K8S-SEC-061]",
       "compliance": {
         "cis_benchmark": [
@@ -5272,7 +5313,82 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "recon-33950",
+      "pod": "recon-36518",
+      "message": "Seccomp disabled (mode 0) -- all syscalls available for escape",
+      "exploitability": {
+        "perspectives": [
+          "compromised_pod"
+        ],
+        "prerequisite": "none",
+        "exploit_position": "Review the specific finding for exploitability details",
+        "pentester_note": "Unclassified finding. Read the finding message for context."
+      },
+      "verification_status": "POTENTIAL",
+      "verification_evidence": "Config-based finding, no runtime verification available"
+    },
+    {
+      "severity": "IMPORTANT",
+      "rule_id": "K8S-SEC-061",
+      "check_type": "DangerousEffectiveCapabilities",
+      "namespace": "vuln-operator",
+      "pod": "recon-58509",
+      "message": "Dangerous effective capabilities: CAP_CHOWN, CAP_DAC_OVERRIDE, CAP_FOWNER, CAP_KILL, CAP_SETGID, CAP_SETUID, CAP_NET_BIND_SERVICE [K8S-SEC-061]",
+      "compliance": {
+        "cis_benchmark": [
+          "5.2.8 - Minimize the admission of containers with added capabilities"
+        ],
+        "nist_800_53": [
+          "AC-6 - Least Privilege",
+          "SC-39 - Process Isolation"
+        ],
+        "nsa_cisa": [
+          "Section 3 - Pod Security: Drop all capabilities and add only those required"
+        ],
+        "fedramp": [
+          "AC-6 [Moderate, High]",
+          "SC-39 [Moderate, High]"
+        ],
+        "pci_dss": [
+          "2.2.1 - Secure configuration standards"
+        ],
+        "hipaa": [
+          "164.312(a)(1) - Access Control"
+        ],
+        "soc2": [
+          "CC6.1 - Logical Access"
+        ]
+      },
+      "compliance_details": [
+        {
+          "framework": "NIST 800-53",
+          "title": "Least Privilege",
+          "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+          "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+        },
+        {
+          "framework": "NIST 800-53",
+          "title": "Process Isolation",
+          "description": "Maintain a separate execution domain for each executing system process.",
+          "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/"
+        }
+      ],
+      "exploitability": {
+        "perspectives": [
+          "compromised_pod"
+        ],
+        "prerequisite": "pod_compromise",
+        "exploit_position": "Requires code execution inside the pod with dangerous capabilities",
+        "pentester_note": "CAP_SYS_ADMIN enables cgroup escape, CAP_SYS_PTRACE enables process injection, CAP_NET_ADMIN enables traffic interception."
+      },
+      "verification_status": "CONFIRMED",
+      "verification_evidence": "Verified by active recon probe"
+    },
+    {
+      "severity": "IMPORTANT",
+      "rule_id": "K8S-SEC-999",
+      "check_type": "Unknown",
+      "namespace": "vuln-operator",
+      "pod": "recon-58509",
       "message": "Seccomp disabled (mode 0) -- all syscalls available for escape",
       "exploitability": {
         "perspectives": [
@@ -5345,7 +5461,7 @@
       "check_type": "Unknown",
       "namespace": "vuln-operator",
       "pod": "vuln-operator-5478d59848-j8lj2",
-      "message": "210 TCP connections visible -- hostNetwork likely active",
+      "message": "344 TCP connections visible -- hostNetwork likely active",
       "exploitability": {
         "perspectives": [
           "compromised_pod"
@@ -10508,7 +10624,7 @@
       "rule_id": "K8S-SEC-027",
       "check_type": "UnrestrictedEgress",
       "namespace": "vuln-operator",
-      "pod": "recon-33950",
+      "pod": "recon-36518",
       "message": "Unrestricted egress - Pod can reach internet (IP: 34.196.240.194)",
       "compliance": {
         "cis_benchmark": [],
@@ -13309,7 +13425,7 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "recon-33950",
+      "pod": "recon-36518",
       "message": "SA token mounted (JWT format)",
       "exploitability": {
         "perspectives": [
@@ -13327,7 +13443,43 @@
       "rule_id": "K8S-SEC-999",
       "check_type": "Unknown",
       "namespace": "vuln-operator",
-      "pod": "recon-33950",
+      "pod": "recon-36518",
+      "message": "SELinux context: system_u:system_r:container_t:s0:c4,c29",
+      "exploitability": {
+        "perspectives": [
+          "compromised_pod"
+        ],
+        "prerequisite": "none",
+        "exploit_position": "Review the specific finding for exploitability details",
+        "pentester_note": "Unclassified finding. Read the finding message for context."
+      },
+      "verification_status": "POTENTIAL",
+      "verification_evidence": "Config-based finding, no runtime verification available"
+    },
+    {
+      "severity": "INFO",
+      "rule_id": "K8S-SEC-999",
+      "check_type": "Unknown",
+      "namespace": "vuln-operator",
+      "pod": "recon-58509",
+      "message": "SA token mounted (JWT format)",
+      "exploitability": {
+        "perspectives": [
+          "compromised_pod"
+        ],
+        "prerequisite": "none",
+        "exploit_position": "Review the specific finding for exploitability details",
+        "pentester_note": "Unclassified finding. Read the finding message for context."
+      },
+      "verification_status": "POTENTIAL",
+      "verification_evidence": "Config-based finding, no runtime verification available"
+    },
+    {
+      "severity": "INFO",
+      "rule_id": "K8S-SEC-999",
+      "check_type": "Unknown",
+      "namespace": "vuln-operator",
+      "pod": "recon-58509",
       "message": "SELinux context: system_u:system_r:container_t:s0:c4,c29",
       "exploitability": {
         "perspectives": [
@@ -13557,9 +13709,9 @@
     }
   ],
   "verification_summary": {
-    "confirmed": 13,
-    "potential": 275,
-    "total": 288
+    "confirmed": 14,
+    "potential": 279,
+    "total": 293
   },
   "attack_paths": [
     {
@@ -13590,7 +13742,7 @@
         {
           "step": 4,
           "action": "Escape container: read host credentials, install persistence, pivot to other nodes",
-          "finding_index": 22,
+          "finding_index": 23,
           "rule_id": "K8S-SEC-001"
         }
       ],
@@ -13598,7 +13750,7 @@
         2,
         6,
         7,
-        22
+        23
       ]
     },
     {
@@ -13704,13 +13856,13 @@
         {
           "step": 1,
           "action": "Compromise operator pod or its service account token",
-          "finding_index": 184,
+          "finding_index": 187,
           "rule_id": "K8S-SEC-016"
         },
         {
           "step": 2,
           "action": "Use RBAC manipulation permissions to create new ClusterRoleBindings",
-          "finding_index": 185,
+          "finding_index": 188,
           "rule_id": "K8S-SEC-016"
         },
         {
@@ -13723,15 +13875,15 @@
         }
       ],
       "findings_involved": [
-        184,
-        185
+        187,
+        188
       ]
     },
     {
       "id": "AP-004",
       "risk_score": "CRITICAL",
       "title": "Secret Exfiltration via SA Permissions + Egress",
-      "entry_point": "vuln-operator/recon-33950",
+      "entry_point": "vuln-operator/recon-36518",
       "impact": "Cluster secrets exfiltrated to external attacker-controlled server",
       "steps": [
         {
@@ -13743,7 +13895,7 @@
         {
           "step": 2,
           "action": "Use SA token to list/read secrets cluster-wide",
-          "finding_index": 209,
+          "finding_index": 212,
           "rule_id": "K8S-SEC-027"
         },
         {
@@ -13753,7 +13905,7 @@
       ],
       "findings_involved": [
         17,
-        209
+        212
       ]
     },
     {
@@ -13778,10 +13930,10 @@
       ],
       "findings_involved": [
         17,
-        50,
         51,
-        55,
-        76
+        52,
+        56,
+        77
       ]
     },
     {
@@ -13805,8 +13957,8 @@
         }
       ],
       "findings_involved": [
-        55,
-        191
+        56,
+        194
       ]
     }
   ]

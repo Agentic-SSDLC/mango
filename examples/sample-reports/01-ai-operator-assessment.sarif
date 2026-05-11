@@ -2127,8 +2127,8 @@
             {
               "logicalLocations": [
                 {
-                  "name": "vuln-operator/recon-54789",
-                  "fullyQualifiedName": "vuln-operator/recon-54789",
+                  "name": "vuln-operator/recon-58509",
+                  "fullyQualifiedName": "vuln-operator/recon-58509",
                   "kind": "resource"
                 }
               ]
@@ -2136,7 +2136,7 @@
           ],
           "properties": {
             "namespace": "vuln-operator",
-            "pod": "recon-54789",
+            "pod": "recon-58509",
             "severity": "CRITICAL"
           }
         },
@@ -2150,8 +2150,8 @@
             {
               "logicalLocations": [
                 {
-                  "name": "vuln-operator/recon-54789",
-                  "fullyQualifiedName": "vuln-operator/recon-54789",
+                  "name": "vuln-operator/recon-58509",
+                  "fullyQualifiedName": "vuln-operator/recon-58509",
                   "kind": "resource"
                 }
               ]
@@ -2159,7 +2159,7 @@
           ],
           "properties": {
             "namespace": "vuln-operator",
-            "pod": "recon-54789",
+            "pod": "recon-58509",
             "severity": "CRITICAL"
           }
         },
@@ -2173,8 +2173,8 @@
             {
               "logicalLocations": [
                 {
-                  "name": "vuln-operator/recon-54789",
-                  "fullyQualifiedName": "vuln-operator/recon-54789",
+                  "name": "vuln-operator/recon-58509",
+                  "fullyQualifiedName": "vuln-operator/recon-58509",
                   "kind": "resource"
                 }
               ]
@@ -2182,7 +2182,7 @@
           ],
           "properties": {
             "namespace": "vuln-operator",
-            "pod": "recon-54789",
+            "pod": "recon-58509",
             "severity": "CRITICAL"
           }
         },
@@ -2196,8 +2196,8 @@
             {
               "logicalLocations": [
                 {
-                  "name": "vuln-operator/recon-54789",
-                  "fullyQualifiedName": "vuln-operator/recon-54789",
+                  "name": "vuln-operator/recon-36518",
+                  "fullyQualifiedName": "vuln-operator/recon-36518",
                   "kind": "resource"
                 }
               ]
@@ -2205,7 +2205,30 @@
           ],
           "properties": {
             "namespace": "vuln-operator",
-            "pod": "recon-54789",
+            "pod": "recon-36518",
+            "severity": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "K8S-SEC-095",
+          "level": "error",
+          "message": {
+            "text": "Kernel 5.14.0-570.112.1.el9_6.x86_64 vulnerable to 6 container escape CVE(s) \u2014 CVE-2022-0847 (Dirty Pipe, CVSS 7.8) [K8S-SEC-095]"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "vuln-operator/recon-58509",
+                  "fullyQualifiedName": "vuln-operator/recon-58509",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "namespace": "vuln-operator",
+            "pod": "recon-58509",
             "severity": "CRITICAL"
           }
         },
@@ -2305,7 +2328,7 @@
           "ruleId": "K8S-SEC-999",
           "level": "error",
           "message": {
-            "text": "314 host processes visible -- hostPID confirmed at runtime"
+            "text": "320 host processes visible -- hostPID confirmed at runtime"
           },
           "locations": [
             {
@@ -4458,8 +4481,8 @@
             {
               "logicalLocations": [
                 {
-                  "name": "vuln-operator/recon-54789",
-                  "fullyQualifiedName": "vuln-operator/recon-54789",
+                  "name": "vuln-operator/recon-58509",
+                  "fullyQualifiedName": "vuln-operator/recon-58509",
                   "kind": "resource"
                 }
               ]
@@ -4467,7 +4490,7 @@
           ],
           "properties": {
             "namespace": "vuln-operator",
-            "pod": "recon-54789",
+            "pod": "recon-58509",
             "severity": "IMPORTANT"
           }
         },
@@ -4481,8 +4504,8 @@
             {
               "logicalLocations": [
                 {
-                  "name": "vuln-operator/recon-54789",
-                  "fullyQualifiedName": "vuln-operator/recon-54789",
+                  "name": "vuln-operator/recon-36518",
+                  "fullyQualifiedName": "vuln-operator/recon-36518",
                   "kind": "resource"
                 }
               ]
@@ -4490,7 +4513,7 @@
           ],
           "properties": {
             "namespace": "vuln-operator",
-            "pod": "recon-54789",
+            "pod": "recon-36518",
             "severity": "IMPORTANT"
           }
         },
@@ -4504,8 +4527,8 @@
             {
               "logicalLocations": [
                 {
-                  "name": "vuln-operator/recon-54789",
-                  "fullyQualifiedName": "vuln-operator/recon-54789",
+                  "name": "vuln-operator/recon-36518",
+                  "fullyQualifiedName": "vuln-operator/recon-36518",
                   "kind": "resource"
                 }
               ]
@@ -4513,7 +4536,53 @@
           ],
           "properties": {
             "namespace": "vuln-operator",
-            "pod": "recon-54789",
+            "pod": "recon-36518",
+            "severity": "IMPORTANT"
+          }
+        },
+        {
+          "ruleId": "K8S-SEC-061",
+          "level": "error",
+          "message": {
+            "text": "Dangerous effective capabilities: CAP_CHOWN, CAP_DAC_OVERRIDE, CAP_FOWNER, CAP_KILL, CAP_SETGID, CAP_SETUID, CAP_NET_BIND_SERVICE [K8S-SEC-061]"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "vuln-operator/recon-58509",
+                  "fullyQualifiedName": "vuln-operator/recon-58509",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "namespace": "vuln-operator",
+            "pod": "recon-58509",
+            "severity": "IMPORTANT"
+          }
+        },
+        {
+          "ruleId": "K8S-SEC-999",
+          "level": "error",
+          "message": {
+            "text": "Seccomp disabled (mode 0) -- all syscalls available for escape"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "vuln-operator/recon-58509",
+                  "fullyQualifiedName": "vuln-operator/recon-58509",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "namespace": "vuln-operator",
+            "pod": "recon-58509",
             "severity": "IMPORTANT"
           }
         },
@@ -4590,7 +4659,7 @@
           "ruleId": "K8S-SEC-999",
           "level": "error",
           "message": {
-            "text": "219 TCP connections visible -- hostNetwork likely active"
+            "text": "332 TCP connections visible -- hostNetwork likely active"
           },
           "locations": [
             {
@@ -6605,8 +6674,8 @@
             {
               "logicalLocations": [
                 {
-                  "name": "vuln-operator/recon-54789",
-                  "fullyQualifiedName": "vuln-operator/recon-54789",
+                  "name": "vuln-operator/recon-58509",
+                  "fullyQualifiedName": "vuln-operator/recon-58509",
                   "kind": "resource"
                 }
               ]
@@ -6614,7 +6683,7 @@
           ],
           "properties": {
             "namespace": "vuln-operator",
-            "pod": "recon-54789",
+            "pod": "recon-58509",
             "severity": "MODERATE"
           }
         },
@@ -8224,8 +8293,8 @@
             {
               "logicalLocations": [
                 {
-                  "name": "vuln-operator/recon-54789",
-                  "fullyQualifiedName": "vuln-operator/recon-54789",
+                  "name": "vuln-operator/recon-36518",
+                  "fullyQualifiedName": "vuln-operator/recon-36518",
                   "kind": "resource"
                 }
               ]
@@ -8233,7 +8302,7 @@
           ],
           "properties": {
             "namespace": "vuln-operator",
-            "pod": "recon-54789",
+            "pod": "recon-36518",
             "severity": "INFO"
           }
         },
@@ -8247,8 +8316,8 @@
             {
               "logicalLocations": [
                 {
-                  "name": "vuln-operator/recon-54789",
-                  "fullyQualifiedName": "vuln-operator/recon-54789",
+                  "name": "vuln-operator/recon-36518",
+                  "fullyQualifiedName": "vuln-operator/recon-36518",
                   "kind": "resource"
                 }
               ]
@@ -8256,7 +8325,53 @@
           ],
           "properties": {
             "namespace": "vuln-operator",
-            "pod": "recon-54789",
+            "pod": "recon-36518",
+            "severity": "INFO"
+          }
+        },
+        {
+          "ruleId": "K8S-SEC-999",
+          "level": "note",
+          "message": {
+            "text": "SA token mounted (JWT format)"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "vuln-operator/recon-58509",
+                  "fullyQualifiedName": "vuln-operator/recon-58509",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "namespace": "vuln-operator",
+            "pod": "recon-58509",
+            "severity": "INFO"
+          }
+        },
+        {
+          "ruleId": "K8S-SEC-999",
+          "level": "note",
+          "message": {
+            "text": "SELinux context: system_u:system_r:container_t:s0:c4,c29"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "vuln-operator/recon-58509",
+                  "fullyQualifiedName": "vuln-operator/recon-58509",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "namespace": "vuln-operator",
+            "pod": "recon-58509",
             "severity": "INFO"
           }
         },
@@ -8378,12 +8493,12 @@
       ],
       "properties": {
         "namespace": "Operator: vuln-operator",
-        "scanDate": "2026-05-11T20:01:24.062185Z",
+        "scanDate": "2026-05-11T20:27:36.278002Z",
         "scanMetadata": {
           "scanner": "mango",
           "scanner_version": "1.5.0",
-          "scan_start": "2026-05-11T15:58:25Z",
-          "scan_end": "2026-05-11T15:58:25Z",
+          "scan_start": "2026-05-11T16:23:17Z",
+          "scan_end": "2026-05-11T16:23:17Z",
           "args": "--operator vuln-operator --auto-engage -o examples/sample-reports/01-ai-operator-assessment --format all",
           "k8s_version": "1.32",
           "platform": "OpenShift (ROSA)",
@@ -8395,13 +8510,13 @@
             "vuln-operator",
             "vuln-workloads"
           ],
-          "total_findings": 286,
+          "total_findings": 291,
           "findings_by_severity": {
-            "CRITICAL": 55,
-            "IMPORTANT": 132,
+            "CRITICAL": 56,
+            "IMPORTANT": 134,
             "MODERATE": 34,
             "LOW": 28,
-            "INFO": 37
+            "INFO": 39
           },
           "namespaces_scanned": 2
         }
