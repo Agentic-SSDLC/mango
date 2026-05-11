@@ -4,8 +4,6 @@
 
 AI-powered penetration testing platform for OpenShift/Kubernetes operators. Autonomous scanning, operator exploitation testing, container privilege escalation detection, persistence analysis, and PTES-aligned reporting. Works with Claude (MCP plugin) or Gemini (API), on ROSA, ARO, or any Kubernetes cluster.
 
-![mango demo](demo/recordings/00-highlight.gif)
-
 ## Quick Start
 
 ### Option 1: Claude Code Plugin (Recommended)
