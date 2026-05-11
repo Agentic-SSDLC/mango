@@ -116,6 +116,34 @@ def _run_privesc_on_pod(target_pod, target_ns, findings, online_enrich=False):
         except ValueError:
             pass
 
+    # File capabilities (getcap — separate from container CapEff)
+    rc, out = _exec_in_pod(
+        target_pod, target_ns, ["sh", "-c", "getcap -r / 2>/dev/null | head -30"], timeout=10
+    )
+    if rc == 0 and out and out.strip():
+        DANGEROUS_FILE_CAPS = {"cap_setuid", "cap_setgid", "cap_sys_admin", "cap_sys_ptrace",
+                               "cap_sys_module", "cap_dac_override", "cap_dac_read_search",
+                               "cap_fowner", "cap_chown", "cap_net_raw", "cap_net_admin"}
+        dangerous_files = []
+        for line in out.strip().splitlines():
+            line_lower = line.lower()
+            for cap in DANGEROUS_FILE_CAPS:
+                if cap in line_lower:
+                    dangerous_files.append(line.strip())
+                    break
+        if dangerous_files:
+            escalation_caps = [f for f in dangerous_files if "cap_setuid" in f.lower() or "cap_sys_admin" in f.lower()]
+            if escalation_caps:
+                findings["CRITICAL"].append(
+                    f"🚨 {pod_id}: File capabilities enabling privesc: "
+                    f"{'; '.join(escalation_caps[:3])} [K8S-SEC-101]"
+                )
+            else:
+                findings["IMPORTANT"].append(
+                    f"⚠️  {pod_id}: Dangerous file capabilities: "
+                    f"{'; '.join(dangerous_files[:3])} [K8S-SEC-101]"
+                )
+
     # Writable auth files + persistence dirs
     rc, out = _exec_in_pod(
         target_pod,

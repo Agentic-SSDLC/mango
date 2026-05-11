@@ -137,6 +137,8 @@ def classify_finding(message):
         return "K8S-SEC-097"
     elif "SIDECAR" in msg_upper and ("INJECTION" in msg_upper or "ISTIO-PROXY" in msg_upper or "MISSING" in msg_upper):
         return "K8S-SEC-098"
+    elif "FILE CAPABILIT" in msg_upper or "GETCAP" in msg_upper or ("CAP_SETUID" in msg_upper and "FILE" in msg_upper):
+        return "K8S-SEC-101"
     elif "RUN-LEVEL" in msg_upper or "RUNLEVEL" in msg_upper or "RUN.LEVEL" in msg_upper:
         if "CREATE" in msg_upper or "UPDATE" in msg_upper or "ESCALAT" in msg_upper:
             return "K8S-SEC-100"
@@ -227,4 +229,5 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-098": "MissingSidecarInjection",
     "K8S-SEC-099": "RunLevelAdmissionBypass",
     "K8S-SEC-100": "NamespaceRunLevelEscalation",
+    "K8S-SEC-101": "DangerousFileCapabilities",
 }

@@ -162,7 +162,19 @@ Reads the container's effective Linux capabilities from /proc and decodes the bi
 
 **SARIF Rule:** K8S-SEC-061 (CRITICAL for escape caps, HIGH for others)
 
-### 14. Writable Sensitive Paths
+### 14. File Capabilities (getcap)
+
+```bash
+getcap -r / 2>/dev/null
+```
+
+Scans for binaries with file-level capabilities set via `setcap`. These capabilities are granted when the binary executes, **regardless of the container's effective capability set** (CapEff). A binary with `cap_setuid+ep` can escalate to root even in a container with minimal runtime capabilities. This is a separate privesc vector from check 13 (CapEff) and often invisible to static config scanners.
+
+Flags `cap_setuid` and `cap_sys_admin` as CRITICAL (direct root escalation). Other dangerous caps (`cap_net_raw`, `cap_dac_override`, `cap_chown`) flagged as IMPORTANT.
+
+**SARIF Rule:** K8S-SEC-101 (CRITICAL for setuid/sys_admin, IMPORTANT for others)
+
+### 15. Writable Sensitive Paths
 
 ```bash
 # Auth files (CRITICAL — add root user without password)

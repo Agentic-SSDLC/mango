@@ -621,6 +621,12 @@ FINDING_DETAILS = {
         "attack": "1. Use SA token to create a new namespace with openshift.io/run-level=0\n2. All admission plugins are bypassed in the new namespace\n3. Deploy a privileged pod with host access\n4. Escape to host — full cluster compromise from a namespace create permission",
         "remediation": "Restrict namespace create and update permissions to cluster administrators only. Use admission webhooks (OPA/Gatekeeper) to block the openshift.io/run-level label on user-created namespaces.",
     },
+    "K8S-SEC-101": {
+        "title": "Dangerous File Capabilities",
+        "description": "A binary inside the container has file-level capabilities set via setcap. These capabilities are granted when the binary executes, regardless of the container's effective capability set (CapEff). A binary with cap_setuid+ep can escalate to root even in a container with minimal runtime capabilities.",
+        "attack": "1. Identify binary with file capabilities via getcap\n2. Execute the binary — it gains the capability regardless of container CapEff\n3. For cap_setuid: call setuid(0) to become root\n4. For cap_sys_admin: mount host filesystem or manipulate cgroups for container escape",
+        "remediation": "Remove file capabilities from container images during the build process. Use 'setcap -r /path/to/binary' to strip capabilities. Rebuild images without setcap calls in Dockerfiles.",
+    },
     "K8S-SEC-999": {
         "title": "Unclassified Finding",
         "description": "This finding does not match a known rule pattern. Review the finding message for details.",
