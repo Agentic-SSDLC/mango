@@ -109,6 +109,7 @@ Requires careful planning:
   - *Audit log analysis*: if API server audit logging is enabled, compare actual API calls the operator SA makes against granted permissions. If the SA has `*` on `*` but only reads configmaps and pods in 3 namespaces, recommend scoping down.
   - *Static RBAC analysis*: compare ClusterRole rules against the operator's `relatedObjects`, owned CRDs, and managed resources. Flag permissions that grant access to resources the operator doesn't own or manage.
   - *Minimal role generation*: produce a concrete least-privilege Role/ClusterRole that covers the operator's actual scope — "here's what you have, here's what you need, here's the diff." Gives Red Hat engineering actionable output to tighten operator RBAC.
+- **Privilege-aware NetworkPolicy recommendations**: correlate missing NetworkPolicies with SA privilege level. Missing NetworkPolicy on a namespace with cluster-admin SA is significantly worse than on a namespace with view-only SA — the report should elevate severity and explicitly call out "any compromised pod can reach this cluster-admin token."
 
 ### HTML/PDF Report Output
 
