@@ -135,17 +135,16 @@ def format_full_report(
         sections.append(format_external_surface(external_surface))
         sections.append(format_for_tools(external_surface))
 
-    # Evidence trail from the global collector
-    from mango.evidence import get_collector
-
-    collector = get_collector()
-    if collector.items:
-        sections.append(collector.format_for_report())
-
     if engagement:
         sections.append(engagement.format_investigation_trail())
 
-    sections.append(_format_appendix(checked_patterns, methodology, full_output=full_output, structured=structured))
+    # Evidence trail goes in the appendix — valuable for audit but verbose
+    from mango.evidence import get_collector
+
+    collector = get_collector()
+    evidence_text = collector.format_for_report() if collector.items else ""
+
+    sections.append(_format_appendix(checked_patterns, methodology, full_output=full_output, structured=structured, evidence_trail=evidence_text))
 
     return "\n".join(sections)
 
@@ -939,7 +938,7 @@ def _build_methodology(
     return checks
 
 
-def _format_appendix(checked_patterns=None, methodology=None, full_output=False, structured=None):
+def _format_appendix(checked_patterns=None, methodology=None, full_output=False, structured=None, evidence_trail=""):
     """Render appendix with optional posture summary and log scan coverage."""
     lines = []
     lines.append("## Appendix\n")
@@ -967,6 +966,9 @@ def _format_appendix(checked_patterns=None, methodology=None, full_output=False,
         for pattern in checked_patterns:
             lines.append(f"- {pattern}")
         lines.append("")
+
+    if evidence_trail:
+        lines.append(evidence_trail)
 
     lines.append("### Disclaimer\n")
     lines.append(
