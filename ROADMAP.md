@@ -74,16 +74,21 @@ Findings tagged CONFIRMED/POTENTIAL via runtime probes. 14 attack path templates
 
 **Impact: HIGH — closes the infrastructure-to-application testing gap**
 
-Automatically feed discovered external endpoints into application security scanners (Nuclei, ZAP) and merge results back into the mango report. Currently the handoff from `--external-surface` to external tools is manual — copy hostnames, run Nuclei separately, combine findings by hand.
+Automatically feed discovered external endpoints into application security scanners and merge results back into the mango report. Currently the handoff from `--external-surface` to external tools is manual — copy hostnames, run tools separately, combine findings by hand.
+
+Target integrations:
+- **Nuclei** (primary) — open source, scriptable, K8s-specific templates for Prometheus/Grafana/ArgoCD/Kibana unauthenticated paths
+- **ZAP** — OWASP web application scanner, API scanning, authenticated crawling
+- **Nessus** — authenticated infrastructure scanning via REST API, TLS/SSL audit, CVE detection in running services, PCI ASV compliance scans
 
 This is a significant scope expansion that requires careful planning:
 - Scope control: only test endpoints explicitly authorized, never auto-scan without confirmation
-- Tool integration: Nuclei templates for K8s-specific endpoints (Prometheus, Grafana, ArgoCD, Kibana unauthenticated paths)
-- Result merging: map Nuclei/ZAP findings back to mango's SARIF format with compliance mappings
+- Result merging: map external tool findings back to mango's SARIF format with compliance mappings
 - Credential handling: authenticated scanning requires secure credential passing
 - Rate limiting: don't DoS the target during a pentest
 - Report integration: application findings alongside infrastructure findings in one deliverable
 - Liability: clear distinction between passive discovery and active application testing
+- Licensing: Nuclei is open source; Nessus requires a license and API key
 
 Requires thorough planning before implementation — this touches scope, authorization, and could cause production impact if mishandled.
 
