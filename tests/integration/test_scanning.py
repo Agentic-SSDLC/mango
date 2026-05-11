@@ -12,7 +12,7 @@ from conftest import requires_cluster
 @requires_cluster
 class TestPodScanning:
     def test_scan_pod_security(self, namespace):
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.scanners.pods import scan_pod_security
 
         summary, findings, warning = scan_pod_security(namespace=namespace)
         assert isinstance(findings, dict)
@@ -20,7 +20,7 @@ class TestPodScanning:
         assert "IMPORTANT" in findings
 
     def test_scan_logs(self, namespace):
-        from kubectl_recon.scanners.logs import scan_logs
+        from mango.scanners.logs import scan_logs
 
         summary, patterns, warning = scan_logs(namespace=namespace)
         assert isinstance(summary, str)
@@ -30,13 +30,13 @@ class TestPodScanning:
 @requires_cluster
 class TestNetworkScanning:
     def test_scan_network_policies(self, namespace):
-        from kubectl_recon.scanners.network import scan_network_policies
+        from mango.scanners.network import scan_network_policies
 
         summary, findings, warning = scan_network_policies(namespace=namespace)
         assert isinstance(findings, dict)
 
     def test_scan_scc_usage(self, namespace):
-        from kubectl_recon.scanners.network import scan_scc_usage
+        from mango.scanners.network import scan_scc_usage
 
         summary, findings, warning = scan_scc_usage(namespace=namespace)
         assert isinstance(findings, dict)
@@ -45,7 +45,7 @@ class TestNetworkScanning:
 @requires_cluster
 class TestRBACScanning:
     def test_scan_rbac(self, namespace):
-        from kubectl_recon.scanners.rbac import scan_rbac
+        from mango.scanners.rbac import scan_rbac
 
         summary, findings, warning = scan_rbac(namespace=namespace)
         assert isinstance(findings, dict)
@@ -55,7 +55,7 @@ class TestRBACScanning:
 @requires_cluster
 class TestEvents:
     def test_get_event_summary(self, namespace):
-        from kubectl_recon.scanners.events import get_event_summary
+        from mango.scanners.events import get_event_summary
 
         summary, warning = get_event_summary(namespace=namespace)
         assert isinstance(summary, str)
@@ -64,7 +64,7 @@ class TestEvents:
 @requires_cluster
 class TestOperatorScanning:
     def test_discover_operator(self, operator_name):
-        from kubectl_recon.scanners.operator import discover_operator
+        from mango.scanners.operator import discover_operator
 
         info = discover_operator(operator_name)
         assert info["operator_name"] == operator_name
@@ -73,7 +73,7 @@ class TestOperatorScanning:
         assert "availability" in info
 
     def test_operator_availability(self, operator_name):
-        from kubectl_recon.scanners.operator import discover_operator
+        from mango.scanners.operator import discover_operator
 
         info = discover_operator(operator_name)
         avail = info["availability"]
@@ -85,9 +85,9 @@ class TestOperatorScanning:
 @requires_cluster
 class TestVerification:
     def test_verify_findings(self, namespace):
-        from kubectl_recon.analysis.verify import verify_findings
-        from kubectl_recon.output.json_output import convert_to_json
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.analysis.verify import verify_findings
+        from mango.output.json_output import convert_to_json
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace=namespace)
         json_result = convert_to_json(findings, "", f"Namespace: {namespace}")
@@ -100,7 +100,7 @@ class TestVerification:
 @requires_cluster
 class TestActiveRecon:
     def test_dry_run(self):
-        from kubectl_recon.scanners.active import run_active_recon
+        from mango.scanners.active import run_active_recon
 
         summary, findings, warning = run_active_recon("default", dry_run=True)
         assert isinstance(findings, dict)
@@ -110,7 +110,7 @@ class TestActiveRecon:
 class TestCLI:
     def test_full_scan_json(self, namespace):
         result = subprocess.run(
-            ["python3", "kubectl-recon.py", "-n", namespace, "--offline-only", "--checks", "pods", "--format", "json"],
+            ["python3", "mango.py", "-n", namespace, "--offline-only", "--checks", "pods", "--format", "json"],
             capture_output=True,
             text=True,
             timeout=120,
@@ -120,7 +120,7 @@ class TestCLI:
 
     def test_fail_on_exit_code(self, namespace):
         result = subprocess.run(
-            ["python3", "kubectl-recon.py", "-n", namespace, "--offline-only", "--checks", "pods", "--fail-on", "LOW"],
+            ["python3", "mango.py", "-n", namespace, "--offline-only", "--checks", "pods", "--fail-on", "LOW"],
             capture_output=True,
             timeout=120,
         )
@@ -129,7 +129,7 @@ class TestCLI:
 
     def test_list_operators(self):
         result = subprocess.run(
-            ["python3", "kubectl-recon.py", "--list-operators"],
+            ["python3", "mango.py", "--list-operators"],
             capture_output=True,
             text=True,
             timeout=30,
@@ -146,7 +146,7 @@ class TestCLI:
             result = subprocess.run(
                 [
                     "python3",
-                    "kubectl-recon.py",
+                    "mango.py",
                     "-n",
                     namespace,
                     "--offline-only",
@@ -169,7 +169,7 @@ class TestCLI:
         result = subprocess.run(
             [
                 "python3",
-                "kubectl-recon.py",
+                "mango.py",
                 "-n",
                 namespace,
                 "--offline-only",
@@ -190,7 +190,7 @@ class TestCLI:
         result = subprocess.run(
             [
                 "python3",
-                "kubectl-recon.py",
+                "mango.py",
                 "-n",
                 namespace,
                 "--offline-only",
@@ -210,7 +210,7 @@ class TestCLI:
 
     def test_target_brief(self, namespace):
         result = subprocess.run(
-            ["python3", "kubectl-recon.py", "-n", namespace, "--offline-only", "--target-brief", "--checks", "pods"],
+            ["python3", "mango.py", "-n", namespace, "--offline-only", "--target-brief", "--checks", "pods"],
             capture_output=True,
             text=True,
             timeout=120,
@@ -255,7 +255,7 @@ requires_gemini = pytest.mark.skipif(not os.environ.get("GEMINI_API_KEY"), reaso
 class TestGeminiAI:
     def test_gemini_pods_only(self, namespace):
         result = subprocess.run(
-            ["python3", "kubectl-recon.py", "-n", namespace, "--checks", "pods", "-o", "/tmp/gemini-test.md"],
+            ["python3", "mango.py", "-n", namespace, "--checks", "pods", "-o", "/tmp/gemini-test.md"],
             capture_output=True,
             text=True,
             timeout=300,

@@ -1,6 +1,6 @@
-# Contributing to kubectl-recon
+# Contributing to mango
 
-Thank you for your interest in contributing to kubectl-recon! This document provides guidelines and instructions for contributing.
+Thank you for your interest in contributing to mango! This document provides guidelines and instructions for contributing.
 
 ## Code of Conduct
 
@@ -42,10 +42,10 @@ Be respectful, constructive, and professional in all interactions.
 4. **Test your changes**
    ```bash
    # Test basic functionality
-   python3 kubectl-recon.py -n default --offline-only
+   python3 mango.py -n default --offline-only
 
    # Test SARIF output
-   python3 kubectl-recon.py -n default --offline-only --format sarif -o test.sarif
+   python3 mango.py -n default --offline-only --format sarif -o test.sarif
    ```
 
 5. **Commit your changes**
@@ -125,11 +125,11 @@ If adding new CI/CD integration examples:
 ## Documentation Structure
 
 ```
-kubectl-recon/
+mango/
 ├── README.md                # Main entry point
 ├── CONTRIBUTING.md          # This file
 ├── LICENSE                  # License file
-├── kubectl-recon.py        # Main script
+├── mango.py        # Main script
 ├── docs/                    # Detailed documentation
 │   ├── README.md            # Documentation index
 │   ├── *.md                 # Feature guides
@@ -175,4 +175,4 @@ Contributors will be recognized in:
 - Release notes for significant contributions
 - README acknowledgments section (for major contributions)
 
-Thank you for contributing to kubectl-recon! 🎉
+Thank you for contributing to mango! 🎉

@@ -1,6 +1,6 @@
 """Tests for verification logic (without cluster access)."""
 
-from kubectl_recon.analysis.verify import (
+from mango.analysis.verify import (
     ACTIVE_RECON_CONFIRMED_RULES,
     POD_SPEC_VERIFIABLE_RULES,
     RBAC_VERIFIABLE_RULES,

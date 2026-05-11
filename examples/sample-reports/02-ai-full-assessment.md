@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Scanner | kubectl-recon v1.1.0 |
+| Scanner | mango v1.1.0 |
 | Scan Start | 2026-05-08T15:06:14Z |
 | Scan End | 2026-05-08T15:09:13Z |
 | Platform | OpenShift (ROSA) 4.19.30 |

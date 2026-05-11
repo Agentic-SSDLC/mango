@@ -4,8 +4,8 @@ import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from kubectl_recon.output.json_output import convert_to_json, write_json_output
-from kubectl_recon.output.metadata import format_metadata_header
+from mango.output.json_output import convert_to_json, write_json_output
+from mango.output.metadata import format_metadata_header
 from tests.mock_cluster import mock_cluster
 
 
@@ -86,7 +86,7 @@ class TestConvertToJson:
 class TestFormatMetadataHeader:
     def test_produces_markdown_table(self):
         meta = {
-            "scanner": "kubectl-recon",
+            "scanner": "mango",
             "scanner_version": "1.1.0",
             "scan_start": "2026-01-01T00:00:00Z",
             "scan_end": "2026-01-01T00:00:01Z",
@@ -97,7 +97,7 @@ class TestFormatMetadataHeader:
         }
         result = format_metadata_header(meta)
         assert "| Scanner |" in result
-        assert "kubectl-recon" in result
+        assert "mango" in result
         assert "1.34" in result
 
 
@@ -125,7 +125,7 @@ class TestWriteJsonOutput:
         outfile = str(tmp_path / "report.json")
         args = self._make_args(json_output_file=outfile)
         findings = self._sample_findings()
-        metadata = {"scanner": "kubectl-recon", "scan_start": "2026-01-01T00:00:00Z"}
+        metadata = {"scanner": "mango", "scan_start": "2026-01-01T00:00:00Z"}
 
         write_json_output(args, findings, "", "Namespace: test", metadata)
 
@@ -136,14 +136,14 @@ class TestWriteJsonOutput:
         assert "findings" in data
         assert "summary" in data
         assert data["summary"]["total"] == 1
-        assert data["metadata"]["scanner"] == "kubectl-recon"
+        assert data["metadata"]["scanner"] == "mango"
         assert "scan_end" in data["metadata"]
 
     def test_write_to_stdout(self, capsys):
         """write_json_output prints JSON to stdout when json_output_file is None."""
         args = self._make_args(json_output_file=None)
         findings = self._sample_findings()
-        metadata = {"scanner": "kubectl-recon", "scan_start": "2026-01-01T00:00:00Z"}
+        metadata = {"scanner": "mango", "scan_start": "2026-01-01T00:00:00Z"}
 
         write_json_output(args, findings, "", "test", metadata)
 
@@ -157,7 +157,7 @@ class TestWriteJsonOutput:
         outfile = str(tmp_path / "verified.json")
         args = self._make_args(json_output_file=outfile, verify=True)
         findings = self._sample_findings()
-        metadata = {"scanner": "kubectl-recon", "scan_start": "2026-01-01T00:00:00Z"}
+        metadata = {"scanner": "mango", "scan_start": "2026-01-01T00:00:00Z"}
 
         write_json_output(args, findings, "", "test", metadata)
 
@@ -175,12 +175,12 @@ class TestWriteJsonOutput:
 
     def test_write_with_attack_paths(self, tmp_path, mock_cluster):
         """write_json_output with attack_paths=True adds attack_paths section."""
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.scanners.pods import scan_pod_security
 
         _, pod_findings, _ = scan_pod_security(namespace="vuln-operator")
         outfile = str(tmp_path / "attack_paths.json")
         args = self._make_args(json_output_file=outfile, attack_paths=True)
-        metadata = {"scanner": "kubectl-recon", "scan_start": "2026-01-01T00:00:00Z"}
+        metadata = {"scanner": "mango", "scan_start": "2026-01-01T00:00:00Z"}
 
         write_json_output(args, pod_findings, "", "test", metadata)
 
@@ -195,7 +195,7 @@ class TestWriteJsonOutput:
         """write_json_output handles OSError gracefully when file path is invalid."""
         args = self._make_args(json_output_file="/nonexistent/dir/report.json")
         findings = self._sample_findings()
-        metadata = {"scanner": "kubectl-recon", "scan_start": "2026-01-01T00:00:00Z"}
+        metadata = {"scanner": "mango", "scan_start": "2026-01-01T00:00:00Z"}
 
         write_json_output(args, findings, "", "test", metadata)
 

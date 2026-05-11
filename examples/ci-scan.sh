@@ -1,5 +1,5 @@
 #!/bin/bash
-# Generic CI/CD script for kubectl-recon
+# Generic CI/CD script for mango
 # Can be used in any CI/CD system (Jenkins, CircleCI, Travis, etc.)
 
 set -e
@@ -28,16 +28,16 @@ echo ""
 # Create output directory
 mkdir -p "$OUTPUT_DIR"
 
-# Check if kubectl-recon.py exists
-if [ ! -f "kubectl-recon.py" ]; then
-    echo "Error: kubectl-recon.py not found in current directory"
-    echo "Clone the repo or copy kubectl-recon.py to this directory"
+# Check if mango.py exists
+if [ ! -f "mango.py" ]; then
+    echo "Error: mango.py not found in current directory"
+    echo "Clone the repo or copy mango.py to this directory"
     exit 1
 fi
 
 # Run security scan — produces SARIF, JSON, and markdown in a single pass (nmap -oA style)
 echo "Running security scan..."
-python3 kubectl-recon.py \
+python3 mango.py \
     -n "$NAMESPACE" \
     \
     --offline-only \

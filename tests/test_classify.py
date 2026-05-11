@@ -1,6 +1,6 @@
 """Tests for finding classification and location parsing."""
 
-from kubectl_recon.output.classify import classify_finding, parse_finding_location
+from mango.output.classify import classify_finding, parse_finding_location
 
 
 class TestClassifyFinding:

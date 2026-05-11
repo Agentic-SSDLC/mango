@@ -1,6 +1,6 @@
-# kubectl-recon CI/CD Examples
+# mango CI/CD Examples
 
-This directory contains ready-to-use CI/CD configuration examples for integrating kubectl-recon into your pipeline.
+This directory contains ready-to-use CI/CD configuration examples for integrating mango into your pipeline.
 
 ## Available Examples
 
@@ -133,20 +133,20 @@ All examples support these configurations:
 
 ### Scan Modes
 
-Modify the kubectl-recon command flags:
+Modify the mango command flags:
 
 ```bash
 # Default (comprehensive)
-kubectl-recon -n production --offline-only --format sarif -o results.sarif
+mango -n production --offline-only --format sarif -o results.sarif
 
 # Pods only (faster)
-kubectl-recon -n production --offline-only --format sarif -o results.sarif
+mango -n production --offline-only --format sarif -o results.sarif
 
 # Full output (no truncation)
-kubectl-recon -n production --offline-only --full-output --format sarif -o results.sarif
+mango -n production --offline-only --full-output --format sarif -o results.sarif
 
 # Multiple namespaces
-kubectl-recon -A --offline-only --format sarif -o results.sarif
+mango -A --offline-only --format sarif -o results.sarif
 ```
 
 ## Integration Features
@@ -194,7 +194,7 @@ strategy:
   matrix:
     namespace: [production, staging, development]
 steps:
-  - run: kubectl-recon -n ${{ matrix.namespace }} --offline-only --format sarif -o results-${{ matrix.namespace }}.sarif
+  - run: mango -n ${{ matrix.namespace }} --offline-only --format sarif -o results-${{ matrix.namespace }}.sarif
 ```
 
 ### Scheduled Scans
@@ -218,10 +218,10 @@ Track improvements over time:
 
 ```bash
 # Save baseline
-kubectl-recon -n prod --offline-only --format sarif -o baseline.sarif
+mango -n prod --offline-only --format sarif -o baseline.sarif
 
 # Later, compare
-kubectl-recon -n prod --offline-only --format sarif -o current.sarif
+mango -n prod --offline-only --format sarif -o current.sarif
 
 # Count differences
 BASELINE_ISSUES=$(jq '.runs[0].results | length' baseline.sarif)
@@ -247,7 +247,7 @@ Ensure your CI/CD pipeline has:
 For offline mode, no API key is needed. If you see this error:
 ```bash
 # Make sure you're using --offline-only
-kubectl-recon -n prod --offline-only --format sarif -o results.sarif
+mango -n prod --offline-only --format sarif -o results.sarif
 ```
 
 ### SARIF not uploaded to GitHub
@@ -271,7 +271,7 @@ Check:
 
 - 📖 See [SARIF_OUTPUT.md](../docs/SARIF_OUTPUT.md) for detailed CI/CD integration guide
 - 📖 See [USAGE_EXAMPLES.md](../docs/USAGE_EXAMPLES.md) for more usage patterns
-- 🐛 Report issues at https://github.com/anthropics/kubectl-recon/issues
+- 🐛 Report issues at https://github.com/anthropics/mango/issues
 - 💬 Ask questions in Discussions
 
 ## Contributing

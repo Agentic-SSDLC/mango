@@ -7,7 +7,7 @@ direct unit tests for the pure sanitize_data() function.
 import subprocess
 from unittest.mock import patch
 
-from kubectl_recon.scanners.resources import sanitize_data
+from mango.scanners.resources import sanitize_data
 from tests.mock_cluster import mock_cluster
 
 
@@ -170,14 +170,14 @@ class TestSanitizeData:
 
 class TestGetNamespacedResources:
     def test_returns_items_with_mock(self, mock_cluster):
-        from kubectl_recon.scanners.resources import get_namespaced_resources
+        from mango.scanners.resources import get_namespaced_resources
 
         items, skipped = get_namespaced_resources(namespace="vuln-operator")
         assert isinstance(items, list)
         assert isinstance(skipped, dict)
 
     def test_returns_items_all_namespaces(self, mock_cluster):
-        from kubectl_recon.scanners.resources import get_namespaced_resources
+        from mango.scanners.resources import get_namespaced_resources
 
         items, skipped = get_namespaced_resources(all_namespaces=True)
         assert isinstance(items, list)
@@ -189,26 +189,26 @@ class TestGetNamespacedResources:
 
         with (
             patch(
-                "kubectl_recon.client.subprocess.check_output",
+                "mango.client.subprocess.check_output",
                 side_effect=subprocess.CalledProcessError(1, "oc", stderr=b"forbidden"),
             ),
             pytest.raises(SystemExit),
         ):
-            from kubectl_recon.scanners.resources import get_namespaced_resources
+            from mango.scanners.resources import get_namespaced_resources
 
             get_namespaced_resources(namespace="default")
 
 
 class TestGetClusterResources:
     def test_returns_items_with_mock(self, mock_cluster):
-        from kubectl_recon.scanners.resources import get_cluster_resources
+        from mango.scanners.resources import get_cluster_resources
 
         items, skipped = get_cluster_resources()
         assert isinstance(items, list)
         assert isinstance(skipped, dict)
 
     def test_filters_by_namespace(self, mock_cluster):
-        from kubectl_recon.scanners.resources import get_cluster_resources
+        from mango.scanners.resources import get_cluster_resources
 
         items, skipped = get_cluster_resources(related_namespace="vuln-operator")
         assert isinstance(items, list)
@@ -220,28 +220,28 @@ class TestGetClusterResources:
                 assert any(s.get("namespace") == "vuln-operator" for s in subjects)
 
     def test_permission_error_returns_skipped(self):
-        from kubectl_recon.scanners.resources import get_cluster_resources
+        from mango.scanners.resources import get_cluster_resources
 
         err = subprocess.CalledProcessError(1, "oc", stderr=b"forbidden: access denied")
-        with patch("kubectl_recon.client.subprocess.check_output", side_effect=err):
+        with patch("mango.client.subprocess.check_output", side_effect=err):
             items, skipped = get_cluster_resources()
         assert items == []
         assert len(skipped) > 0
         assert all("permissions" in v.lower() for v in skipped.values())
 
     def test_non_permission_error_returns_skipped(self):
-        from kubectl_recon.scanners.resources import get_cluster_resources
+        from mango.scanners.resources import get_cluster_resources
 
         err = subprocess.CalledProcessError(1, "oc", stderr=b"connection refused")
-        with patch("kubectl_recon.client.subprocess.check_output", side_effect=err):
+        with patch("mango.client.subprocess.check_output", side_effect=err):
             items, skipped = get_cluster_resources()
         assert items == []
         assert len(skipped) > 0
 
     def test_empty_output_returns_empty(self):
-        from kubectl_recon.scanners.resources import get_cluster_resources
+        from mango.scanners.resources import get_cluster_resources
 
-        with patch("kubectl_recon.client.subprocess.check_output", return_value=b""):
+        with patch("mango.client.subprocess.check_output", return_value=b""):
             items, skipped = get_cluster_resources()
         assert items == []
         assert skipped == {}
@@ -254,7 +254,7 @@ class TestPermissionDeniedFallback:
         """When bulk fetch returns 'forbidden', fall back to individual resource fetching."""
         import json
 
-        from kubectl_recon.scanners.resources import get_namespaced_resources
+        from mango.scanners.resources import get_namespaced_resources
 
         call_count = {"n": 0}
         api_resources_output = b"pods\nservices\nsecrets\n"
@@ -283,7 +283,7 @@ class TestPermissionDeniedFallback:
 
             return b'{"items": []}'
 
-        with patch("kubectl_recon.client.subprocess.check_output", side_effect=mock_check_output):
+        with patch("mango.client.subprocess.check_output", side_effect=mock_check_output):
             items, skipped = get_namespaced_resources(namespace="test-ns")
 
         # Should have recovered pods and services individually
@@ -300,7 +300,7 @@ class TestPermissionDeniedFallback:
         """Fallback handles invalid JSON from individual resources gracefully."""
         import json
 
-        from kubectl_recon.scanners.resources import get_namespaced_resources
+        from mango.scanners.resources import get_namespaced_resources
 
         api_resources_output = b"pods\nservices\n"
         pods_items = {"items": [{"kind": "Pod", "metadata": {"name": "p1", "namespace": "ns"}}]}
@@ -323,7 +323,7 @@ class TestPermissionDeniedFallback:
 
             return b'{"items": []}'
 
-        with patch("kubectl_recon.client.subprocess.check_output", side_effect=mock_check_output):
+        with patch("mango.client.subprocess.check_output", side_effect=mock_check_output):
             items, skipped = get_namespaced_resources(namespace="test-ns")
 
         assert len(items) == 1

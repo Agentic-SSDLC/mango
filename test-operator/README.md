@@ -1,6 +1,6 @@
 # Vulnerable Test Operator
 
-An intentionally misconfigured Kubernetes operator for demonstrating and testing kubectl-recon's scanning, exploitation, and persistence detection capabilities. Every component is designed to trigger specific findings.
+An intentionally misconfigured Kubernetes operator for demonstrating and testing mango's scanning, exploitation, and persistence detection capabilities. Every component is designed to trigger specific findings.
 
 ## Quick Start
 
@@ -9,7 +9,7 @@ An intentionally misconfigured Kubernetes operator for demonstrating and testing
 ./test-operator/deploy.sh
 
 # Scan
-python kubectl-recon.py --operator vuln-operator --auto-engage --active-recon
+python mango.py --operator vuln-operator --auto-engage --active-recon
 
 # Teardown
 ./test-operator/teardown.sh
@@ -132,24 +132,24 @@ Namespace: vuln-operator                    Namespace: vuln-workloads
 
 ```bash
 # Quick recon
-python kubectl-recon.py --operator vuln-operator --quick
+python mango.py --operator vuln-operator --quick
 
 # Full assessment with all formats
-python kubectl-recon.py --operator vuln-operator --full -o report
+python mango.py --operator vuln-operator --full -o report
 
 # Exploitation + persistence testing
-python kubectl-recon.py --operator vuln-operator --exploit --offline-only
+python mango.py --operator vuln-operator --exploit --offline-only
 
 # Active recon with privesc checks on target pods
-python kubectl-recon.py --operator vuln-operator --active-recon --offline-only
+python mango.py --operator vuln-operator --active-recon --offline-only
 
 # Complete autonomous pentest
-python kubectl-recon.py --operator vuln-operator --auto-engage --active-recon
+python mango.py --operator vuln-operator --auto-engage --active-recon
 
 # Compare against baseline
-python kubectl-recon.py --operator vuln-operator --offline-only --format json -o baseline
+python mango.py --operator vuln-operator --offline-only --format json -o baseline
 # ... fix something ...
-python kubectl-recon.py --operator vuln-operator --offline-only --baseline baseline.json
+python mango.py --operator vuln-operator --offline-only --baseline baseline.json
 ```
 
 ## Design Decisions

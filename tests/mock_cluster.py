@@ -8,7 +8,7 @@ Usage:
     from tests.mock_cluster import mock_cluster
 
     def test_something(mock_cluster):
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.scanners.pods import scan_pod_security
         summary, findings, warning = scan_pod_security(namespace="vuln-operator")
         assert "CRITICAL" in findings
 """
@@ -389,7 +389,7 @@ def mock_cluster():
     ):
         patches = [
             # Single patch point — all scanners use client.py
-            patch("kubectl_recon.client.subprocess.check_output", side_effect=_mock_check_output),
+            patch("mango.client.subprocess.check_output", side_effect=_mock_check_output),
         ]
         for p in patches:
             p.start()

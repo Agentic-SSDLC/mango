@@ -1,8 +1,8 @@
-# kubectl-recon
+# mango
 
 AI-powered penetration testing platform for OpenShift/Kubernetes operators. Autonomous scanning, operator exploitation testing, container privilege escalation detection, persistence analysis, and PTES-aligned reporting. Works with Claude (MCP plugin) or Gemini (API), on ROSA, ARO, or any Kubernetes cluster.
 
-![kubectl-recon demo](demo/recordings/00-highlight.gif)
+![mango demo](demo/recordings/00-highlight.gif)
 
 ## Quick Start
 
@@ -12,7 +12,7 @@ Claude provides the AI analysis — no Gemini API key needed.
 
 ```bash
 # Register the MCP server
-claude mcp add kubectl-recon -- python /path/to/mcp_server.py
+claude mcp add mango -- python /path/to/mcp_server.py
 
 # Then ask Claude:
 # "Analyze the security of openshift-monitoring"
@@ -24,23 +24,23 @@ claude mcp add kubectl-recon -- python /path/to/mcp_server.py
 
 ```bash
 # Install as oc plugin
-sudo cp kubectl-recon.py /usr/local/bin/oc-recon
+sudo cp mango.py /usr/local/bin/oc-mango
 
 # Scan a namespace
-oc recon -n production -o report --format all
+oc mango -n production -o report --format all
 
 # Scan an operator
-oc recon --operator cluster-monitoring-operator -o report --format all
+oc mango --operator cluster-monitoring-operator -o report --format all
 
 # Pipeline gate
-oc recon -n production --fail-on CRITICAL
+oc mango -n production --fail-on CRITICAL
 ```
 
 ### Option 3: Standalone Python
 
 ```bash
 # Run directly — no installation needed
-python3 kubectl-recon.py -n production -o report --format all
+python3 mango.py -n production -o report --format all
 
 # Works anywhere Python 3.7+ and oc/kubectl are available
 ```
@@ -148,9 +148,9 @@ See [Exploitability Metadata](docs/EXPLOITABILITY.md) for details.
 ### Operator Scanning (`--operator`)
 
 ```bash
-oc recon --list-operators                          # all operators cluster-wide
-oc recon --list-operators -n openshift-monitoring  # operators in a specific namespace
-oc recon --operator cluster-monitoring-operator    # scan a specific operator
+oc mango --list-operators                          # all operators cluster-wide
+oc mango --list-operators -n openshift-monitoring  # operators in a specific namespace
+oc mango --operator cluster-monitoring-operator    # scan a specific operator
 ```
 
 Discovers the operator's full blast radius:
@@ -195,17 +195,17 @@ paths (CR privilege escalation, CRD schema abuse, exposed SA chaining, config in
 
 ```bash
 # All formats at once (nmap -oA style)
-oc recon -n production -o report --format all
+oc mango -n production -o report --format all
 # Produces: report.md, report.sarif, report.json
 
 # JSON to stdout (for piping)
-oc recon -n production --format json | jq .summary
+oc mango -n production --format json | jq .summary
 
 # SARIF for CI/CD (GitHub Code Scanning, GitLab SAST, Azure DevOps)
-oc recon -n production --format sarif -o results.sarif
+oc mango -n production --format sarif -o results.sarif
 
 # Pipeline gate — exit code 2 on policy violation
-oc recon -n production --fail-on CRITICAL
+oc mango -n production --fail-on CRITICAL
 ```
 
 ### Compliance Mapping
@@ -224,7 +224,7 @@ Every finding maps to 7 compliance frameworks:
 When used in Claude Code, Claude provides the AI analysis — no Gemini API key needed.
 
 ```bash
-claude mcp add kubectl-recon -- python /path/to/mcp_server.py
+claude mcp add mango -- python /path/to/mcp_server.py
 ```
 
 20 MCP tools: `analyze`, `verify`, `scan_pods`, `scan_logs`, `scan_rbac`, `scan_network_policies`, `check_events`, `recon`, `get_cluster_info`,
@@ -284,9 +284,9 @@ Analysis:
   --full-output            No truncation
 
 Engagement:
-  --save-engagement        Save state to .recon-engagement/ for multi-session pentesting
+  --save-engagement        Save state to .mango-engagement/ for multi-session pentesting
   --resume                 Resume a prior engagement, merging new findings with prior sessions
-  --engagement-dir DIR     Custom engagement directory (default: .recon-engagement)
+  --engagement-dir DIR     Custom engagement directory (default: .mango-engagement)
   --note TEXT              Add a note to the engagement (scope clarification, accepted risk, etc.)
 
 Output:
@@ -303,7 +303,7 @@ Performance:
 
 Config:
   --model MODEL            Gemini model (CLI only, not needed for Claude)
-  --config FILE            Config file (default: ~/.kubectl-recon.yaml)
+  --config FILE            Config file (default: ~/.mango.yaml)
   --log-patterns FILE      Custom log regex patterns
   --log-tail N             Log lines to scan per pod (default: 50)
   --version                Show version

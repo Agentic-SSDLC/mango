@@ -5,13 +5,13 @@ from tests.mock_cluster import mock_cluster
 
 class TestFormatFullReport:
     def test_produces_report_heading(self, mock_cluster):
-        from kubectl_recon.output.markdown import format_full_report
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.output.markdown import format_full_report
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
             scan_metadata={
-                "scanner": "kubectl-recon",
+                "scanner": "mango",
                 "scanner_version": "1.1.0",
                 "scan_start": "2026-01-01T00:00:00Z",
                 "args": "test",
@@ -22,8 +22,8 @@ class TestFormatFullReport:
         assert report.startswith("# Security Audit Report")
 
     def test_includes_executive_summary(self, mock_cluster):
-        from kubectl_recon.output.markdown import format_full_report
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.output.markdown import format_full_report
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
@@ -35,8 +35,8 @@ class TestFormatFullReport:
         assert "CRITICAL" in report
 
     def test_includes_detailed_findings(self, mock_cluster):
-        from kubectl_recon.output.markdown import format_full_report
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.output.markdown import format_full_report
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
@@ -49,8 +49,8 @@ class TestFormatFullReport:
         assert "**Remediation:**" in report
 
     def test_findings_grouped_by_rule(self, mock_cluster):
-        from kubectl_recon.output.markdown import format_full_report
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.output.markdown import format_full_report
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
@@ -61,8 +61,8 @@ class TestFormatFullReport:
         assert report.count("### Host Network Access") == 1
 
     def test_includes_yaml_examples(self, mock_cluster):
-        from kubectl_recon.output.markdown import format_full_report
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.output.markdown import format_full_report
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
@@ -74,8 +74,8 @@ class TestFormatFullReport:
         assert "**Secure Configuration:**" in report
 
     def test_includes_compliance_refs(self, mock_cluster):
-        from kubectl_recon.output.markdown import format_full_report
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.output.markdown import format_full_report
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
@@ -87,8 +87,8 @@ class TestFormatFullReport:
         assert "FedRAMP:" in report
 
     def test_includes_appendix(self, mock_cluster):
-        from kubectl_recon.output.markdown import format_full_report
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.output.markdown import format_full_report
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
@@ -100,13 +100,13 @@ class TestFormatFullReport:
         assert "### Disclaimer" in report
 
     def test_includes_metadata_table(self, mock_cluster):
-        from kubectl_recon.output.markdown import format_full_report
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.output.markdown import format_full_report
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         report = format_full_report(
             scan_metadata={
-                "scanner": "kubectl-recon",
+                "scanner": "mango",
                 "scanner_version": "1.1.0",
                 "scan_start": "2026-01-01T00:00:00Z",
                 "args": "test",
@@ -114,10 +114,10 @@ class TestFormatFullReport:
             pod_security_findings=findings,
         )
         assert "## Scan Metadata" in report
-        assert "kubectl-recon" in report
+        assert "mango" in report
 
     def test_empty_findings_produces_report(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
@@ -130,7 +130,7 @@ class TestFormatFullReport:
 
 class TestOperatorMarkdown:
     def test_operator_report_markdown(self, mock_cluster):
-        from kubectl_recon.scanners.operator import discover_operator, format_operator_report, map_operator_rbac
+        from mango.scanners.operator import discover_operator, format_operator_report, map_operator_rbac
 
         info = discover_operator("vuln-operator")
         rbac = map_operator_rbac(info["service_accounts"], info["namespace"])
@@ -145,7 +145,7 @@ class TestOperatorMarkdown:
         assert "vuln-operator" in report
 
     def test_operator_report_ascii_default(self, mock_cluster):
-        from kubectl_recon.scanners.operator import discover_operator, format_operator_report, map_operator_rbac
+        from mango.scanners.operator import discover_operator, format_operator_report, map_operator_rbac
 
         info = discover_operator("vuln-operator")
         rbac = map_operator_rbac(info["service_accounts"], info["namespace"])
@@ -160,14 +160,14 @@ class TestOperatorMarkdown:
 
 class TestReconMarkdown:
     def test_recon_report_markdown(self, mock_cluster):
-        from kubectl_recon.scanners.recon import format_recon_report, gather_recon_data
+        from mango.scanners.recon import format_recon_report, gather_recon_data
 
         recon = gather_recon_data(namespace="vuln-workloads")
         report = format_recon_report(recon, "vuln-workloads", markdown=True)
         assert "## Penetration Testing Reconnaissance Report" in report
 
     def test_recon_report_ascii_default(self, mock_cluster):
-        from kubectl_recon.scanners.recon import format_recon_report, gather_recon_data
+        from mango.scanners.recon import format_recon_report, gather_recon_data
 
         recon = gather_recon_data(namespace="vuln-workloads")
         report = format_recon_report(recon, "vuln-workloads")
@@ -176,7 +176,7 @@ class TestReconMarkdown:
 
 class TestFormatWithVerificationResults:
     def test_verified_findings_section_present(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         verified = [
@@ -205,7 +205,7 @@ class TestFormatWithVerificationResults:
         assert "### Confirmed Findings" in report
 
     def test_no_verification_section_when_none(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
@@ -218,7 +218,7 @@ class TestFormatWithVerificationResults:
 
 class TestFormatWithAttackPaths:
     def test_attack_paths_section_present(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         paths = [
@@ -254,7 +254,7 @@ class TestFormatWithAttackPaths:
         assert "Lateral Movement via SA Token" in report
 
     def test_no_attack_paths_when_none(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
@@ -267,7 +267,7 @@ class TestFormatWithAttackPaths:
 
 class TestFormatExploitResults:
     def test_exploit_results_in_report(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": ["🚨 ns/pod: PRIVILEGED container"], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         exploit_results = [
@@ -291,7 +291,7 @@ class TestFormatExploitResults:
         assert "privileged" in report
 
     def test_dry_run_exploit_results(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         exploit_results = [
@@ -312,7 +312,7 @@ class TestFormatExploitResults:
         assert "DRY RUN" in report
 
     def test_no_exploit_results_when_none(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(scan_metadata={}, pod_security_findings=findings, exploit_results=None)
@@ -321,7 +321,7 @@ class TestFormatExploitResults:
 
 class TestFormatReconciliationTrace:
     def test_narrative_renders_as_numbered_steps(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": ["finding"], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         exploit_results = [
@@ -352,7 +352,7 @@ class TestFormatReconciliationTrace:
         assert "2. operator created Deployment" in report
 
     def test_webhook_results_render_as_table(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         exploit_results = [
@@ -377,7 +377,7 @@ class TestFormatReconciliationTrace:
         assert "NOT BLOCKED" in report
 
     def test_security_context_renders_as_yaml(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         exploit_results = [
@@ -410,7 +410,7 @@ class TestFormatReconciliationTrace:
         assert "node: node-1" in report
 
     def test_backward_compatible_without_new_fields(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         exploit_results = [
@@ -435,7 +435,7 @@ class TestFormatReconciliationTrace:
 
 class TestFormatHypothesesInReport:
     def test_hypotheses_in_report(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": ["🚨 ns/pod: PRIVILEGED container"], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         hypotheses = [
@@ -455,7 +455,7 @@ class TestFormatHypothesesInReport:
         assert "INVESTIGATE FIRST" in report
 
     def test_no_hypotheses_when_none(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(scan_metadata={}, pod_security_findings=findings, hypotheses=None)
@@ -464,7 +464,7 @@ class TestFormatHypothesesInReport:
 
 class TestFormatLogSection:
     def test_log_section_with_sensitive_patterns(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         log_summary = (
@@ -484,7 +484,7 @@ class TestFormatLogSection:
         assert "| Pod | Matched Patterns |" in report
 
     def test_log_section_alerts_in_executive_summary(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         log_summary = "Sensitive pattern matches found:\n- Pod 'ns/pod': Matches [password]\n"
@@ -496,7 +496,7 @@ class TestFormatLogSection:
         assert "Log Scan Alert" in report
 
     def test_no_log_section_when_empty(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
@@ -509,7 +509,7 @@ class TestFormatLogSection:
 
 class TestFormatEventSection:
     def test_event_section_with_warnings(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         event_summary = (
@@ -531,7 +531,7 @@ class TestFormatEventSection:
         assert "FailedScheduling" in report
 
     def test_event_backoff_in_executive_summary(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         event_summary = "---\nBackOff detected\n---"
@@ -543,7 +543,7 @@ class TestFormatEventSection:
         assert "Cluster Events" in report
 
     def test_no_event_section_when_empty(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
@@ -556,7 +556,7 @@ class TestFormatEventSection:
 
 class TestFormatEmptyEverything:
     def test_completely_empty_scan(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
@@ -581,7 +581,7 @@ class TestFormatEmptyEverything:
         assert "## Cluster Event Analysis" not in report
 
     def test_empty_scan_has_methodology(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         findings = {"CRITICAL": [], "IMPORTANT": [], "MODERATE": [], "LOW": [], "INFO": []}
         report = format_full_report(
@@ -592,7 +592,7 @@ class TestFormatEmptyEverything:
         assert "No checks were performed" in report
 
     def test_none_findings_handled(self):
-        from kubectl_recon.output.markdown import format_full_report
+        from mango.output.markdown import format_full_report
 
         report = format_full_report(
             scan_metadata={},
@@ -604,9 +604,9 @@ class TestFormatEmptyEverything:
 
 class TestFullReportWithOperator:
     def test_operator_in_full_report(self, mock_cluster):
-        from kubectl_recon.output.markdown import format_full_report
-        from kubectl_recon.scanners.operator import discover_operator, map_operator_rbac
-        from kubectl_recon.scanners.pods import scan_pod_security
+        from mango.output.markdown import format_full_report
+        from mango.scanners.operator import discover_operator, map_operator_rbac
+        from mango.scanners.pods import scan_pod_security
 
         _, findings, _ = scan_pod_security(namespace="vuln-operator")
         info = discover_operator("vuln-operator")

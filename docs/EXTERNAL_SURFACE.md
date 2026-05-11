@@ -1,6 +1,6 @@
 # External Attack Surface Intelligence
 
-kubectl-recon gathers external attack surface data from inside the cluster — Routes, Ingresses, NodePort/LoadBalancer services, cluster endpoints, and technology-specific unauthenticated paths. The output is designed to feed directly into external testing tools.
+mango gathers external attack surface data from inside the cluster — Routes, Ingresses, NodePort/LoadBalancer services, cluster endpoints, and technology-specific unauthenticated paths. The output is designed to feed directly into external testing tools.
 
 ## What It Discovers
 
@@ -22,7 +22,7 @@ When scanning a specific namespace (`-n NS`):
 
 ### Technology-Specific Endpoints
 
-For each exposed service, kubectl-recon checks for known unauthenticated paths:
+For each exposed service, mango checks for known unauthenticated paths:
 
 | Technology | Endpoints Checked |
 |-----------|------------------|
@@ -38,13 +38,13 @@ For each exposed service, kubectl-recon checks for known unauthenticated paths:
 
 ```bash
 # Namespace-scoped — only in-scope exposure
-oc recon -n production --external-surface --offline-only
+oc mango -n production --external-surface --offline-only
 
 # Cluster-wide — all Routes, Ingresses, plus cluster endpoints
-oc recon -A --external-surface --offline-only
+oc mango -A --external-surface --offline-only
 
 # With full assessment (external surface auto-included with -A)
-oc recon -A --offline-only -o report --format all
+oc mango -A --offline-only -o report --format all
 ```
 
 ### MCP (Claude Code)
@@ -104,7 +104,7 @@ A typical external surface workflow:
 
 ```bash
 # 1. Gather the surface
-oc recon -A --external-surface --offline-only -o surface.md
+oc mango -A --external-surface --offline-only -o surface.md
 
 # 2. Feed hostnames to Nuclei for vulnerability scanning
 # (extract from the hostname list section of the report)
@@ -116,7 +116,7 @@ oc recon -A --external-surface --offline-only -o surface.md
 # (copy the generated nmap command)
 
 # 5. Combine external findings with internal scan results
-oc recon -A --offline-only --verify --attack-paths --format all -o full-report
+oc mango -A --offline-only --verify --attack-paths --format all -o full-report
 ```
 
 The external surface data is included in the markdown report when `--external-surface` is used, so your final report shows both the external exposure map and the internal security findings.

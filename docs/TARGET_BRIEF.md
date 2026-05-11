@@ -17,19 +17,19 @@ Recon mode gathers intelligence about the target OpenShift/Kubernetes environmen
 
 ```bash
 # Generate recon report for a namespace
-oc recon -n production --target-brief
+oc mango -n production --target-brief
 
 # Cluster-wide recon
-oc recon -A --target-brief
+oc mango -A --target-brief
 
 # Save to file
-oc recon -n production --target-brief -o recon-report.txt
+oc mango -n production --target-brief -o recon-report.txt
 
 # Complete output (show all service accounts, secrets - no truncation)
-oc recon -n production --target-brief --full-output -o full-recon.txt
+oc mango -n production --target-brief --full-output -o full-recon.txt
 
 # Works with limited permissions
-oc recon -n my-namespace --target-brief --no-cluster-scope
+oc mango -n my-namespace --target-brief --no-cluster-scope
 ```
 
 **Note:** By default, lists are truncated (10 service accounts, 15 secrets, etc.) for readability. Use `--full-output` to see everything.
@@ -337,20 +337,20 @@ Generate baseline reconnaissance for:
 
 ```bash
 # First, get the big picture
-oc recon -A --target-brief -o cluster-recon.txt
+oc mango -A --target-brief -o cluster-recon.txt
 
 # Then focus on high-value namespaces
-oc recon -n production --target-brief -o prod-recon.txt
+oc mango -n production --target-brief -o prod-recon.txt
 ```
 
 ### 2. Combine with Pod Scanning
 
 ```bash
 # Get recon data
-oc recon -n prod --target-brief -o recon.txt
+oc mango -n prod --target-brief -o recon.txt
 
 # Then check pod security
-oc recon -n prod --offline-only --verbose -o pod-scan.txt
+oc mango -n prod --offline-only --verbose -o pod-scan.txt
 ```
 
 ### 3. Update Regularly
@@ -360,7 +360,7 @@ oc recon -n prod --offline-only --verbose -o pod-scan.txt
 #!/bin/bash
 DATE=$(date +%Y%m%d)
 for ns in prod staging dev; do
-  oc recon -n $ns --target-brief -o "recon-$ns-$DATE.txt"
+  oc mango -n $ns --target-brief -o "recon-$ns-$DATE.txt"
 done
 ```
 
@@ -369,7 +369,7 @@ done
 Even with namespace-only access, you get valuable intel:
 
 ```bash
-oc recon -n my-namespace --target-brief --no-cluster-scope
+oc mango -n my-namespace --target-brief --no-cluster-scope
 ```
 
 ## What's NOT Included
@@ -424,7 +424,7 @@ jobs:
           kubeconfig: ${{ secrets.KUBE_CONFIG }}
       - name: Generate recon report
         run: |
-          oc recon -n production --target-brief -o recon-report.txt
+          oc mango -n production --target-brief -o recon-report.txt
       - uses: actions/upload-artifact@v2
         with:
           name: recon-report
@@ -445,7 +445,7 @@ mkdir -p "$OUTPUT_DIR"
 
 for ns in $NAMESPACES; do
     echo "Scanning namespace: $ns"
-    oc recon -n "$ns" --target-brief -o "$OUTPUT_DIR/${ns}-recon-${DATE}.txt"
+    oc mango -n "$ns" --target-brief -o "$OUTPUT_DIR/${ns}-recon-${DATE}.txt"
 
     # Extract just the attack surface summary
     grep -A 20 "Attack Surface Overview" "$OUTPUT_DIR/${ns}-recon-${DATE}.txt" > "$OUTPUT_DIR/${ns}-summary-${DATE}.txt"

@@ -1,4 +1,4 @@
-# kubectl-recon Demo -- Presenter Notes
+# mango Demo -- Presenter Notes
 
 ## Demo Options
 
@@ -140,7 +140,7 @@ brew install agg  # or: cargo install agg
 ## Anticipated Questions
 
 **Q: How does this compare to Falco/Trivy/kube-bench?**
-A: Complementary. Trivy = CVE scanning. Falco = runtime monitoring. kube-bench = CIS node benchmarks. kubectl-recon = live cluster state analysis + operator blast radius + tenant isolation testing + AI-enhanced pentest reports. Use them together.
+A: Complementary. Trivy = CVE scanning. Falco = runtime monitoring. kube-bench = CIS node benchmarks. mango = live cluster state analysis + operator blast radius + tenant isolation testing + AI-enhanced pentest reports. Use them together.
 
 **Q: Does it need cluster-admin?**
 A: No. Works with namespace-level RBAC and gracefully degrades. Tells you what it couldn't access.

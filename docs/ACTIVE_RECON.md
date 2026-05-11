@@ -6,19 +6,19 @@ Deploys an ephemeral pod inside the cluster to test what an attacker can actuall
 
 ```bash
 # Preview what would happen (no pod deployed)
-oc recon -n production --active-recon --dry-run
+oc mango -n production --active-recon --dry-run
 
 # Run active recon
-oc recon -n production --active-recon -o report --format all
+oc mango -n production --active-recon -o report --format all
 
 # With operator — probes across all operator namespaces
-oc recon --operator cluster-monitoring-operator --active-recon
+oc mango --operator cluster-monitoring-operator --active-recon
 
 # Custom recon image
-oc recon -n production --active-recon --recon-image nicolaka/netshoot:latest
+oc mango -n production --active-recon --recon-image nicolaka/netshoot:latest
 
 # Longer timeout for slow clusters
-oc recon -n production --active-recon --recon-timeout 300
+oc mango -n production --active-recon --recon-timeout 300
 ```
 
 ## How It Works
@@ -131,13 +131,13 @@ The scan scope is configurable via `--port-scan`:
 
 ```bash
 # Default (top 1000 ports)
-oc recon -n production --active-recon
+oc mango -n production --active-recon
 
 # Full port scan
-oc recon -n production --active-recon --port-scan full
+oc mango -n production --active-recon --port-scan full
 
 # Skip port scanning
-oc recon -n production --active-recon --port-scan none
+oc mango -n production --active-recon --port-scan none
 ```
 
 **Requires nmap** in the recon image (the default `alpine/curl` does not have it; use `nicolaka/netshoot` or the project's `Containerfile.recon`).
@@ -356,7 +356,7 @@ The `--recon-image` flag controls which container image is used:
 
 Build the custom image:
 ```bash
-podman build -f Containerfile.recon -t kubectl-recon:latest .
+podman build -f Containerfile.recon -t mango:latest .
 ```
 
 ## Example Results

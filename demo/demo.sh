@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# kubectl-recon Live Demo Script
+# mango Live Demo Script
 #
 # Walks through all major features against the vulnerable test operator.
 # Designed for mixed audiences — starts high-level, gets progressively technical.
@@ -75,7 +75,7 @@ mkdir -p "$DEMO_OUTPUT"
 # ============================================================================
 
 clear
-section "kubectl-recon: OpenShift/Kubernetes Security Scanner"
+section "mango: OpenShift/Kubernetes Security Scanner"
 
 narrate "An AI-first security scanning tool for operator pentesting and FedRAMP compliance."
 narrate ""
@@ -119,14 +119,14 @@ section "2. Discover Operators & Initial Scan"
 narrate "First, let's find what operators are running in the cluster:"
 echo ""
 
-run_cmd "python kubectl-recon.py --list-operators 2>/dev/null | head -20"
+run_cmd "python mango.py --list-operators 2>/dev/null | head -20"
 
 echo ""
 narrate "We see vuln-operator. Let's scan it — this discovers the operator's full scope"
 narrate "and scans across all namespaces it touches:"
 echo ""
 
-run_cmd "python kubectl-recon.py --operator vuln-operator --offline-only 2>&1 | grep -E '🔍|📋|OPERATOR SCAN|findings|CRITICAL|IMPORTANT|MODERATE' | head -15"
+run_cmd "python mango.py --operator vuln-operator --offline-only 2>&1 | grep -E '🔍|📋|OPERATOR SCAN|findings|CRITICAL|IMPORTANT|MODERATE' | head -15"
 
 narrate ""
 narrate "The tool automatically discovered 2 namespaces, mapped the RBAC graph,"
@@ -145,7 +145,7 @@ narrate "Generate a full report with executive summary, remediation YAML, and co
 narrate "Includes verification (CONFIRMED vs POTENTIAL) and attack path analysis:"
 echo ""
 
-run_cmd "python kubectl-recon.py --operator vuln-operator --offline-only --verify --attack-paths -o $DEMO_OUTPUT/offline-report --format all 2>/dev/null"
+run_cmd "python mango.py --operator vuln-operator --offline-only --verify --attack-paths -o $DEMO_OUTPUT/offline-report --format all 2>/dev/null"
 
 echo ""
 narrate "Three output formats generated:"
@@ -189,14 +189,14 @@ echo ""
 narrate "First, let's preview what would happen (dry run):"
 echo ""
 
-run_cmd "python kubectl-recon.py --operator vuln-operator --checks active --dry-run --offline-only 2>/dev/null | head -20"
+run_cmd "python mango.py --operator vuln-operator --checks active --dry-run --offline-only 2>/dev/null | head -20"
 
 pause
 
 narrate "Now let's run it for real:"
 echo ""
 
-run_cmd "python kubectl-recon.py --operator vuln-operator --checks active --offline-only 2>&1 | grep -E '🎯|✅|⚠️|🚨|ACTIVE|Check|recon|Pod is|Cleaning' | head -20"
+run_cmd "python mango.py --operator vuln-operator --checks active --offline-only 2>&1 | grep -E '🎯|✅|⚠️|🚨|ACTIVE|Check|recon|Pod is|Cleaning' | head -20"
 
 pause
 
@@ -210,7 +210,7 @@ narrate "Test whether operator CRDs can be abused for privilege escalation."
 narrate "Analyzes CRD schemas for exploitable fields and traces SA chains:"
 echo ""
 
-run_cmd "python kubectl-recon.py --operator vuln-operator --offline-only --checks operator 2>&1 | grep -E 'K8S-SEC-04|CRD|exploit|schema|CRITICAL|HIGH' | head -15"
+run_cmd "python mango.py --operator vuln-operator --offline-only --checks operator 2>&1 | grep -E 'K8S-SEC-04|CRD|exploit|schema|CRITICAL|HIGH' | head -15"
 
 echo ""
 narrate "The tool found exploitable CRD fields (privileged, image, hostPath)"
@@ -237,7 +237,7 @@ else
     narrate "Sending scan results + cluster resources to Gemini 2.5 Pro for analysis..."
     echo ""
 
-    run_cmd "python kubectl-recon.py --operator vuln-operator -o $DEMO_OUTPUT/ai-report.md 2>&1 | grep -v '^\s*$' | tail -5"
+    run_cmd "python mango.py --operator vuln-operator -o $DEMO_OUTPUT/ai-report.md 2>&1 | grep -v '^\s*$' | tail -5"
 
     echo ""
     narrate "AI report highlights:"
@@ -253,7 +253,7 @@ pause
 
 section "7. Claude Code Integration (MCP Plugin)"
 
-narrate "kubectl-recon also works as a Claude Code MCP plugin with 20 tools."
+narrate "mango also works as a Claude Code MCP plugin with 20 tools."
 narrate "Claude acts as the AI analyst — no Gemini key needed."
 narrate ""
 narrate "The agentic workflow:"
@@ -291,13 +291,13 @@ narrate "Gate deployments on security findings using --fail-on:"
 echo ""
 
 narrate "Exit code 0 (pass) when no CRITICAL findings exist in clean namespace:"
-echo -e "${YELLOW}\$ python kubectl-recon.py -n default --offline-only --fail-on CRITICAL --checks pods 2>/dev/null; echo \"Exit code: \$?\"${RESET}"
-python kubectl-recon.py -n default --offline-only --fail-on CRITICAL --checks pods 2>/dev/null; echo "Exit code: $?"
+echo -e "${YELLOW}\$ python mango.py -n default --offline-only --fail-on CRITICAL --checks pods 2>/dev/null; echo \"Exit code: \$?\"${RESET}"
+python mango.py -n default --offline-only --fail-on CRITICAL --checks pods 2>/dev/null; echo "Exit code: $?"
 
 echo ""
 narrate "Exit code 2 (fail) when CRITICAL findings exist:"
-echo -e "${YELLOW}\$ python kubectl-recon.py -n vuln-operator --offline-only --fail-on CRITICAL --checks pods 2>/dev/null; echo \"Exit code: \$?\"${RESET}"
-python kubectl-recon.py -n vuln-operator --offline-only --fail-on CRITICAL --checks pods 2>/dev/null; echo "Exit code: $?" || true
+echo -e "${YELLOW}\$ python mango.py -n vuln-operator --offline-only --fail-on CRITICAL --checks pods 2>/dev/null; echo \"Exit code: \$?\"${RESET}"
+python mango.py -n vuln-operator --offline-only --fail-on CRITICAL --checks pods 2>/dev/null; echo "Exit code: $?" || true
 
 echo ""
 narrate "SARIF output integrates with GitHub/GitLab security dashboards."
@@ -314,7 +314,7 @@ section "9. Penetration Testing Target Brief"
 narrate "Generate a target brief for pentesters with specific testing commands:"
 echo ""
 
-python kubectl-recon.py --operator vuln-operator --offline-only --target-brief --checks pods 2>/dev/null | grep -A 3 "Exposed Services\|NodePort\|Route\|Service Account" | head -20
+python mango.py --operator vuln-operator --offline-only --target-brief --checks pods 2>/dev/null | grep -A 3 "Exposed Services\|NodePort\|Route\|Service Account" | head -20
 
 pause
 
@@ -324,7 +324,7 @@ pause
 
 section "Summary"
 
-narrate "kubectl-recon provides:"
+narrate "mango provides:"
 narrate ""
 narrate "  For Pentesters:"
 narrate "    • Automated recon and attack surface mapping"

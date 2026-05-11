@@ -27,13 +27,13 @@ These reports were generated against the vulnerable test operator (`test-operato
 ./test-operator/deploy.sh
 
 # Report 01: Full autonomous pentest (requires GEMINI_API_KEY)
-python kubectl-recon.py --operator vuln-operator --auto-engage -o examples/sample-reports/01-ai-operator-assessment --format all
+python mango.py --operator vuln-operator --auto-engage -o examples/sample-reports/01-ai-operator-assessment --format all
 
 # Report 02: Full passive assessment (requires GEMINI_API_KEY)
-python kubectl-recon.py --operator vuln-operator --full -o examples/sample-reports/02-ai-full-assessment --format all
+python mango.py --operator vuln-operator --full -o examples/sample-reports/02-ai-full-assessment --format all
 
 # Report 03: Multi-operator assessment (offline — no API key needed)
-python kubectl-recon.py --scan-all-operators -o examples/sample-reports/03-multi-operator-assessment --format all
+python mango.py --scan-all-operators -o examples/sample-reports/03-multi-operator-assessment --format all
 
 # Report 04: MCP agentic response (requires cluster access, no API key)
 # Generated via MCP server: analyze(operator_name='vuln-operator')

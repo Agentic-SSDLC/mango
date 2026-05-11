@@ -4,7 +4,7 @@
 
 | Field | Value |
 |-------|-------|
-| Scanner | kubectl-recon v1.1.0 (Claude Code MCP) |
+| Scanner | mango v1.1.0 (Claude Code MCP) |
 | Platform | OpenShift (ROSA) 4.19.30 |
 | Kubernetes Version | 1.32 |
 | Nodes | 2 |
@@ -219,4 +219,4 @@ Neither namespace has NetworkPolicies. The externally exposed vuln-app can reach
 
 ---
 
-*Generated via kubectl-recon MCP plugin with Claude Code on OpenShift (ROSA) 4.19.30.*
+*Generated via mango MCP plugin with Claude Code on OpenShift (ROSA) 4.19.30.*

@@ -1,6 +1,6 @@
 # Compliance Standards Compatibility
 
-kubectl-recon maps every finding to seven compliance frameworks. This document explains how the tool supports each standard, which controls are covered, and what auditors need to know.
+mango maps every finding to seven compliance frameworks. This document explains how the tool supports each standard, which controls are covered, and what auditors need to know.
 
 ## Frameworks Supported
 
@@ -40,7 +40,7 @@ Source: [PCI DSS v4.0](https://www.pcisecuritystandards.org/)
 
 ### Key Controls Mapped
 
-| PCI DSS Control | kubectl-recon Rules |
+| PCI DSS Control | mango Rules |
 |----------------|-------------------|
 | 1.2 Network segmentation | K8S-SEC-011, K8S-SEC-081 |
 | 1.3 Restrict inbound traffic | K8S-SEC-002 |
@@ -57,7 +57,7 @@ Source: [HHS HIPAA Security Rule](https://www.hhs.gov/hipaa/for-professionals/se
 
 ### Key Safeguards Mapped
 
-| HIPAA Safeguard | kubectl-recon Rules |
+| HIPAA Safeguard | mango Rules |
 |----------------|-------------------|
 | **164.312(a)(1)** Access Control | K8S-SEC-001, K8S-SEC-003, K8S-SEC-006, K8S-SEC-030, K8S-SEC-031, K8S-SEC-056, K8S-SEC-060, K8S-SEC-061, K8S-SEC-071, K8S-SEC-081 |
 | **164.312(a)(2)(iv)** Encryption | K8S-SEC-009, K8S-SEC-052, K8S-SEC-070 |
@@ -68,7 +68,7 @@ Source: [HHS HIPAA Security Rule](https://www.hhs.gov/hipaa/for-professionals/se
 
 ### Pentest Requirements (2025 Update)
 
-The proposed 2025 HIPAA Security Rule update mandates annual penetration testing for all covered entities. kubectl-recon's PTES-aligned reports include the documentation, methodology, and evidence structure required for HIPAA pentest compliance.
+The proposed 2025 HIPAA Security Rule update mandates annual penetration testing for all covered entities. mango's PTES-aligned reports include the documentation, methodology, and evidence structure required for HIPAA pentest compliance.
 
 ## SOC 2 Trust Service Criteria
 
@@ -76,7 +76,7 @@ Source: [AICPA Trust Services Criteria](https://www.aicpa.org/)
 
 ### Key Criteria Mapped
 
-| SOC 2 Criterion | Description | kubectl-recon Rules |
+| SOC 2 Criterion | Description | mango Rules |
 |-----------------|-------------|-------------------|
 | **CC4.1** Monitoring Activities | Validate security controls are present and functioning | K8S-SEC-083 (audit logging), verification (--verify), prove_exploit |
 | **CC6.1** Logical Access | Restrict logical access to information assets | K8S-SEC-001, K8S-SEC-030, K8S-SEC-031, K8S-SEC-056, K8S-SEC-060, K8S-SEC-068, K8S-SEC-071, K8S-SEC-072, K8S-SEC-073 |
@@ -89,7 +89,7 @@ Source: [AICPA Trust Services Criteria](https://www.aicpa.org/)
 
 ### Type II Considerations
 
-SOC 2 Type II auditors expect penetration testing evidence demonstrating controls are functioning over time. kubectl-recon's engagement state management (--save-engagement, --resume, --baseline) provides the multi-session evidence trail auditors require.
+SOC 2 Type II auditors expect penetration testing evidence demonstrating controls are functioning over time. mango's engagement state management (--save-engagement, --resume, --baseline) provides the multi-session evidence trail auditors require.
 
 ## Using Compliance Data in Reports
 
