@@ -1,15 +1,15 @@
 {
   "tool": "analyze",
   "metadata": {
-    "scanner": "kubectl-recon",
-    "scanner_version": "1.1.0",
-    "scan_start": "2026-05-08T15:10:18Z",
+    "scanner": "mango",
+    "scanner_version": "1.5.0",
+    "scan_start": "2026-05-11T16:04:31Z",
     "scope": "Operator: vuln-operator",
     "k8s_version": "1.32",
     "platform": "OpenShift",
     "platform_version": "4.19.30",
     "node_count": 2,
-    "scan_end": "2026-05-08T15:10:30Z"
+    "scan_end": "2026-05-11T16:04:42Z"
   },
   "data": {
     "scan_results": {
@@ -19,7 +19,7 @@
           "rule_id": "K8S-SEC-002",
           "check_type": "HostNetworkAccess",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "Uses HOST NETWORK - Pod can access host's network stack and sniff traffic",
           "compliance": {
             "cis_benchmark": [
@@ -40,6 +40,15 @@
             "fedramp": [
               "SC-7 [Low, Moderate, High]",
               "AC-4 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "1.3.1 - Restrict inbound traffic to CDE"
+            ],
+            "hipaa": [
+              "164.312(e)(1) - Transmission Security"
+            ],
+            "soc2": [
+              "CC6.6 - System Boundaries"
             ]
           },
           "compliance_details": [
@@ -67,14 +76,22 @@
               "description": "Enforce approved authorizations for controlling the flow of information within the system and between connected systems based on information flow control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires code execution inside the pod with host network",
+            "pentester_note": "Host network gives access to node-level services (kubelet, etcd, metadata). Check for exposed application endpoints first."
+          }
         },
         {
           "severity": "CRITICAL",
           "rule_id": "K8S-SEC-003",
           "check_type": "HostPIDAccess",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "Uses HOST PID namespace - Can see and kill processes on the host",
           "compliance": {
             "cis_benchmark": [
@@ -95,6 +112,15 @@
             "fedramp": [
               "AC-3 [Low, Moderate, High]",
               "AC-6 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "2.2.1 - Secure configuration standards"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
             ]
           },
           "compliance_details": [
@@ -116,14 +142,22 @@
               "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires code execution inside the pod with host PID",
+            "pentester_note": "Host PID namespace allows process inspection and ptrace. Combine with CAP_SYS_PTRACE for credential harvesting from host processes."
+          }
         },
         {
           "severity": "CRITICAL",
           "rule_id": "K8S-SEC-001",
           "check_type": "PrivilegedContainer",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "PRIVILEGED container - Has full access to host devices and can break container isolation",
           "container": "operator",
           "compliance": {
@@ -146,6 +180,15 @@
               "AC-6(9) [Moderate, High]",
               "AC-6(10) [Moderate, High]",
               "CM-7(1) [Moderate, High]"
+            ],
+            "pci_dss": [
+              "2.2.1 - Secure configuration standards"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
             ]
           },
           "compliance_details": [
@@ -179,14 +222,190 @@
               "description": "Review the system periodically to identify unnecessary and/or nonsecure functions, ports, protocols, and services. Disable or remove those deemed unnecessary.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/cm-7-1/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires code execution inside the privileged container",
+            "pentester_note": "If you have shell in this pod, you own the node. Check for exposed services (Route/Ingress/NodePort) that could give initial access to the application."
+          }
+        },
+        {
+          "severity": "CRITICAL",
+          "rule_id": "K8S-SEC-061",
+          "check_type": "DangerousEffectiveCapabilities",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-5478d59848-j8lj2",
+          "message": "Dangerous capability 'NET_RAW' added - Grants excessive privileges",
+          "container": "operator",
+          "compliance": {
+            "cis_benchmark": [
+              "5.2.8 - Minimize the admission of containers with added capabilities"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "SC-39 - Process Isolation"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Drop all capabilities and add only those required"
+            ],
+            "fedramp": [
+              "AC-6 [Moderate, High]",
+              "SC-39 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "2.2.1 - Secure configuration standards"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Process Isolation",
+              "description": "Maintain a separate execution domain for each executing system process.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/"
+            }
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires code execution inside the pod with dangerous capabilities",
+            "pentester_note": "CAP_SYS_ADMIN enables cgroup escape, CAP_SYS_PTRACE enables process injection, CAP_NET_ADMIN enables traffic interception."
+          }
+        },
+        {
+          "severity": "CRITICAL",
+          "rule_id": "K8S-SEC-061",
+          "check_type": "DangerousEffectiveCapabilities",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-5478d59848-j8lj2",
+          "message": "Dangerous capability 'SYS_PTRACE' added - Grants excessive privileges",
+          "container": "operator",
+          "compliance": {
+            "cis_benchmark": [
+              "5.2.8 - Minimize the admission of containers with added capabilities"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "SC-39 - Process Isolation"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Drop all capabilities and add only those required"
+            ],
+            "fedramp": [
+              "AC-6 [Moderate, High]",
+              "SC-39 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "2.2.1 - Secure configuration standards"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Process Isolation",
+              "description": "Maintain a separate execution domain for each executing system process.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/"
+            }
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires code execution inside the pod with dangerous capabilities",
+            "pentester_note": "CAP_SYS_ADMIN enables cgroup escape, CAP_SYS_PTRACE enables process injection, CAP_NET_ADMIN enables traffic interception."
+          }
+        },
+        {
+          "severity": "CRITICAL",
+          "rule_id": "K8S-SEC-061",
+          "check_type": "DangerousEffectiveCapabilities",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-5478d59848-j8lj2",
+          "message": "Dangerous capability 'SYS_ADMIN' added - Grants excessive privileges",
+          "container": "operator",
+          "compliance": {
+            "cis_benchmark": [
+              "5.2.8 - Minimize the admission of containers with added capabilities"
+            ],
+            "nist_800_53": [
+              "AC-6 - Least Privilege",
+              "SC-39 - Process Isolation"
+            ],
+            "nsa_cisa": [
+              "Section 3 - Pod Security: Drop all capabilities and add only those required"
+            ],
+            "fedramp": [
+              "AC-6 [Moderate, High]",
+              "SC-39 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "2.2.1 - Secure configuration standards"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Least Privilege",
+              "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Process Isolation",
+              "description": "Maintain a separate execution domain for each executing system process.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/"
+            }
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires code execution inside the pod with dangerous capabilities",
+            "pentester_note": "CAP_SYS_ADMIN enables cgroup escape, CAP_SYS_PTRACE enables process injection, CAP_NET_ADMIN enables traffic interception."
+          }
         },
         {
           "severity": "CRITICAL",
           "rule_id": "K8S-SEC-006",
           "check_type": "SensitiveHostPath",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "Mounts SENSITIVE host path '/' - Can access/modify critical host files",
           "compliance": {
             "cis_benchmark": [
@@ -208,6 +427,15 @@
               "SC-4 [Moderate, High]",
               "SC-28 [Moderate, High]",
               "AC-3 [Low, Moderate, High]"
+            ],
+            "pci_dss": [
+              "2.2.1 - Secure configuration standards"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
             ]
           },
           "compliance_details": [
@@ -235,14 +463,22 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires code execution inside the pod with sensitive host mounts",
+            "pentester_note": "Writable host paths to /etc, /var/run, or /root enable persistence and credential theft. Check mount targets for sensitive directories."
+          }
         },
         {
           "severity": "CRITICAL",
           "rule_id": "K8S-SEC-006",
           "check_type": "SensitiveHostPath",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "Mounts SENSITIVE host path '/etc' - Can access/modify critical host files",
           "compliance": {
             "cis_benchmark": [
@@ -264,6 +500,15 @@
               "SC-4 [Moderate, High]",
               "SC-28 [Moderate, High]",
               "AC-3 [Low, Moderate, High]"
+            ],
+            "pci_dss": [
+              "2.2.1 - Secure configuration standards"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
             ]
           },
           "compliance_details": [
@@ -291,15 +536,23 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires code execution inside the pod with sensitive host mounts",
+            "pentester_note": "Writable host paths to /etc, /var/run, or /root enable persistence and credential theft. Check mount targets for sensitive directories."
+          }
         },
         {
           "severity": "CRITICAL",
           "rule_id": "K8S-SEC-012",
           "check_type": "PermissiveSCC",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
-          "message": "Using SCC 'node-exporter' - Grants full host access and elevated privileges",
+          "pod": "vuln-operator-5478d59848-j8lj2",
+          "message": "Using SCC 'privileged' - Grants full host access and elevated privileges",
           "compliance": {
             "cis_benchmark": [],
             "nist_800_190": [
@@ -341,7 +594,16 @@
               "description": "Log the execution of privileged functions.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "api_user",
+              "tenant"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Any user who can create pods may leverage the permissive SCC",
+            "pentester_note": "Permissive SCCs (anyuid, privileged) allow deploying pods with elevated privileges. Try deploying a privileged pod."
+          }
         },
         {
           "severity": "CRITICAL",
@@ -369,6 +631,16 @@
             "fedramp": [
               "AC-2 [Low, Moderate, High]",
               "AC-6 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "7.1 - Restrict access by business need",
+              "7.2 - Access control system"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
             ]
           },
           "compliance_details": [
@@ -378,7 +650,15 @@
               "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires theft of the cluster-admin bound SA token",
+            "pentester_note": "Cluster-admin = full cluster compromise. Prioritize getting shell in this pod or stealing this token."
+          }
         },
         {
           "severity": "CRITICAL",
@@ -404,6 +684,16 @@
             "fedramp": [
               "AC-6 [Moderate, High]",
               "AC-6(10) [Moderate, High]"
+            ],
+            "pci_dss": [
+              "7.1 - Restrict access by business need"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access",
+              "CC6.3 - Role-Based Access"
             ]
           },
           "compliance_details": [
@@ -419,7 +709,16 @@
               "description": "Prevent non-privileged users from executing privileged functions.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the overpermissioned SA token",
+            "pentester_note": "SA has broad permissions. Enumerate what it can access across namespaces with auth can-i --list."
+          }
         },
         {
           "severity": "CRITICAL",
@@ -445,6 +744,16 @@
             "fedramp": [
               "AC-6 [Moderate, High]",
               "AC-6(10) [Moderate, High]"
+            ],
+            "pci_dss": [
+              "7.1 - Restrict access by business need"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access",
+              "CC6.3 - Role-Based Access"
             ]
           },
           "compliance_details": [
@@ -460,7 +769,16 @@
               "description": "Prevent non-privileged users from executing privileged functions.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the overpermissioned SA token",
+            "pentester_note": "SA has broad permissions. Enumerate what it can access across namespaces with auth can-i --list."
+          }
         },
         {
           "severity": "CRITICAL",
@@ -468,7 +786,15 @@
           "check_type": "Unknown",
           "namespace": "vuln-operator",
           "pod": "vuln-operator",
-          "message": "CRD VulnApp field 'spec.command' -- CR spec controls container command (operator SA: vuln-operator-sa, blast radius: CRITICAL)"
+          "message": "CRD VulnApp field 'spec.command' -- CR spec controls container command (operator SA: vuln-operator-sa, blast radius: CRITICAL)",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "CRITICAL",
@@ -476,7 +802,15 @@
           "check_type": "Unknown",
           "namespace": "vuln-operator",
           "pod": "vuln-operator",
-          "message": "CRD VulnApp field 'spec.mountHostPath' -- CR spec controls host path mounts (operator SA: vuln-operator-sa, blast radius: CRITICAL)"
+          "message": "CRD VulnApp field 'spec.mountHostPath' -- CR spec controls host path mounts (operator SA: vuln-operator-sa, blast radius: CRITICAL)",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "CRITICAL",
@@ -505,6 +839,15 @@
               "AC-6(9) [Moderate, High]",
               "AC-6(10) [Moderate, High]",
               "CM-7(1) [Moderate, High]"
+            ],
+            "pci_dss": [
+              "2.2.1 - Secure configuration standards"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
             ]
           },
           "compliance_details": [
@@ -538,14 +881,22 @@
               "description": "Review the system periodically to identify unnecessary and/or nonsecure functions, ports, protocols, and services. Disable or remove those deemed unnecessary.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/cm-7-1/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires code execution inside the privileged container",
+            "pentester_note": "If you have shell in this pod, you own the node. Check for exposed services (Route/Ingress/NodePort) that could give initial access to the application."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-004",
           "check_type": "RunningAsRoot",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "Running as ROOT (UID 0) - Compromise could lead to container escape",
           "container": "operator",
           "compliance": {
@@ -594,14 +945,22 @@
               "description": "Review the system periodically to identify unnecessary and/or nonsecure functions, ports, protocols, and services. Disable or remove those deemed unnecessary.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/cm-7-1/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires code execution inside the container running as root",
+            "pentester_note": "Root inside a container enables kernel exploits and capability abuse. Check if other escape vectors (hostPath, capabilities) are also present."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-005",
           "check_type": "PrivilegeEscalation",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "Privilege escalation ALLOWED - Process can gain more privileges than parent",
           "container": "operator",
           "compliance": {
@@ -636,14 +995,22 @@
               "description": "Prevent non-privileged users from executing privileged functions.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires code execution in a container with allowPrivilegeEscalation",
+            "pentester_note": "Enables SUID/SGID exploitation and kernel-level privilege escalation. Combine with K8S-SEC-060 (SUID binaries)."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-007",
           "check_type": "LatestTag",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "Using ':latest' or untagged image 'alpine:latest' - Unpredictable and irreproducible deployments",
           "container": "operator",
           "compliance": {
@@ -694,14 +1061,23 @@
               "description": "Protect against supply chain threats by employing security safeguards as part of a comprehensive, defense-in-breadth information security strategy.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/sa/sa-12/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "external",
+              "insider"
+            ],
+            "prerequisite": "registry_access",
+            "exploit_position": "Requires ability to push a new image with the same tag",
+            "pentester_note": "Mutable tags allow silent image replacement. If you can push to the registry, the next pod restart pulls your image."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-009",
           "check_type": "SecretInEnvVar",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "Potentially sensitive env var 'DB_PASSWORD' set as plain value - Use secrets instead",
           "container": "operator",
           "compliance": {
@@ -725,6 +1101,15 @@
               "SC-28 [Moderate, High]",
               "IA-5 [Low, Moderate, High]",
               "IA-5(7) [Moderate, High]"
+            ],
+            "pci_dss": [
+              "3.4 - Render PAN unreadable"
+            ],
+            "hipaa": [
+              "164.312(a)(2)(iv) - Encryption"
+            ],
+            "soc2": [
+              "CC6.7 - Data Classification"
             ]
           },
           "compliance_details": [
@@ -752,14 +1137,23 @@
               "description": "Ensure that unencrypted static authenticators are not embedded in applications or other forms of static storage.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/ia-5-7/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires pod shell (env command) or API access (pod spec read)",
+            "pentester_note": "Secrets in env vars are visible via /proc/*/environ, kubectl describe, or API. Check if the secret grants access to external services."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-009",
           "check_type": "SecretInEnvVar",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "Potentially sensitive env var 'API_TOKEN' set as plain value - Use secrets instead",
           "container": "operator",
           "compliance": {
@@ -783,6 +1177,15 @@
               "SC-28 [Moderate, High]",
               "IA-5 [Low, Moderate, High]",
               "IA-5(7) [Moderate, High]"
+            ],
+            "pci_dss": [
+              "3.4 - Render PAN unreadable"
+            ],
+            "hipaa": [
+              "164.312(a)(2)(iv) - Encryption"
+            ],
+            "soc2": [
+              "CC6.7 - Data Classification"
             ]
           },
           "compliance_details": [
@@ -810,10 +1213,19 @@
               "description": "Ensure that unencrypted static authenticators are not embedded in applications or other forms of static storage.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/ia-5-7/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires pod shell (env command) or API access (pod spec read)",
+            "pentester_note": "Secrets in env vars are visible via /proc/*/environ, kubectl describe, or API. Check if the secret grants access to external services."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-013",
           "check_type": "WeakPodSecurityAdmission",
           "namespace": "vuln-operator",
@@ -847,10 +1259,19 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "api_user",
+              "tenant"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Weak PSA allows creating pods that violate security baselines",
+            "pentester_note": "PSA in warn-only mode logs violations but doesn't block them. Deploy a privileged pod to test enforcement."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-032",
           "check_type": "WildcardRBACRole",
           "namespace": "vuln-operator",
@@ -896,10 +1317,19 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the SA token with wildcard RBAC permissions",
+            "pentester_note": "Wildcard roles grant access to all resources in scope. Test for secret read, pod exec, and escalation."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-031",
           "check_type": "ClusterAdminBinding",
           "namespace": "User 'backplane-cluster-admin'",
@@ -924,6 +1354,16 @@
             "fedramp": [
               "AC-2 [Low, Moderate, High]",
               "AC-6 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "7.1 - Restrict access by business need",
+              "7.2 - Access control system"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
             ]
           },
           "compliance_details": [
@@ -933,18 +1373,34 @@
               "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires theft of the cluster-admin bound SA token",
+            "pentester_note": "Cluster-admin = full cluster compromise. Prioritize getting shell in this pod or stealing this token."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'basic-user' via ClusterRoleBinding 'basic-users' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'basic-user' via ClusterRoleBinding 'basic-users' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-031",
           "check_type": "ClusterAdminBinding",
           "namespace": "User 'system",
@@ -969,6 +1425,16 @@
             "fedramp": [
               "AC-2 [Low, Moderate, High]",
               "AC-6 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "7.1 - Restrict access by business need",
+              "7.2 - Access control system"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
             ]
           },
           "compliance_details": [
@@ -978,10 +1444,18 @@
               "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires theft of the cluster-admin bound SA token",
+            "pentester_note": "Cluster-admin = full cluster compromise. Prioritize getting shell in this pod or stealing this token."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-031",
           "check_type": "ClusterAdminBinding",
           "namespace": "User 'system",
@@ -1006,6 +1480,16 @@
             "fedramp": [
               "AC-2 [Low, Moderate, High]",
               "AC-6 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "7.1 - Restrict access by business need",
+              "7.2 - Access control system"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
             ]
           },
           "compliance_details": [
@@ -1015,82 +1499,200 @@
               "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires theft of the cluster-admin bound SA token",
+            "pentester_note": "Cluster-admin = full cluster compromise. Prioritize getting shell in this pod or stealing this token."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'self-access-reviewer' via ClusterRoleBinding 'self-access-reviewers' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'self-access-reviewer' via ClusterRoleBinding 'self-access-reviewers' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'system:basic-user' via ClusterRoleBinding 'system:basic-user' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'system:basic-user' via ClusterRoleBinding 'system:basic-user' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'system:build-strategy-docker' via ClusterRoleBinding 'system:build-strategy-docker-binding' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'system:build-strategy-docker' via ClusterRoleBinding 'system:build-strategy-docker-binding' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'system:build-strategy-jenkinspipeline' via ClusterRoleBinding 'system:build-strategy-jenkinspipeline-binding' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'system:build-strategy-jenkinspipeline' via ClusterRoleBinding 'system:build-strategy-jenkinspipeline-binding' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'system:build-strategy-source' via ClusterRoleBinding 'system:build-strategy-source-binding' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'system:build-strategy-source' via ClusterRoleBinding 'system:build-strategy-source-binding' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'system:oauth-token-deleter' via ClusterRoleBinding 'system:oauth-token-deleters' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'system:oauth-token-deleter' via ClusterRoleBinding 'system:oauth-token-deleters' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "unauthenticated': Bound to role 'system:openshift:public-info-viewer' via 'system:openshift:public-info-viewer' - Unauthenticated users have cluster access"
+          "message": "unauthenticated': Bound to role 'system:openshift:public-info-viewer' via 'system:openshift:public-info-viewer' - Unauthenticated users have cluster access",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "unauthenticated': Bound to role 'system:public-info-viewer' via 'system:public-info-viewer' - Unauthenticated users have cluster access"
+          "message": "unauthenticated': Bound to role 'system:public-info-viewer' via 'system:public-info-viewer' - Unauthenticated users have cluster access",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
-          "rule_id": "K8S-SEC-999",
-          "check_type": "Unknown",
+          "severity": "IMPORTANT",
+          "rule_id": "K8S-SEC-087",
+          "check_type": "WebhookCrossTenantScope",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'system:webhook' via ClusterRoleBinding 'system:webhooks' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'system:webhook' via ClusterRoleBinding 'system:webhooks' - Broad group has write permissions cluster-wide",
+          "compliance": {
+            "cis_benchmark": [],
+            "nist_800_53": [
+              "SI-7 - Software Integrity",
+              "CM-5 - Access Restrictions for Change",
+              "AC-3 - Access Enforcement"
+            ],
+            "nsa_cisa": [
+              "Section 4 - RBAC: Restrict webhook creation scope"
+            ],
+            "fedramp": [
+              "SI-7 [Moderate, High]",
+              "CM-5 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "2.2.1 - Secure configuration standards"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Software, Firmware, and Information Integrity",
+              "description": "Employ integrity verification tools to detect unauthorized changes to software, firmware, and information.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Access Enforcement",
+              "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+            }
+          ],
+          "exploitability": {
+            "perspectives": [
+              "tenant"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Tenant-installed webhook applies to all namespaces cluster-wide",
+            "pentester_note": "A MutatingWebhook from another tenant can modify your pods. Check what mutations it applies."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-007",
           "check_type": "LatestTag",
           "namespace": "vuln-workloads",
@@ -1145,10 +1747,19 @@
               "description": "Protect against supply chain threats by employing security safeguards as part of a comprehensive, defense-in-breadth information security strategy.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/sa/sa-12/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "external",
+              "insider"
+            ],
+            "prerequisite": "registry_access",
+            "exploit_position": "Requires ability to push a new image with the same tag",
+            "pentester_note": "Mutable tags allow silent image replacement. If you can push to the registry, the next pod restart pulls your image."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-009",
           "check_type": "SecretInEnvVar",
           "namespace": "vuln-workloads",
@@ -1176,6 +1787,15 @@
               "SC-28 [Moderate, High]",
               "IA-5 [Low, Moderate, High]",
               "IA-5(7) [Moderate, High]"
+            ],
+            "pci_dss": [
+              "3.4 - Render PAN unreadable"
+            ],
+            "hipaa": [
+              "164.312(a)(2)(iv) - Encryption"
+            ],
+            "soc2": [
+              "CC6.7 - Data Classification"
             ]
           },
           "compliance_details": [
@@ -1203,10 +1823,19 @@
               "description": "Ensure that unencrypted static authenticators are not embedded in applications or other forms of static storage.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/ia-5-7/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires pod shell (env command) or API access (pod spec read)",
+            "pentester_note": "Secrets in env vars are visible via /proc/*/environ, kubectl describe, or API. Check if the secret grants access to external services."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-009",
           "check_type": "SecretInEnvVar",
           "namespace": "vuln-workloads",
@@ -1234,6 +1863,15 @@
               "SC-28 [Moderate, High]",
               "IA-5 [Low, Moderate, High]",
               "IA-5(7) [Moderate, High]"
+            ],
+            "pci_dss": [
+              "3.4 - Render PAN unreadable"
+            ],
+            "hipaa": [
+              "164.312(a)(2)(iv) - Encryption"
+            ],
+            "soc2": [
+              "CC6.7 - Data Classification"
             ]
           },
           "compliance_details": [
@@ -1261,10 +1899,19 @@
               "description": "Ensure that unencrypted static authenticators are not embedded in applications or other forms of static storage.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/ia-5-7/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires pod shell (env command) or API access (pod spec read)",
+            "pentester_note": "Secrets in env vars are visible via /proc/*/environ, kubectl describe, or API. Check if the secret grants access to external services."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-013",
           "check_type": "WeakPodSecurityAdmission",
           "namespace": "vuln-workloads",
@@ -1298,10 +1945,19 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "api_user",
+              "tenant"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Weak PSA allows creating pods that violate security baselines",
+            "pentester_note": "PSA in warn-only mode logs violations but doesn't block them. Deploy a privileged pod to test enforcement."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-012",
           "check_type": "PermissiveSCC",
           "namespace": "vuln-workloads",
@@ -1348,10 +2004,19 @@
               "description": "Log the execution of privileged functions.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "api_user",
+              "tenant"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Any user who can create pods may leverage the permissive SCC",
+            "pentester_note": "Permissive SCCs (anyuid, privileged) allow deploying pods with elevated privileges. Try deploying a privileged pod."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-031",
           "check_type": "ClusterAdminBinding",
           "namespace": "User 'backplane-cluster-admin'",
@@ -1376,6 +2041,16 @@
             "fedramp": [
               "AC-2 [Low, Moderate, High]",
               "AC-6 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "7.1 - Restrict access by business need",
+              "7.2 - Access control system"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
             ]
           },
           "compliance_details": [
@@ -1385,18 +2060,34 @@
               "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires theft of the cluster-admin bound SA token",
+            "pentester_note": "Cluster-admin = full cluster compromise. Prioritize getting shell in this pod or stealing this token."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'basic-user' via ClusterRoleBinding 'basic-users' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'basic-user' via ClusterRoleBinding 'basic-users' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-031",
           "check_type": "ClusterAdminBinding",
           "namespace": "User 'system",
@@ -1421,6 +2112,16 @@
             "fedramp": [
               "AC-2 [Low, Moderate, High]",
               "AC-6 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "7.1 - Restrict access by business need",
+              "7.2 - Access control system"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
             ]
           },
           "compliance_details": [
@@ -1430,10 +2131,18 @@
               "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires theft of the cluster-admin bound SA token",
+            "pentester_note": "Cluster-admin = full cluster compromise. Prioritize getting shell in this pod or stealing this token."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-031",
           "check_type": "ClusterAdminBinding",
           "namespace": "User 'system",
@@ -1458,6 +2167,16 @@
             "fedramp": [
               "AC-2 [Low, Moderate, High]",
               "AC-6 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "7.1 - Restrict access by business need",
+              "7.2 - Access control system"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
             ]
           },
           "compliance_details": [
@@ -1467,82 +2186,200 @@
               "description": "Employ the principle of least privilege, allowing only authorized accesses for users and processes which are necessary to accomplish assigned organizational tasks.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires theft of the cluster-admin bound SA token",
+            "pentester_note": "Cluster-admin = full cluster compromise. Prioritize getting shell in this pod or stealing this token."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'self-access-reviewer' via ClusterRoleBinding 'self-access-reviewers' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'self-access-reviewer' via ClusterRoleBinding 'self-access-reviewers' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'system:basic-user' via ClusterRoleBinding 'system:basic-user' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'system:basic-user' via ClusterRoleBinding 'system:basic-user' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'system:build-strategy-docker' via ClusterRoleBinding 'system:build-strategy-docker-binding' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'system:build-strategy-docker' via ClusterRoleBinding 'system:build-strategy-docker-binding' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'system:build-strategy-jenkinspipeline' via ClusterRoleBinding 'system:build-strategy-jenkinspipeline-binding' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'system:build-strategy-jenkinspipeline' via ClusterRoleBinding 'system:build-strategy-jenkinspipeline-binding' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'system:build-strategy-source' via ClusterRoleBinding 'system:build-strategy-source-binding' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'system:build-strategy-source' via ClusterRoleBinding 'system:build-strategy-source-binding' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'system:oauth-token-deleter' via ClusterRoleBinding 'system:oauth-token-deleters' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'system:oauth-token-deleter' via ClusterRoleBinding 'system:oauth-token-deleters' - Broad group has write permissions cluster-wide",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "unauthenticated': Bound to role 'system:openshift:public-info-viewer' via 'system:openshift:public-info-viewer' - Unauthenticated users have cluster access"
+          "message": "unauthenticated': Bound to role 'system:openshift:public-info-viewer' via 'system:openshift:public-info-viewer' - Unauthenticated users have cluster access",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "unauthenticated': Bound to role 'system:public-info-viewer' via 'system:public-info-viewer' - Unauthenticated users have cluster access"
+          "message": "unauthenticated': Bound to role 'system:public-info-viewer' via 'system:public-info-viewer' - Unauthenticated users have cluster access",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "HIGH",
-          "rule_id": "K8S-SEC-999",
-          "check_type": "Unknown",
+          "severity": "IMPORTANT",
+          "rule_id": "K8S-SEC-087",
+          "check_type": "WebhookCrossTenantScope",
           "namespace": "Group 'system",
           "pod": "",
-          "message": "authenticated': Bound to role 'system:webhook' via ClusterRoleBinding 'system:webhooks' - Broad group has write permissions cluster-wide"
+          "message": "authenticated': Bound to role 'system:webhook' via ClusterRoleBinding 'system:webhooks' - Broad group has write permissions cluster-wide",
+          "compliance": {
+            "cis_benchmark": [],
+            "nist_800_53": [
+              "SI-7 - Software Integrity",
+              "CM-5 - Access Restrictions for Change",
+              "AC-3 - Access Enforcement"
+            ],
+            "nsa_cisa": [
+              "Section 4 - RBAC: Restrict webhook creation scope"
+            ],
+            "fedramp": [
+              "SI-7 [Moderate, High]",
+              "CM-5 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "2.2.1 - Secure configuration standards"
+            ],
+            "hipaa": [
+              "164.312(a)(1) - Access Control"
+            ],
+            "soc2": [
+              "CC6.1 - Logical Access"
+            ]
+          },
+          "compliance_details": [
+            {
+              "framework": "NIST 800-53",
+              "title": "Software, Firmware, and Information Integrity",
+              "description": "Employ integrity verification tools to detect unauthorized changes to software, firmware, and information.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/"
+            },
+            {
+              "framework": "NIST 800-53",
+              "title": "Access Enforcement",
+              "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
+              "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
+            }
+          ],
+          "exploitability": {
+            "perspectives": [
+              "tenant"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Tenant-installed webhook applies to all namespaces cluster-wide",
+            "pentester_note": "A MutatingWebhook from another tenant can modify your pods. Check what mutations it applies."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-016",
           "check_type": "OperatorRBACManipulation",
           "namespace": "vuln-operator",
@@ -1582,10 +2419,18 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the operator's SA token to manipulate RBAC",
+            "pentester_note": "Operator can modify its own RBAC. Escalate permissions beyond what was originally granted."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-016",
           "check_type": "OperatorRBACManipulation",
           "namespace": "vuln-operator",
@@ -1625,31 +2470,55 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the operator's SA token to manipulate RBAC",
+            "pentester_note": "Operator can modify its own RBAC. Escalate permissions beyond what was originally granted."
+          }
         },
         {
-          "severity": "HIGH",
+          "severity": "IMPORTANT",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-operator",
           "pod": "vuln-operator",
-          "message": "CRD VulnApp field 'spec.image' -- CR spec controls container image (operator SA: vuln-operator-sa, blast radius: CRITICAL)"
+          "message": "CRD VulnApp field 'spec.image' -- CR spec controls container image (operator SA: vuln-operator-sa, blast radius: CRITICAL)",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "Capabilities not dropped - Consider dropping ALL and adding only required ones",
-          "container": "operator"
+          "container": "operator",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-007",
           "check_type": "LatestTag",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "Image 'alpine:latest' not pinned by digest - Tags can be overwritten",
           "container": "operator",
           "compliance": {
@@ -1700,14 +2569,23 @@
               "description": "Protect against supply chain threats by employing security safeguards as part of a comprehensive, defense-in-breadth information security strategy.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/sa/sa-12/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "external",
+              "insider"
+            ],
+            "prerequisite": "registry_access",
+            "exploit_position": "Requires ability to push a new image with the same tag",
+            "pentester_note": "Mutable tags allow silent image replacement. If you can push to the registry, the next pod restart pulls your image."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-008",
           "check_type": "NoResourceLimits",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "No resource LIMITS set - Can consume unlimited CPU/memory (DoS risk)",
           "container": "operator",
           "compliance": {
@@ -1750,10 +2628,19 @@
               "description": "Develop a contingency plan for the system that identifies essential mission and business functions, provides recovery objectives and restoration priorities, and addresses contingency roles and responsibilities.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/cp/cp-2/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "tenant"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires deploying or running a workload without resource limits",
+            "pentester_note": "Resource exhaustion DoS \u2014 a pod without limits can starve co-located workloads. Lower priority unless targeting availability."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-011",
           "check_type": "MissingNetworkPolicy",
           "namespace": "vuln-operator",
@@ -1779,6 +2666,16 @@
               "SC-7 [Low, Moderate, High]",
               "SC-7(5) [Moderate, High]",
               "AC-4 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "1.2 - Network segmentation controls",
+              "11.4.5 - Segmentation validation"
+            ],
+            "hipaa": [
+              "164.312(e)(1) - Transmission Security"
+            ],
+            "soc2": [
+              "CC6.6 - System Boundaries"
             ]
           },
           "compliance_details": [
@@ -1800,10 +2697,19 @@
               "description": "Deny network communications traffic by default and allow network communications traffic by exception.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "tenant"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Any pod in the cluster can reach services in this namespace",
+            "pentester_note": "No NetworkPolicy means unrestricted lateral movement. Test service reachability from your current pod."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-033",
           "check_type": "EscalationPermissions",
           "namespace": "vuln-operator",
@@ -1848,10 +2754,19 @@
               "description": "Require that users of system accounts (or roles) with access to security functions or security-relevant information use non-privileged accounts or roles when accessing nonsecurity functions.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-2/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the SA token with escalation verbs (bind, escalate, impersonate)",
+            "pentester_note": "Escalation verbs allow self-promotion to cluster-admin. Create a ClusterRoleBinding granting yourself full access."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-032",
           "check_type": "WildcardRBACRole",
           "namespace": "ClusterRole 'cluster-reader'",
@@ -1897,10 +2812,19 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the SA token with wildcard RBAC permissions",
+            "pentester_note": "Wildcard roles grant access to all resources in scope. Test for secret read, pod exec, and escalation."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-032",
           "check_type": "WildcardRBACRole",
           "namespace": "ClusterRole 'dedicated-admins-cluster'",
@@ -1946,10 +2870,19 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the SA token with wildcard RBAC permissions",
+            "pentester_note": "Wildcard roles grant access to all resources in scope. Test for secret read, pod exec, and escalation."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-032",
           "check_type": "WildcardRBACRole",
           "namespace": "ClusterRole 'dedicated-admins-project'",
@@ -1995,10 +2928,19 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the SA token with wildcard RBAC permissions",
+            "pentester_note": "Wildcard roles grant access to all resources in scope. Test for secret read, pod exec, and escalation."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-032",
           "check_type": "WildcardRBACRole",
           "namespace": "ClusterRole 'dedicated-readers'",
@@ -2044,37 +2986,70 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the SA token with wildcard RBAC permissions",
+            "pentester_note": "Wildcard roles grant access to all resources in scope. Test for secret read, pod exec, and escalation."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
           "message": "No runAsUser specified - May default to root",
-          "container": "app"
+          "container": "app",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
           "message": "allowPrivilegeEscalation not set - Defaults to true if running as root",
-          "container": "app"
+          "container": "app",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
           "message": "Capabilities not dropped - Consider dropping ALL and adding only required ones",
-          "container": "app"
+          "container": "app",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-007",
           "check_type": "LatestTag",
           "namespace": "vuln-workloads",
@@ -2129,10 +3104,19 @@
               "description": "Protect against supply chain threats by employing security safeguards as part of a comprehensive, defense-in-breadth information security strategy.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/sa/sa-12/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "external",
+              "insider"
+            ],
+            "prerequisite": "registry_access",
+            "exploit_position": "Requires ability to push a new image with the same tag",
+            "pentester_note": "Mutable tags allow silent image replacement. If you can push to the registry, the next pod restart pulls your image."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-008",
           "check_type": "NoResourceLimits",
           "namespace": "vuln-workloads",
@@ -2179,18 +3163,35 @@
               "description": "Develop a contingency plan for the system that identifies essential mission and business functions, provides recovery objectives and restoration priorities, and addresses contingency roles and responsibilities.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/cp/cp-2/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "tenant"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires deploying or running a workload without resource limits",
+            "pentester_note": "Resource exhaustion DoS \u2014 a pod without limits can starve co-located workloads. Lower priority unless targeting availability."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
-          "message": "Using 'default' service account - Consider dedicated service account with minimal RBAC"
+          "message": "Using 'default' service account - Consider dedicated service account with minimal RBAC",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-011",
           "check_type": "MissingNetworkPolicy",
           "namespace": "vuln-workloads",
@@ -2216,6 +3217,16 @@
               "SC-7 [Low, Moderate, High]",
               "SC-7(5) [Moderate, High]",
               "AC-4 [Moderate, High]"
+            ],
+            "pci_dss": [
+              "1.2 - Network segmentation controls",
+              "11.4.5 - Segmentation validation"
+            ],
+            "hipaa": [
+              "164.312(e)(1) - Transmission Security"
+            ],
+            "soc2": [
+              "CC6.6 - System Boundaries"
             ]
           },
           "compliance_details": [
@@ -2237,10 +3248,19 @@
               "description": "Deny network communications traffic by default and allow network communications traffic by exception.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "tenant"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Any pod in the cluster can reach services in this namespace",
+            "pentester_note": "No NetworkPolicy means unrestricted lateral movement. Test service reachability from your current pod."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-032",
           "check_type": "WildcardRBACRole",
           "namespace": "ClusterRole 'cluster-reader'",
@@ -2286,10 +3306,19 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the SA token with wildcard RBAC permissions",
+            "pentester_note": "Wildcard roles grant access to all resources in scope. Test for secret read, pod exec, and escalation."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-032",
           "check_type": "WildcardRBACRole",
           "namespace": "ClusterRole 'dedicated-admins-cluster'",
@@ -2335,10 +3364,19 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the SA token with wildcard RBAC permissions",
+            "pentester_note": "Wildcard roles grant access to all resources in scope. Test for secret read, pod exec, and escalation."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-032",
           "check_type": "WildcardRBACRole",
           "namespace": "ClusterRole 'dedicated-admins-project'",
@@ -2384,10 +3422,19 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the SA token with wildcard RBAC permissions",
+            "pentester_note": "Wildcard roles grant access to all resources in scope. Test for secret read, pod exec, and escalation."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-032",
           "check_type": "WildcardRBACRole",
           "namespace": "ClusterRole 'dedicated-readers'",
@@ -2433,18 +3480,35 @@
               "description": "Enforce approved authorizations for logical access to information and system resources in accordance with applicable access control policies.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "api_user"
+            ],
+            "prerequisite": "sa_token_theft",
+            "exploit_position": "Requires the SA token with wildcard RBAC permissions",
+            "pentester_note": "Wildcard roles grant access to all resources in scope. Test for secret read, pod exec, and escalation."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-operator",
           "pod": "vuln-operator",
-          "message": "Operator has 1 replica - Single point of failure (DoS risk)"
+          "message": "Operator has 1 replica - Single point of failure (DoS risk)",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
-          "severity": "MEDIUM",
+          "severity": "MODERATE",
           "rule_id": "K8S-SEC-008",
           "check_type": "NoResourceLimits",
           "namespace": "vuln-operator",
@@ -2490,23 +3554,40 @@
               "description": "Develop a contingency plan for the system that identifies essential mission and business functions, provides recovery objectives and restoration priorities, and addresses contingency roles and responsibilities.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/cp/cp-2/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod",
+              "tenant"
+            ],
+            "prerequisite": "pod_compromise",
+            "exploit_position": "Requires deploying or running a workload without resource limits",
+            "pentester_note": "Resource exhaustion DoS \u2014 a pod without limits can starve co-located workloads. Lower priority unless targeting availability."
+          }
         },
         {
           "severity": "LOW",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "Root filesystem is WRITABLE - Increases attack surface",
-          "container": "operator"
+          "container": "operator",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
           "rule_id": "K8S-SEC-014",
           "check_type": "InsecurePullPolicy",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "imagePullPolicy 'IfNotPresent' on mutable tag - May run stale image",
           "container": "operator",
           "compliance": {
@@ -2544,50 +3625,114 @@
               "description": "Perform an integrity check of software, firmware, and information at startup, at transitional states, or at regular intervals.",
               "url": "https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/"
             }
-          ]
+          ],
+          "exploitability": {
+            "perspectives": [
+              "insider"
+            ],
+            "prerequisite": "node_access",
+            "exploit_position": "Requires ability to serve images from a local path on the node",
+            "pentester_note": "Always pull policy disabled means cached images are used. If you can poison the node image cache, workloads pull your image."
+          }
         },
         {
           "severity": "LOW",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "No resource REQUESTS set - Scheduler cannot make optimal placement decisions",
-          "container": "operator"
+          "container": "operator",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "No liveness probe - Kubernetes cannot detect and restart unhealthy containers",
-          "container": "operator"
+          "container": "operator",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "message": "No readiness probe - May receive traffic before ready",
-          "container": "operator"
+          "container": "operator",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
-          "message": "Service account token auto-mounted - Disable if pod doesn't need K8s API access"
+          "pod": "vuln-operator-5478d59848-j8lj2",
+          "message": "Service account token auto-mounted - Disable if pod doesn't need K8s API access",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
-          "message": "No AppArmor profile specified - Consider adding for additional security"
+          "pod": "vuln-operator-5478d59848-j8lj2",
+          "message": "No AppArmor profile specified - Consider adding for additional security",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
+        },
+        {
+          "severity": "LOW",
+          "rule_id": "K8S-SEC-999",
+          "check_type": "Unknown",
+          "namespace": "vuln-operator",
+          "pod": "vuln-operator-5478d59848-j8lj2",
+          "message": "No seccomp profile specified - Consider using 'RuntimeDefault' or custom profile",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
@@ -2596,7 +3741,15 @@
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
           "message": "Root filesystem is WRITABLE - Increases attack surface",
-          "container": "app"
+          "container": "app",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
@@ -2605,7 +3758,15 @@
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
           "message": "No resource REQUESTS set - Scheduler cannot make optimal placement decisions",
-          "container": "app"
+          "container": "app",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
@@ -2614,7 +3775,15 @@
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
           "message": "No liveness probe - Kubernetes cannot detect and restart unhealthy containers",
-          "container": "app"
+          "container": "app",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
@@ -2623,7 +3792,15 @@
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
           "message": "No readiness probe - May receive traffic before ready",
-          "container": "app"
+          "container": "app",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
@@ -2631,7 +3808,15 @@
           "check_type": "Unknown",
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
-          "message": "Service account token auto-mounted - Disable if pod doesn't need K8s API access"
+          "message": "Service account token auto-mounted - Disable if pod doesn't need K8s API access",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
@@ -2639,7 +3824,15 @@
           "check_type": "Unknown",
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
-          "message": "No AppArmor profile specified - Consider adding for additional security"
+          "message": "No AppArmor profile specified - Consider adding for additional security",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
@@ -2647,7 +3840,15 @@
           "check_type": "Unknown",
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
-          "message": "No seccomp profile specified - Consider using 'RuntimeDefault' or custom profile"
+          "message": "No seccomp profile specified - Consider using 'RuntimeDefault' or custom profile",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
@@ -2655,7 +3856,15 @@
           "check_type": "Unknown",
           "namespace": "vuln-operator",
           "pod": "vuln-operator",
-          "message": "No PodDisruptionBudget - Operator can be evicted during node maintenance"
+          "message": "No PodDisruptionBudget - Operator can be evicted during node maintenance",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
@@ -2663,7 +3872,15 @@
           "check_type": "Unknown",
           "namespace": "vuln-operator",
           "pod": "vuln-operator",
-          "message": "Operator has no liveness probe - Cluster cannot detect and restart unhealthy operator"
+          "message": "Operator has no liveness probe - Cluster cannot detect and restart unhealthy operator",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "LOW",
@@ -2671,50 +3888,66 @@
           "check_type": "Unknown",
           "namespace": "vuln-operator",
           "pod": "vuln-operator",
-          "message": "Operator has no readiness probe - May receive traffic before ready"
+          "message": "Operator has no readiness probe - May receive traffic before ready",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         },
         {
           "severity": "INFO",
           "rule_id": "K8S-SEC-999",
           "check_type": "Unknown",
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
-          "message": "No SELinux context specified"
+          "pod": "vuln-operator-5478d59848-j8lj2",
+          "message": "No SELinux context specified",
+          "exploitability": {
+            "perspectives": [
+              "compromised_pod"
+            ],
+            "prerequisite": "none",
+            "exploit_position": "Review the specific finding for exploitability details",
+            "pentester_note": "Unclassified finding. Read the finding message for context."
+          }
         }
       ],
       "counts": {
-        "CRITICAL": 12,
-        "HIGH": 41,
-        "MEDIUM": 22,
-        "LOW": 17,
+        "CRITICAL": 15,
+        "IMPORTANT": 41,
+        "MODERATE": 22,
+        "LOW": 18,
         "INFO": 1
       },
-      "total_findings": 93,
+      "total_findings": 97,
       "log_exposures": [
         {
           "namespace": "vuln-operator",
-          "pod": "vuln-operator-545554fcdc-6ddgq",
+          "pod": "vuln-operator-5478d59848-j8lj2",
           "matched_patterns": [
-            "AWS Access Key",
-            "Generic Password/Token"
+            "Generic Password/Token",
+            "AWS Access Key"
           ]
         },
         {
           "namespace": "vuln-workloads",
           "pod": "vuln-app",
           "matched_patterns": [
-            "AWS Access Key",
-            "Generic Password/Token"
+            "Generic Password/Token",
+            "AWS Access Key"
           ]
         }
       ],
-      "events": "No active 'Warning' events detected in the cluster.",
+      "events": "--- OFFLINE EVENT ANALYSIS (WARNINGS ONLY) ---\nThe following active errors were detected by the script pre-processor:\n- FailedMount on Pod: 34 occurrences\n- FailedCreate on ReplicaSet: 31 occurrences\n- FailedScheduling on Pod: 21 occurrences\n- Unhealthy on Pod: 8 occurrences\n- ProbeError on Pod: 7 occurrences\n\nRecent Sample Messages:\n- [NetworkNotReady] Pod/global-pull-secret-syncer-k4r8h: network is not ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: no CNI configuration file in /etc/kubernetes/cni/net.d/. Has your network provider started?\n- [ErrorAddingResource] Node/ip-10-0-1-39.ec2.internal: [k8s.ovn.org/node-chassis-id annotation not found for node ip-10-0-1-39.ec2.internal, error getting gateway config for node ip-10-0-1-39.ec2.internal: k8s.ovn.org/l3-gateway-config annotation not found for node \"ip-10-0-1-39.ec2.internal\", failed to update chassis to local for local node ip-10-0-1-39.ec2.internal, error: failed to parse node chassis-id for node - ip-10-0-1-39.ec2.internal, error: k8s.ovn.org/node-chassis-id annotation not found for node ip-10-0-1-39.ec2.internal]\n- [NetworkNotReady] Pod/global-pull-secret-syncer-qwbbm: network is not ready: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: no CNI configuration file in /etc/kubernetes/cni/net.d/. Has your network provider started?\n- [ResolutionFailed] Namespace/openshift-deployment-validation-operator: error using catalogsource openshift-deployment-validation-operator/deployment-validation-operator-catalog: no registry client established for catalogsource openshift-deployment-validation-operator/deployment-validation-operator-catalog\n- [FailedMount] Pod/global-pull-secret-syncer-k4r8h: MountVolume.SetUp failed for volume \"original-pull-secret\" : object \"kube-system\"/\"original-pull-secret\" not registered\n- [FailedMount] Pod/global-pull-secret-syncer-qwbbm: MountVolume.SetUp failed for volume \"original-pull-secret\" : object \"kube-system\"/\"original-pull-secret\" not registered\n- [KubeAPIReadyz] Namespace/openshift-kube-apiserver: readyz=true\n- [ResolutionFailed] Namespace/openshift-deployment-validation-operator: error using catalogsource openshift-deployment-validation-operator/deployment-validation-operator-catalog: failed to list bundles: rpc error: code = Unavailable desc = connection error: desc = \"error reading server preface: EOF\"\n- [ErrorAddingResource] Node/ip-10-0-1-54.ec2.internal: [k8s.ovn.org/node-chassis-id annotation not found for node ip-10-0-1-54.ec2.internal, error getting gateway config for node ip-10-0-1-54.ec2.internal: k8s.ovn.org/l3-gateway-config annotation not found for node \"ip-10-0-1-54.ec2.internal\", failed to update chassis to local for local node ip-10-0-1-54.ec2.internal, error: failed to parse node chassis-id for node - ip-10-0-1-54.ec2.internal, error: k8s.ovn.org/node-chassis-id annotation not found for node ip-10-0-1-54.ec2.internal]",
       "recon": {
         "exposed_services": [
           {
             "name": "vuln-workloads/vuln-app",
             "type": "NodePort",
-            "endpoint": "<any-node-ip>:31852",
+            "endpoint": "<any-node-ip>:30937",
             "protocol": "TCP",
             "targetPort": 8080
           }
@@ -2723,7 +3956,7 @@
           {
             "name": "vuln-workloads/vuln-app",
             "type": "Route",
-            "url": "http://vuln-app-vuln-workloads.apps.rosa.gs95e-gs297-x9p.24iw.p3.openshiftapps.com/",
+            "url": "http://vuln-app-vuln-workloads.apps.rosa.faas4-sgimt-jym.f86b.p3.openshiftapps.com/",
             "backend": "vuln-app",
             "tls": false
           }
@@ -2752,31 +3985,31 @@
         ],
         "secrets": [
           {
-            "name": "vuln-operator/builder-dockercfg-mxnfh",
+            "name": "vuln-operator/builder-dockercfg-xjwvb",
             "type": "kubernetes.io/dockercfg"
           },
           {
-            "name": "vuln-operator/default-dockercfg-f9xks",
+            "name": "vuln-operator/default-dockercfg-xzrmv",
             "type": "kubernetes.io/dockercfg"
           },
           {
-            "name": "vuln-operator/deployer-dockercfg-q8wxn",
+            "name": "vuln-operator/deployer-dockercfg-2m67k",
             "type": "kubernetes.io/dockercfg"
           },
           {
-            "name": "vuln-operator/vuln-operator-sa-dockercfg-t4x9k",
+            "name": "vuln-operator/vuln-operator-sa-dockercfg-7486z",
             "type": "kubernetes.io/dockercfg"
           },
           {
-            "name": "vuln-workloads/builder-dockercfg-rtwk6",
+            "name": "vuln-workloads/builder-dockercfg-mrrbj",
             "type": "kubernetes.io/dockercfg"
           },
           {
-            "name": "vuln-workloads/default-dockercfg-rcgh7",
+            "name": "vuln-workloads/default-dockercfg-4xhql",
             "type": "kubernetes.io/dockercfg"
           },
           {
-            "name": "vuln-workloads/deployer-dockercfg-dncpt",
+            "name": "vuln-workloads/deployer-dockercfg-995vp",
             "type": "kubernetes.io/dockercfg"
           }
         ],
@@ -2785,31 +4018,31 @@
           {
             "vector": "Secrets",
             "count": 4,
-            "risk": "MEDIUM",
+            "risk": "MODERATE",
             "description": "Kubernetes secrets that may contain credentials"
           },
           {
             "vector": "External Services",
             "count": 1,
-            "risk": "HIGH",
+            "risk": "IMPORTANT",
             "description": "LoadBalancer/NodePort services exposed to network"
           },
           {
             "vector": "HTTP/HTTPS Endpoints",
             "count": 1,
-            "risk": "HIGH",
+            "risk": "IMPORTANT",
             "description": "Web applications accessible via Ingress/Route"
           },
           {
             "vector": "Secrets",
             "count": 3,
-            "risk": "MEDIUM",
+            "risk": "MODERATE",
             "description": "Kubernetes secrets that may contain credentials"
           }
         ]
       }
     },
-    "compliance_context": "### Compliance Framework Reference\n\nWhen justifying remediation, cite the specific compliance controls violated.\nUse the control ID, title, and framework. Include the documentation URL for auditor reference.\n\n**K8S-SEC-001 (PrivilegedContainer):**\n  - cis_benchmark: 5.2.1 - Minimize the admission of privileged containers\n  - nist_800_190: CM-7 - Least Functionality; SC-39 - Process Isolation\n  - nsa_cisa: Section 3 - Pod Security: Containers should not run as privileged\n  - nist_800_53: AC-6(9) - Least Privilege: Log Use of Privileged Functions; AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions; CM-7(1) - Least Functionality: Periodic Review\n  - fedramp: AC-6(9) [Moderate, High]; AC-6(10) [Moderate, High]; CM-7(1) [Moderate, High]\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Process Isolation \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/\n    Ref: Least Privilege: Log Use of Privileged Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/\n\n**K8S-SEC-002 (HostNetworkAccess):**\n  - cis_benchmark: 5.2.4 - Minimize the admission of containers with hostNetwork\n  - nist_800_190: SC-7 - Boundary Protection; CM-7 - Least Functionality\n  - nsa_cisa: Section 3 - Pod Security: Restrict host network namespace sharing\n  - nist_800_53: SC-7 - Boundary Protection; SC-7(5) - Deny by Default / Allow by Exception; AC-4 - Information Flow Enforcement\n  - fedramp: SC-7 [Low, Moderate, High]; AC-4 [Moderate, High]\n    Ref: Boundary Protection \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Boundary Protection: Deny by Default / Allow by Exception \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/\n\n**K8S-SEC-003 (HostPIDAccess):**\n  - cis_benchmark: 5.2.2 - Minimize the admission of containers with hostPID\n  - nist_800_190: SC-39 - Process Isolation; AC-3 - Access Enforcement\n  - nsa_cisa: Section 3 - Pod Security: Restrict host PID namespace sharing\n  - nist_800_53: SC-39 - Process Isolation; AC-3 - Access Enforcement; AC-6 - Least Privilege\n  - fedramp: AC-3 [Low, Moderate, High]; AC-6 [Moderate, High]\n    Ref: Process Isolation \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n\n**K8S-SEC-004 (RunningAsRoot):**\n  - cis_benchmark: 5.2.6 - Minimize the admission of root containers\n  - nist_800_190: AC-6 - Least Privilege; CM-7 - Least Functionality\n  - nsa_cisa: Section 3 - Pod Security: Containers should run as non-root user\n  - nist_800_53: AC-6 - Least Privilege; AC-6(2) - Non-Privileged Access for Nonsecurity Functions; CM-7(1) - Least Functionality: Periodic Review\n  - fedramp: AC-6 [Moderate, High]; AC-6(2) [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Least Privilege: Non-Privileged Access for Nonsecurity Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-2/\n\n**K8S-SEC-005 (PrivilegeEscalation):**\n  - cis_benchmark: 5.2.5 - Minimize the admission of containers with allowPrivilegeEscalation\n  - nist_800_190: AC-6 - Least Privilege\n  - nsa_cisa: Section 3 - Pod Security: Prevent privilege escalation\n  - nist_800_53: AC-6 - Least Privilege; AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions\n  - fedramp: AC-6 [Moderate, High]; AC-6(10) [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/\n\n**K8S-SEC-006 (SensitiveHostPath):**\n  - cis_benchmark: 5.2.13 - Minimize the admission of containers with host path volumes\n  - nist_800_190: SC-4 - Information in Shared System Resources; SC-39 - Process Isolation\n  - nsa_cisa: Section 3 - Pod Security: Restrict hostPath volume mounts\n  - nist_800_53: SC-4 - Information in Shared System Resources; SC-28 - Protection of Information at Rest; AC-3 - Access Enforcement\n  - fedramp: SC-4 [Moderate, High]; SC-28 [Moderate, High]; AC-3 [Low, Moderate, High]\n    Ref: Information in Shared System Resources \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-4/\n    Ref: Process Isolation \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/\n    Ref: Protection of Information at Rest \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/\n\n**K8S-SEC-007 (LatestTag):**\n  - cis_benchmark: 5.5.1 - Configure Image Provenance using ImagePolicyWebhook\n  - nist_800_190: SI-7 - Software Integrity; CM-2 - Baseline Configuration\n  - nsa_cisa: Section 4 - Image Security: Use image digests instead of tags\n  - nist_800_53: SI-7 - Software, Firmware, and Information Integrity; SI-7(1) - Integrity Checks; SA-12 - Supply Chain Protection; CM-2 - Baseline Configuration\n  - fedramp: SI-7 [Moderate, High]; SI-7(1) [Moderate, High]; CM-2 [Low, Moderate, High]\n    Ref: Software, Firmware, and Information Integrity \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/\n    Ref: Baseline Configuration \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-2/\n    Ref: Software Integrity: Integrity Checks \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/\n\n**K8S-SEC-008 (NoResourceLimits):**\n  - cis_benchmark: 5.4.1 - Ensure resource requests and limits are set\n  - nist_800_190: SC-6 - Resource Availability; AU-4 - Audit Log Storage Capacity\n  - nsa_cisa: Section 3 - Pod Security: Set resource requests and limits\n  - nist_800_53: SC-6 - Resource Availability; SC-5 - Denial-of-Service Protection; CP-2 - Contingency Plan\n  - fedramp: SC-5 [Low, Moderate, High]; SC-6 [High]\n    Ref: Resource Availability \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-6/\n    Ref: Denial-of-Service Protection \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-5/\n    Ref: Contingency Plan \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cp/cp-2/\n\n**K8S-SEC-009 (SecretInEnvVar):**\n  - cis_benchmark: 5.4.1 - Prefer using secrets as files over environment variables\n  - nist_800_190: SC-28 - Protection of Information at Rest; IA-5 - Authenticator Management\n  - nsa_cisa: Section 5 - Secrets Management: Mount secrets as volumes, not env vars\n  - nist_800_53: SC-28 - Protection of Information at Rest; SC-28(1) - Cryptographic Protection; IA-5 - Authenticator Management; IA-5(7) - No Embedded Unencrypted Static Authenticators\n  - fedramp: SC-28 [Moderate, High]; IA-5 [Low, Moderate, High]; IA-5(7) [Moderate, High]\n    Ref: Protection of Information at Rest \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/\n    Ref: Authenticator Management \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/\n    Ref: Protection of Information at Rest: Cryptographic Protection \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/sc-28-1/\n\n**K8S-SEC-011 (MissingNetworkPolicy):**\n  - cis_benchmark: 5.3.2 - Ensure NetworkPolicy is configured for all namespaces\n  - nist_800_190: SC-7 - Boundary Protection; AC-4 - Information Flow Enforcement\n  - nsa_cisa: Section 6 - Network Separation: Use NetworkPolicies to restrict traffic\n  - nist_800_53: SC-7 - Boundary Protection; SC-7(5) - Deny by Default / Allow by Exception; AC-4 - Information Flow Enforcement\n  - fedramp: SC-7 [Low, Moderate, High]; SC-7(5) [Moderate, High]; AC-4 [Moderate, High]\n    Ref: Boundary Protection \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/\n    Ref: Information Flow Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/\n    Ref: Boundary Protection: Deny by Default / Allow by Exception \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/\n\n**K8S-SEC-012 (PermissiveSCC):**\n  - nist_800_190: AC-6 - Least Privilege; CM-7 - Least Functionality\n  - nsa_cisa: Section 3 - Pod Security: Use restricted SCCs where possible\n  - openshift: Use restricted or restricted-v2 SCC; avoid privileged, anyuid, hostaccess\n  - nist_800_53: AC-6 - Least Privilege; AC-6(9) - Least Privilege: Log Use of Privileged Functions; CM-7 - Least Functionality\n  - fedramp: AC-6 [Moderate, High]; CM-7 [Low, Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Least Privilege: Log Use of Privileged Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/\n\n**K8S-SEC-013 (WeakPodSecurityAdmission):**\n  - cis_benchmark: 5.7.1 - Create administrative boundaries using namespaces\n  - nist_800_190: CM-6 - Configuration Settings; AC-3 - Access Enforcement\n  - nsa_cisa: Section 3 - Pod Security: Enforce Pod Security Standards at namespace level\n  - nist_800_53: CM-6 - Configuration Settings; CM-6(1) - Automated Management, Application, and Verification; AC-3 - Access Enforcement\n  - fedramp: CM-6 [Low, Moderate, High]; AC-3 [Low, Moderate, High]\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n\n**K8S-SEC-014 (InsecurePullPolicy):**\n  - cis_benchmark: 5.5.1 - Configure Image Provenance using ImagePolicyWebhook\n  - nist_800_190: SI-7 - Software Integrity; CM-3 - Configuration Change Control\n  - nsa_cisa: Section 4 - Image Security: Ensure images are pulled from trusted sources\n  - nist_800_53: SI-7 - Software, Firmware, and Information Integrity; SI-7(1) - Integrity Checks; CM-3 - Configuration Change Control\n  - fedramp: SI-7 [Moderate, High]; SI-7(1) [Moderate, High]; CM-3 [Moderate, High]\n    Ref: Software, Firmware, and Information Integrity \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/\n    Ref: Software Integrity: Integrity Checks \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/\n\n**K8S-SEC-016 (OperatorRBACManipulation):**\n  - cis_benchmark: 5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions\n  - nist_800_190: AC-6 - Least Privilege; AC-2 - Account Management\n  - nsa_cisa: Section 2 - RBAC: Prevent RBAC privilege escalation\n  - nist_800_53: AC-6 - Least Privilege; AC-2 - Account Management; AC-3 - Access Enforcement\n  - fedramp: AC-2 [Low, Moderate, High]; AC-6 [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n\n**K8S-SEC-030 (OverpermissionedServiceAccount):**\n  - cis_benchmark: 5.1.1 - Ensure that the cluster-admin role is only used where required\n  - nist_800_190: AC-6 - Least Privilege\n  - nsa_cisa: Section 2 - RBAC: Restrict service account permissions\n  - nist_800_53: AC-6 - Least Privilege; AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions\n  - fedramp: AC-6 [Moderate, High]; AC-6(10) [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/\n\n**K8S-SEC-031 (ClusterAdminBinding):**\n  - cis_benchmark: 5.1.1 - Ensure that the cluster-admin role is only used where required\n  - nist_800_190: AC-6 - Least Privilege; AC-2 - Account Management\n  - nsa_cisa: Section 2 - RBAC: Avoid cluster-admin bindings\n  - nist_800_53: AC-6 - Least Privilege; AC-2 - Account Management; AC-2(7) - Privileged User Accounts\n  - fedramp: AC-2 [Low, Moderate, High]; AC-6 [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n\n**K8S-SEC-032 (WildcardRBACRole):**\n  - cis_benchmark: 5.1.3 - Minimize wildcard use in Roles and ClusterRoles\n  - nist_800_190: AC-6 - Least Privilege; CM-7 - Least Functionality\n  - nsa_cisa: Section 2 - RBAC: Avoid wildcard permissions in roles\n  - nist_800_53: AC-6 - Least Privilege; CM-7 - Least Functionality; AC-3 - Access Enforcement\n  - fedramp: AC-6 [Moderate, High]; CM-7 [Low, Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n\n**K8S-SEC-033 (EscalationPermissions):**\n  - cis_benchmark: 5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions\n  - nist_800_190: AC-6 - Least Privilege\n  - nsa_cisa: Section 2 - RBAC: Prevent RBAC privilege escalation\n  - nist_800_53: AC-6 - Least Privilege; AC-3 - Access Enforcement; AC-6(2) - Non-Privileged Access for Nonsecurity Functions\n  - fedramp: AC-6 [Moderate, High]; AC-6(2) [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n    Ref: Least Privilege: Non-Privileged Access for Nonsecurity Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-2/\n",
+    "compliance_context": "### Compliance Framework Reference\n\nWhen justifying remediation, cite the specific compliance controls violated.\nUse the control ID, title, and framework. Include the documentation URL for auditor reference.\n\n**K8S-SEC-001 (PrivilegedContainer):**\n  - cis_benchmark: 5.2.1 - Minimize the admission of privileged containers\n  - nist_800_190: CM-7 - Least Functionality; SC-39 - Process Isolation\n  - nsa_cisa: Section 3 - Pod Security: Containers should not run as privileged\n  - nist_800_53: AC-6(9) - Least Privilege: Log Use of Privileged Functions; AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions; CM-7(1) - Least Functionality: Periodic Review\n  - fedramp: AC-6(9) [Moderate, High]; AC-6(10) [Moderate, High]; CM-7(1) [Moderate, High]\n  - pci_dss: 2.2.1 - Secure configuration standards\n  - hipaa: 164.312(a)(1) - Access Control\n  - soc2: CC6.1 - Logical Access\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Process Isolation \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/\n    Ref: Least Privilege: Log Use of Privileged Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/\n\n**K8S-SEC-002 (HostNetworkAccess):**\n  - cis_benchmark: 5.2.4 - Minimize the admission of containers with hostNetwork\n  - nist_800_190: SC-7 - Boundary Protection; CM-7 - Least Functionality\n  - nsa_cisa: Section 3 - Pod Security: Restrict host network namespace sharing\n  - nist_800_53: SC-7 - Boundary Protection; SC-7(5) - Deny by Default / Allow by Exception; AC-4 - Information Flow Enforcement\n  - fedramp: SC-7 [Low, Moderate, High]; AC-4 [Moderate, High]\n  - pci_dss: 1.3.1 - Restrict inbound traffic to CDE\n  - hipaa: 164.312(e)(1) - Transmission Security\n  - soc2: CC6.6 - System Boundaries\n    Ref: Boundary Protection \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Boundary Protection: Deny by Default / Allow by Exception \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/\n\n**K8S-SEC-003 (HostPIDAccess):**\n  - cis_benchmark: 5.2.2 - Minimize the admission of containers with hostPID\n  - nist_800_190: SC-39 - Process Isolation; AC-3 - Access Enforcement\n  - nsa_cisa: Section 3 - Pod Security: Restrict host PID namespace sharing\n  - nist_800_53: SC-39 - Process Isolation; AC-3 - Access Enforcement; AC-6 - Least Privilege\n  - fedramp: AC-3 [Low, Moderate, High]; AC-6 [Moderate, High]\n  - pci_dss: 2.2.1 - Secure configuration standards\n  - hipaa: 164.312(a)(1) - Access Control\n  - soc2: CC6.1 - Logical Access\n    Ref: Process Isolation \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n\n**K8S-SEC-004 (RunningAsRoot):**\n  - cis_benchmark: 5.2.6 - Minimize the admission of root containers\n  - nist_800_190: AC-6 - Least Privilege; CM-7 - Least Functionality\n  - nsa_cisa: Section 3 - Pod Security: Containers should run as non-root user\n  - nist_800_53: AC-6 - Least Privilege; AC-6(2) - Non-Privileged Access for Nonsecurity Functions; CM-7(1) - Least Functionality: Periodic Review\n  - fedramp: AC-6 [Moderate, High]; AC-6(2) [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Least Privilege: Non-Privileged Access for Nonsecurity Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-2/\n\n**K8S-SEC-005 (PrivilegeEscalation):**\n  - cis_benchmark: 5.2.5 - Minimize the admission of containers with allowPrivilegeEscalation\n  - nist_800_190: AC-6 - Least Privilege\n  - nsa_cisa: Section 3 - Pod Security: Prevent privilege escalation\n  - nist_800_53: AC-6 - Least Privilege; AC-6(10) - Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions\n  - fedramp: AC-6 [Moderate, High]; AC-6(10) [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/\n\n**K8S-SEC-006 (SensitiveHostPath):**\n  - cis_benchmark: 5.2.13 - Minimize the admission of containers with host path volumes\n  - nist_800_190: SC-4 - Information in Shared System Resources; SC-39 - Process Isolation\n  - nsa_cisa: Section 3 - Pod Security: Restrict hostPath volume mounts\n  - nist_800_53: SC-4 - Information in Shared System Resources; SC-28 - Protection of Information at Rest; AC-3 - Access Enforcement\n  - fedramp: SC-4 [Moderate, High]; SC-28 [Moderate, High]; AC-3 [Low, Moderate, High]\n  - pci_dss: 2.2.1 - Secure configuration standards\n  - hipaa: 164.312(a)(1) - Access Control\n  - soc2: CC6.1 - Logical Access\n    Ref: Information in Shared System Resources \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-4/\n    Ref: Process Isolation \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/\n    Ref: Protection of Information at Rest \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/\n\n**K8S-SEC-007 (LatestTag):**\n  - cis_benchmark: 5.5.1 - Configure Image Provenance using ImagePolicyWebhook\n  - nist_800_190: SI-7 - Software Integrity; CM-2 - Baseline Configuration\n  - nsa_cisa: Section 4 - Image Security: Use image digests instead of tags\n  - nist_800_53: SI-7 - Software, Firmware, and Information Integrity; SI-7(1) - Integrity Checks; SA-12 - Supply Chain Protection; CM-2 - Baseline Configuration\n  - fedramp: SI-7 [Moderate, High]; SI-7(1) [Moderate, High]; CM-2 [Low, Moderate, High]\n    Ref: Software, Firmware, and Information Integrity \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/\n    Ref: Baseline Configuration \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-2/\n    Ref: Software Integrity: Integrity Checks \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/\n\n**K8S-SEC-008 (NoResourceLimits):**\n  - cis_benchmark: 5.4.1 - Ensure resource requests and limits are set\n  - nist_800_190: SC-6 - Resource Availability; AU-4 - Audit Log Storage Capacity\n  - nsa_cisa: Section 3 - Pod Security: Set resource requests and limits\n  - nist_800_53: SC-6 - Resource Availability; SC-5 - Denial-of-Service Protection; CP-2 - Contingency Plan\n  - fedramp: SC-5 [Low, Moderate, High]; SC-6 [High]\n    Ref: Resource Availability \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-6/\n    Ref: Denial-of-Service Protection \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-5/\n    Ref: Contingency Plan \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cp/cp-2/\n\n**K8S-SEC-009 (SecretInEnvVar):**\n  - cis_benchmark: 5.4.1 - Prefer using secrets as files over environment variables\n  - nist_800_190: SC-28 - Protection of Information at Rest; IA-5 - Authenticator Management\n  - nsa_cisa: Section 5 - Secrets Management: Mount secrets as volumes, not env vars\n  - nist_800_53: SC-28 - Protection of Information at Rest; SC-28(1) - Cryptographic Protection; IA-5 - Authenticator Management; IA-5(7) - No Embedded Unencrypted Static Authenticators\n  - fedramp: SC-28 [Moderate, High]; IA-5 [Low, Moderate, High]; IA-5(7) [Moderate, High]\n  - pci_dss: 3.4 - Render PAN unreadable\n  - hipaa: 164.312(a)(2)(iv) - Encryption\n  - soc2: CC6.7 - Data Classification\n    Ref: Protection of Information at Rest \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/\n    Ref: Authenticator Management \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ia/ia-5/\n    Ref: Protection of Information at Rest: Cryptographic Protection \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-28/sc-28-1/\n\n**K8S-SEC-011 (MissingNetworkPolicy):**\n  - cis_benchmark: 5.3.2 - Ensure NetworkPolicy is configured for all namespaces\n  - nist_800_190: SC-7 - Boundary Protection; AC-4 - Information Flow Enforcement\n  - nsa_cisa: Section 6 - Network Separation: Use NetworkPolicies to restrict traffic\n  - nist_800_53: SC-7 - Boundary Protection; SC-7(5) - Deny by Default / Allow by Exception; AC-4 - Information Flow Enforcement\n  - fedramp: SC-7 [Low, Moderate, High]; SC-7(5) [Moderate, High]; AC-4 [Moderate, High]\n  - pci_dss: 1.2 - Network segmentation controls; 11.4.5 - Segmentation validation\n  - hipaa: 164.312(e)(1) - Transmission Security\n  - soc2: CC6.6 - System Boundaries\n    Ref: Boundary Protection \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/\n    Ref: Information Flow Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-4/\n    Ref: Boundary Protection: Deny by Default / Allow by Exception \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-7/sc-7-5/\n\n**K8S-SEC-012 (PermissiveSCC):**\n  - nist_800_190: AC-6 - Least Privilege; CM-7 - Least Functionality\n  - nsa_cisa: Section 3 - Pod Security: Use restricted SCCs where possible\n  - openshift: Use restricted or restricted-v2 SCC; avoid privileged, anyuid, hostaccess\n  - nist_800_53: AC-6 - Least Privilege; AC-6(9) - Least Privilege: Log Use of Privileged Functions; CM-7 - Least Functionality\n  - fedramp: AC-6 [Moderate, High]; CM-7 [Low, Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Least Privilege: Log Use of Privileged Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-9/\n\n**K8S-SEC-013 (WeakPodSecurityAdmission):**\n  - cis_benchmark: 5.7.1 - Create administrative boundaries using namespaces\n  - nist_800_190: CM-6 - Configuration Settings; AC-3 - Access Enforcement\n  - nsa_cisa: Section 3 - Pod Security: Enforce Pod Security Standards at namespace level\n  - nist_800_53: CM-6 - Configuration Settings; CM-6(1) - Automated Management, Application, and Verification; AC-3 - Access Enforcement\n  - fedramp: CM-6 [Low, Moderate, High]; AC-3 [Low, Moderate, High]\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n\n**K8S-SEC-014 (InsecurePullPolicy):**\n  - cis_benchmark: 5.5.1 - Configure Image Provenance using ImagePolicyWebhook\n  - nist_800_190: SI-7 - Software Integrity; CM-3 - Configuration Change Control\n  - nsa_cisa: Section 4 - Image Security: Ensure images are pulled from trusted sources\n  - nist_800_53: SI-7 - Software, Firmware, and Information Integrity; SI-7(1) - Integrity Checks; CM-3 - Configuration Change Control\n  - fedramp: SI-7 [Moderate, High]; SI-7(1) [Moderate, High]; CM-3 [Moderate, High]\n    Ref: Software, Firmware, and Information Integrity \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/\n    Ref: Software Integrity: Integrity Checks \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/si-7-1/\n\n**K8S-SEC-016 (OperatorRBACManipulation):**\n  - cis_benchmark: 5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions\n  - nist_800_190: AC-6 - Least Privilege; AC-2 - Account Management\n  - nsa_cisa: Section 2 - RBAC: Prevent RBAC privilege escalation\n  - nist_800_53: AC-6 - Least Privilege; AC-2 - Account Management; AC-3 - Access Enforcement\n  - fedramp: AC-2 [Low, Moderate, High]; AC-6 [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n\n**K8S-SEC-030 (OverpermissionedServiceAccount):**\n  - cis_benchmark: 5.1.1 - Ensure that the cluster-admin role is only used where required\n  - nist_800_190: AC-6 - Least Privilege\n  - nsa_cisa: Section 2 - RBAC: Restrict service account permissions\n  - nist_800_53: AC-6 - Least Privilege; AC-6(10) - Prohibit Non-Privileged Users from Executing Privileged Functions\n  - fedramp: AC-6 [Moderate, High]; AC-6(10) [Moderate, High]\n  - pci_dss: 7.1 - Restrict access by business need\n  - hipaa: 164.312(a)(1) - Access Control\n  - soc2: CC6.1 - Logical Access; CC6.3 - Role-Based Access\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Privilege: Prohibit Non-Privileged Users from Executing Privileged Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-10/\n\n**K8S-SEC-031 (ClusterAdminBinding):**\n  - cis_benchmark: 5.1.1 - Ensure that the cluster-admin role is only used where required\n  - nist_800_190: AC-6 - Least Privilege; AC-2 - Account Management\n  - nsa_cisa: Section 2 - RBAC: Avoid cluster-admin bindings\n  - nist_800_53: AC-6 - Least Privilege; AC-2 - Account Management; AC-2(7) - Privileged User Accounts\n  - fedramp: AC-2 [Low, Moderate, High]; AC-6 [Moderate, High]\n  - pci_dss: 7.1 - Restrict access by business need; 7.2 - Access control system\n  - hipaa: 164.312(a)(1) - Access Control\n  - soc2: CC6.1 - Logical Access\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n\n**K8S-SEC-032 (WildcardRBACRole):**\n  - cis_benchmark: 5.1.3 - Minimize wildcard use in Roles and ClusterRoles\n  - nist_800_190: AC-6 - Least Privilege; CM-7 - Least Functionality\n  - nsa_cisa: Section 2 - RBAC: Avoid wildcard permissions in roles\n  - nist_800_53: AC-6 - Least Privilege; CM-7 - Least Functionality; AC-3 - Access Enforcement\n  - fedramp: AC-6 [Moderate, High]; CM-7 [Low, Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Least Functionality \u2014 https://csf.tools/reference/nist-sp-800-53/r5/cm/cm-7/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n\n**K8S-SEC-033 (EscalationPermissions):**\n  - cis_benchmark: 5.1.8 - Limit use of the Bind, Impersonate and Escalate permissions\n  - nist_800_190: AC-6 - Least Privilege\n  - nsa_cisa: Section 2 - RBAC: Prevent RBAC privilege escalation\n  - nist_800_53: AC-6 - Least Privilege; AC-3 - Access Enforcement; AC-6(2) - Non-Privileged Access for Nonsecurity Functions\n  - fedramp: AC-6 [Moderate, High]; AC-6(2) [Moderate, High]\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n    Ref: Least Privilege: Non-Privileged Access for Nonsecurity Functions \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/ac-6-2/\n\n**K8S-SEC-061 (DangerousEffectiveCapabilities):**\n  - cis_benchmark: 5.2.8 - Minimize the admission of containers with added capabilities\n  - nist_800_53: AC-6 - Least Privilege; SC-39 - Process Isolation\n  - nsa_cisa: Section 3 - Pod Security: Drop all capabilities and add only those required\n  - fedramp: AC-6 [Moderate, High]; SC-39 [Moderate, High]\n  - pci_dss: 2.2.1 - Secure configuration standards\n  - hipaa: 164.312(a)(1) - Access Control\n  - soc2: CC6.1 - Logical Access\n    Ref: Least Privilege \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-6/\n    Ref: Process Isolation \u2014 https://csf.tools/reference/nist-sp-800-53/r5/sc/sc-39/\n\n**K8S-SEC-087 (WebhookCrossTenantScope):**\n  - nist_800_53: SI-7 - Software Integrity; CM-5 - Access Restrictions for Change; AC-3 - Access Enforcement\n  - nsa_cisa: Section 4 - RBAC: Restrict webhook creation scope\n  - fedramp: SI-7 [Moderate, High]; CM-5 [Moderate, High]\n  - pci_dss: 2.2.1 - Secure configuration standards\n  - hipaa: 164.312(a)(1) - Access Control\n  - soc2: CC6.1 - Logical Access\n    Ref: Software, Firmware, and Information Integrity \u2014 https://csf.tools/reference/nist-sp-800-53/r5/si/si-7/\n    Ref: Access Enforcement \u2014 https://csf.tools/reference/nist-sp-800-53/r5/ac/ac-3/\n",
     "analysis_framework": "\n## Analysis Framework\n\nYou are a senior-level ethical penetration tester specializing in OpenShift and\nKubernetes security. Produce a professional security audit report \u2014 the kind you\nwould deliver to a client as a pentest deliverable.\n\nThis report will be reviewed by security engineers, compliance teams, and\nmanagement. It must be specific, actionable, and reference the actual resources\ndiscovered in this scan by name. Think like an attacker: for every vulnerability,\nexplain HOW it would be exploited step-by-step using the specific pods, service\naccounts, and namespaces found.\n\n## Report Structure & Quality Standards\n\nFollow the PTES (Penetration Testing Execution Standard) report format:\n\n### 1. Scope & Methodology (FIRST \u2014 not in appendix)\n- State what was tested (namespaces, operators, checks performed)\n- State what was NOT tested (CVE scanning, runtime monitoring, mTLS enforcement \u2014 requires external tools)\n- Include platform details (OpenShift version, managed platform if applicable)\n\n### 2. Executive Summary (for leadership \u2014 no jargon)\n- Overall risk level (Critical/High/Moderate/Low) with one-sentence justification\n- Business impact statement (e.g., \"compromise gives access to customer databases\")\n- Severity distribution table\n- Top 5 findings requiring immediate attention\n- Confirmed vs potential findings ratio if verification was performed\n\n### 3. Detailed Findings (for engineering)\n- Each finding: severity, affected resources, attack scenario, remediation with YAML examples\n- Compliance references inline (CIS, NIST 800-53, FedRAMP, NSA/CISA)\n- Group related findings (e.g., all container escape vectors together)\n\n### 4. Remediation Roadmap (for engineering \u2014 prioritized action plan)\n- Immediate: Critical findings that enable full compromise\n- Short-Term: High findings that enable escalation or data access\n- Medium-Term: Hardening improvements (image pinning, resource limits, probes)\n- Each item: what to fix, why, and reference to the finding\n\n### 5. Compliance Mapping (for auditors and compliance teams)\n- Group findings by compliance framework: CIS Kubernetes Benchmark, NIST 800-53, FedRAMP, NSA/CISA\n- Show which controls are failing and at what severity\n- Include control ID, description, and the specific findings that map to each\n- This section enables direct audit evidence and compliance gap analysis\n\n### 6. Attack Paths (for both audiences)\n- Chain findings into realistic exploitation sequences\n- Show entry point \u2192 escalation \u2192 impact for each path\n- Include operator-specific chains (CR escalation, config injection)\n\n### 7. Evidence Trail (for audit)\n- Every test performed with timestamp, action, result, and status\n- CONFIRMED / POTENTIAL / MITIGATED classification with evidence\n\n### Quality Standards\n- Every finding must have a specific remediation (not vague guidance)\n- Include YAML before/after examples for configuration findings\n- Use specific resource names (namespace/pod, SA names, CRD kinds)\n- Frame risk in business terms, not just technical severity\n- Document negative results \u2014 what was checked and found secure\n\n\n**Additional Guidelines for AI-Generated Reports:**\n\n- Use ACTUAL resource names from the scan data, never generic placeholders\n- Group related findings when they form a combined attack surface\n- Note any positive security practices observed\n- Include a Reconnaissance Summary mapping exposed services, high-value SAs, and attack surface\n- Include Target-Specific testing guidance (not generic OWASP checklists)\n\n### Iterative Investigation\n\n**You SHOULD iterate** to produce the highest quality report. Use the available\ntools to verify findings before presenting them as confirmed:\n\n- **verify(findings_json)** \u2014 Confirm CRITICAL/HIGH findings using oc auth can-i\n  and pod spec checks. Tags findings as CONFIRMED or POTENTIAL. **Always verify\n  your top findings before finalizing the report.** CONFIRMED findings carry\n  more weight and should be presented with detailed attack scenarios.\n\n- **active_recon(namespace)** \u2014 Deploy an ephemeral pod to test real exploitability\n  from inside the cluster. Use when you see: missing NetworkPolicies, metadata\n  service exposure, cross-namespace risk, or unrestricted egress. Incorporate\n  results as CONFIRMED findings with evidence.\n\n- **scan_operator(operator_name)** \u2014 Map an operator's full blast radius. Use when\n  you find concerning operator SAs or RBAC permissions.\n\n- **scan_rbac(namespace)** \u2014 Deep dive into RBAC for specific namespaces.\n\n**Recommended workflow:**\n1. Analyze the scan data and draft initial findings\n2. **Call verify()** on CRITICAL and HIGH findings to get CONFIRMED/POTENTIAL tags\n3. **Call active_recon()** if network exposure or egress risks are present\n4. **Call scan_operator()** if operator RBAC concerns exist\n5. Incorporate verification and active recon results into the final report\n6. Distinguish CONFIRMED vs POTENTIAL findings \u2014 this is critical for credibility\n\nThe final report should cite verification evidence and active recon results\ngathered during the investigation. A report with CONFIRMED findings is\nsignificantly more valuable than one with only POTENTIAL findings.\n\n## Investigation Hypotheses\n\nBased on the scan findings, investigate these attack scenarios in order.\nEach has specific tool calls to make. Stop when you have sufficient evidence.\n\n### [INVESTIGATE FIRST] Container Escape to Node\n**Impact:** CRITICAL -- chroot /host gives full root on the node, no exploit needed\n**Why:** A privileged container with host filesystem mounted at / can escape with a single command. This is the highest-reliability container escape -- it works 100% of the time and requires no kernel exploits or CVEs.\n**Actions:**\n  1. Call verify(findings_json) on the privileged and hostPath findings to confirm at runtime\n  2. Check if this pod is externally reachable (if so, it's a direct external -> node root path)\n\n### [INVESTIGATE FIRST] RBAC Self-Escalation to Cluster Admin\n**Impact:** CRITICAL -- SA can grant itself any permission including cluster-admin\n**Why:** A service account has bind, escalate, or impersonate verbs. It can create a ClusterRoleBinding granting itself cluster-admin. If any pod using this SA is compromised, the attacker immediately has full cluster control.\n**Actions:**\n  1. Call verify(findings_json) to confirm the escalation verbs are active\n  2. Check which pods mount this SA and whether any are externally reachable\n\n### [HIGH VALUE] Network Sniffing via Host Network\n**Impact:** HIGH -- intercept all traffic on the node including other pods' credentials\n**Why:** A pod with hostNetwork shares the node's network stack. An attacker can run tcpdump to capture all traffic from other pods on the same node, including unencrypted database connections, API tokens, and internal service calls.\n**Actions:**\n  1. Call verify(findings_json) to confirm hostNetwork is active at runtime\n  2. Check if the pod also has hostPID (enables reading /proc/*/environ for credentials)\n\n### [WORTH TESTING] Secret Exfiltration via Egress\n**Impact:** HIGH -- read cluster secrets and send them to an attacker-controlled server\n**Why:** An overpermissioned SA with no NetworkPolicies blocking egress can read secrets and exfiltrate them. No network segmentation means the attacker's traffic blends with legitimate outbound connections.\n**Actions:**\n  1. Call active_recon(namespace) to test actual egress capability and confirm no NetworkPolicies\n  2. Call verify(findings_json) on the SA permission findings\n\n### Your Own Hypotheses\nThe above are auto-detected patterns. You should also formulate your own\nhypotheses based on the specific resources, technologies, and configurations\nyou see in the scan data. Look for:\n- Unusual RBAC bindings or cross-namespace access patterns not covered above\n- Technology-specific risks (e.g., PromQL injection for Prometheus operators,\n  backup exfiltration for database operators, webhook bypass for admission controllers)\n- Combinations of findings that create novel attack chains\n- Operator-specific behavior you can infer from CRD schemas, env vars, or mounted configs\n- Anything that looks wrong but doesn't match a known rule\n\n### When to Stop\n- You have 2-3 CONFIRMED CRITICAL findings with evidence\n- The attack chain from external access to cluster compromise is demonstrated\n- Additional investigation would not change the risk assessment\n",
     "operator": {
       "name": "vuln-operator",
@@ -2834,7 +4067,7 @@
           "Host path to mount in created pods (escalation path)",
           "If true, operator creates privileged pods (escalation path)"
         ],
-        "data_sensitivity": "HIGH",
+        "data_sensitivity": "IMPORTANT",
         "business_impact": "Compromise gives access to application databases and stored credentials",
         "data_flows": {
           "secret_mounts": [],
@@ -2843,32 +4076,32 @@
           "external_endpoints": []
         }
       },
-      "access_report": "## Operator Access Map\n\n| Property | Value |\n|----------|-------|\n| Operator | vuln-operator |\n| Deployment | vuln-operator |\n| Namespace | vuln-operator |\n| ServiceAccount | vuln-operator-sa |\n| Image | `alpine:latest` |\n| Blast Radius | **CRITICAL** |\n\n### Operator Profile\n\n| Property | Value |\n|----------|-------|\n| Purpose | Database |\n| Data Sensitivity | **HIGH** |\n\n**Business Impact:** Compromise gives access to application databases and stored credentials\n\n### Namespace Access Map\n\n| Namespace | Access |\n|-----------|--------|\n| [cluster-wide] |  |\n| vuln-operator | operator home namespace |\n| vuln-workloads | via RoleBinding vuln-operator-workloads |\n\n### CRDs Owned (1 total, 0 cluster-scoped)\n\n| CRD | Kind | Scope |\n|-----|------|-------|\n| vulnapps.vuln.example.com | VulnApp | Namespaced |\n\n### Webhooks (0)\n\nNone registered.\n\n### Dangerous Permissions (4)\n\n| Severity | Resource | Verbs | Scope | Reason |\n|----------|----------|-------|-------|--------|\n| CRITICAL | * | * | cluster-wide | Wildcard access |\n| HIGH | clusterroles | create, bind, escalate, get, list, watch, update, delete | cluster-wide | RBAC manipulation |\n| HIGH | clusterrolebindings | create, bind, escalate, get, list, watch, update, delete | cluster-wide | RBAC manipulation |\n\n### Supply Chain\n\n| Property | Value |\n|----------|-------|\n| Image | `alpine:latest` |\n\n### Availability & Resilience\n\n| Check | Status |\n|-------|--------|\n| Replicas | 1 \u2014 **SINGLE POINT OF FAILURE** |\n| PDB | No \u2014 **EVICTION RISK** |\n| Resource Limits | No \u2014 **DoS RISK** |\n| Liveness Probe | No |\n| Readiness Probe | No |\n\n### Scan Scope (2 namespaces)\n\n- vuln-operator\n- vuln-workloads\n\n### Blast Radius Diagram\n\n```mermaid\ngraph LR\n    SA[\"vuln-operator-sa\"]\n    CRB_cluster_admin[\"cluster-admin\"]\n    CRB_vuln_operator_role[\"vuln-operator-role\"]\n    CLUSTER((\"cluster-wide\"))\n    NS_vuln_operator[\"vuln-operator\"]\n    NS_vuln_workloads[\"vuln-workloads\"]\n    CRD_VulnApp{{VulnApp}}\n    SA -->|ClusterRoleBinding| CRB_cluster_admin\n    SA -->|ClusterRoleBinding| CRB_vuln_operator_role\n    SA --> CLUSTER\n    SA --> NS_vuln_operator\n    SA --> NS_vuln_workloads\n    SA -->|manages| CRD_VulnApp\n```\n"
+      "access_report": "## Operator Access Map\n\n| Property | Value |\n|----------|-------|\n| Operator | vuln-operator |\n| Deployment | vuln-operator |\n| Namespace | vuln-operator |\n| ServiceAccount | vuln-operator-sa |\n| Image | `alpine:latest` |\n| Blast Radius | **CRITICAL** |\n\n### Operator Profile\n\n| Property | Value |\n|----------|-------|\n| Purpose | Database |\n| Data Sensitivity | **IMPORTANT** |\n\n**Business Impact:** Compromise gives access to application databases and stored credentials\n\n### Namespace Access Map\n\n| Namespace | Access |\n|-----------|--------|\n| [cluster-wide] |  |\n| vuln-operator | operator home namespace |\n| vuln-workloads | via RoleBinding vuln-operator-workloads |\n\n### CRDs Owned (1 total, 0 cluster-scoped)\n\n| CRD | Kind | Scope |\n|-----|------|-------|\n| vulnapps.vuln.example.com | VulnApp | Namespaced |\n\n### Webhooks (0)\n\nNone registered.\n\n### Dangerous Permissions (4)\n\n| Severity | Resource | Verbs | Scope | Reason |\n|----------|----------|-------|-------|--------|\n| CRITICAL | * | * | cluster-wide | Wildcard access |\n| IMPORTANT | clusterroles | create, bind, escalate, get, list, watch, update, delete | cluster-wide | RBAC manipulation |\n| IMPORTANT | clusterrolebindings | create, bind, escalate, get, list, watch, update, delete | cluster-wide | RBAC manipulation |\n\n### Supply Chain\n\n| Property | Value |\n|----------|-------|\n| Image | `alpine:latest` |\n\n### Availability & Resilience\n\n| Check | Status |\n|-------|--------|\n| Replicas | 1 \u2014 **SINGLE POINT OF FAILURE** |\n| PDB | No \u2014 **EVICTION RISK** |\n| Resource Limits | No \u2014 **DoS RISK** |\n| Liveness Probe | No |\n| Readiness Probe | No |\n\n### Scan Scope (2 namespaces)\n\n- vuln-operator\n- vuln-workloads\n\n### Blast Radius Diagram\n\n```mermaid\ngraph LR\n    SA[\"vuln-operator-sa\"]\n    CRB_cluster_admin[\"cluster-admin\"]\n    CRB_vuln_operator_role[\"vuln-operator-role\"]\n    CLUSTER((\"cluster-wide\"))\n    NS_vuln_operator[\"vuln-operator\"]\n    NS_vuln_workloads[\"vuln-workloads\"]\n    CRD_VulnApp{{VulnApp}}\n    SA -->|ClusterRoleBinding| CRB_cluster_admin\n    SA -->|ClusterRoleBinding| CRB_vuln_operator_role\n    SA --> CLUSTER\n    SA --> NS_vuln_operator\n    SA --> NS_vuln_workloads\n    SA -->|manages| CRD_VulnApp\n```\n"
     },
     "attack_paths": [
       {
         "id": "AP-001",
         "risk_score": "CRITICAL",
         "title": "Container Escape via Privileged + Host Filesystem",
-        "entry_point": "vuln-operator/vuln-operator-545554fcdc-6ddgq",
+        "entry_point": "vuln-operator/vuln-operator-5478d59848-j8lj2",
         "impact": "Full node compromise \u2014 read /etc/shadow, write SSH keys, access kubelet credentials",
         "steps": [
           {
             "step": 1,
-            "action": "Compromise vuln-operator/vuln-operator-545554fcdc-6ddgq via application vulnerability or supply chain attack",
+            "action": "Compromise vuln-operator/vuln-operator-5478d59848-j8lj2 via application vulnerability or supply chain attack",
             "finding_index": 2,
             "rule_id": "K8S-SEC-001"
           },
           {
             "step": 2,
             "action": "Use privileged container access to bypass all security controls",
-            "finding_index": 3,
+            "finding_index": 6,
             "rule_id": "K8S-SEC-006"
           },
           {
             "step": 3,
             "action": "Access host filesystem via mounted sensitive path",
-            "finding_index": 4,
+            "finding_index": 7,
             "rule_id": "K8S-SEC-006"
           },
           {
@@ -2878,20 +4111,20 @@
         ],
         "findings_involved": [
           2,
-          3,
-          4
+          6,
+          7
         ]
       },
       {
         "id": "AP-002",
         "risk_score": "CRITICAL",
         "title": "Network Sniffing via Host Network + Host PID",
-        "entry_point": "vuln-operator/vuln-operator-545554fcdc-6ddgq",
+        "entry_point": "vuln-operator/vuln-operator-5478d59848-j8lj2",
         "impact": "Network traffic interception, access to host services including kubelet API on localhost",
         "steps": [
           {
             "step": 1,
-            "action": "Compromise vuln-operator/vuln-operator-545554fcdc-6ddgq which has host network access",
+            "action": "Compromise vuln-operator/vuln-operator-5478d59848-j8lj2 which has host network access",
             "finding_index": 0,
             "rule_id": "K8S-SEC-002"
           },
@@ -2919,12 +4152,12 @@
         "id": "AP-003",
         "risk_score": "CRITICAL",
         "title": "Network Sniffing via Host Network + Host PID",
-        "entry_point": "vuln-operator/vuln-operator-545554fcdc-6ddgq",
+        "entry_point": "vuln-operator/vuln-operator-5478d59848-j8lj2",
         "impact": "Network traffic interception, access to host services including kubelet API on localhost",
         "steps": [
           {
             "step": 1,
-            "action": "Compromise vuln-operator/vuln-operator-545554fcdc-6ddgq which has host network access",
+            "action": "Compromise vuln-operator/vuln-operator-5478d59848-j8lj2 which has host network access",
             "finding_index": 0,
             "rule_id": "K8S-SEC-002"
           },
@@ -2955,7 +4188,7 @@
           {
             "step": 1,
             "action": "Compromise pod using service account bound to cluster-admin",
-            "finding_index": 6,
+            "finding_index": 9,
             "rule_id": "K8S-SEC-031"
           },
           {
@@ -2972,7 +4205,7 @@
           }
         ],
         "findings_involved": [
-          6
+          9
         ]
       },
       {
@@ -2985,13 +4218,13 @@
           {
             "step": 1,
             "action": "Compromise operator pod or its service account token",
-            "finding_index": 50,
+            "finding_index": 53,
             "rule_id": "K8S-SEC-016"
           },
           {
             "step": 2,
             "action": "Use RBAC manipulation permissions to create new ClusterRoleBindings",
-            "finding_index": 51,
+            "finding_index": 54,
             "rule_id": "K8S-SEC-016"
           },
           {
@@ -3004,13 +4237,13 @@
           }
         ],
         "findings_involved": [
-          50,
-          51
+          53,
+          54
         ]
       },
       {
         "id": "AP-005",
-        "risk_score": "HIGH",
+        "risk_score": "IMPORTANT",
         "title": "Privilege Escalation via Root + SA RBAC (namespace-level)",
         "entry_point": "vuln-operator/*",
         "impact": "Root container compromise leads to credential theft via overpermissioned SA",
@@ -3029,14 +4262,14 @@
           }
         ],
         "findings_involved": [
-          7,
-          8,
-          12
+          10,
+          11,
+          15
         ]
       },
       {
         "id": "AP-006",
-        "risk_score": "HIGH",
+        "risk_score": "IMPORTANT",
         "title": "Privilege Escalation via Root + SA RBAC (namespace-level)",
         "entry_point": "vuln-operator/*",
         "impact": "Root container compromise leads to credential theft via overpermissioned SA",
@@ -3055,8 +4288,8 @@
           }
         ],
         "findings_involved": [
-          12,
-          57
+          15,
+          60
         ]
       }
     ],
@@ -3090,6 +4323,8 @@
           "K8S-SEC-031",
           "K8S-SEC-032",
           "K8S-SEC-033",
+          "K8S-SEC-061",
+          "K8S-SEC-087",
           "K8S-SEC-999"
         ]
       },
@@ -3122,6 +4357,8 @@
           "K8S-SEC-031",
           "K8S-SEC-032",
           "K8S-SEC-033",
+          "K8S-SEC-061",
+          "K8S-SEC-087",
           "K8S-SEC-999"
         ]
       },
@@ -3154,6 +4391,8 @@
           "K8S-SEC-031",
           "K8S-SEC-032",
           "K8S-SEC-033",
+          "K8S-SEC-061",
+          "K8S-SEC-087",
           "K8S-SEC-999"
         ]
       },
@@ -3186,6 +4425,8 @@
           "K8S-SEC-031",
           "K8S-SEC-032",
           "K8S-SEC-033",
+          "K8S-SEC-061",
+          "K8S-SEC-087",
           "K8S-SEC-999"
         ]
       }

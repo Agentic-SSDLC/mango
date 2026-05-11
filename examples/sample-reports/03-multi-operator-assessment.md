@@ -4,14 +4,14 @@
 
 | Field | Value |
 |-------|-------|
-| Scanner | mango v1.1.0 |
-| Scan Start | 2026-05-08T15:09:20Z |
-| Scan End | 2026-05-08T15:10:05Z |
+| Scanner | mango v1.5.0 |
+| Scan Start | 2026-05-11T16:04:21Z |
+| Scan End | 2026-05-11T16:05:01Z |
 | Platform | OpenShift (ROSA) 4.19.30 |
 | Kubernetes Version | 1.32 |
 | Nodes | 2 |
 | Scope | namespace: default |
-| Arguments | `--scan-all-operators -o examples/sample-reports/03-multi-operator-assessment --format all` |
+| Arguments | `--scan-all-operators --offline-only -o examples/sample-reports/03-multi-operator-assessment --format all` |
 
 ## Multi-Operator Attack Surface
 

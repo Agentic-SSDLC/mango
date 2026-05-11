@@ -10,7 +10,8 @@ echo "Deploying vulnerable test operator..."
 oc apply -f "$MANIFESTS/namespaces.yaml"
 oc apply -f "$MANIFESTS/rbac.yaml"
 oc apply -f "$MANIFESTS/crd.yaml"
-sleep 3  # Wait for CRD to be established
+echo "Waiting for CRD to be established..."
+oc wait --for=condition=Established crd/vulnapps.vuln.example.com --timeout=30s 2>/dev/null || sleep 5
 oc apply -f "$MANIFESTS/operator.yaml"
 oc apply -f "$MANIFESTS/operand.yaml"
 oc apply -f "$MANIFESTS/service.yaml" 2>/dev/null || true  # Route may fail on vanilla K8s
