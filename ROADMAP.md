@@ -70,6 +70,23 @@ Findings tagged CONFIRMED/POTENTIAL via runtime probes. 14 attack path templates
 
 ## Roadmap
 
+### Application-Layer Testing Integration
+
+**Impact: HIGH — closes the infrastructure-to-application testing gap**
+
+Automatically feed discovered external endpoints into application security scanners (Nuclei, ZAP) and merge results back into the mango report. Currently the handoff from `--external-surface` to external tools is manual — copy hostnames, run Nuclei separately, combine findings by hand.
+
+This is a significant scope expansion that requires careful planning:
+- Scope control: only test endpoints explicitly authorized, never auto-scan without confirmation
+- Tool integration: Nuclei templates for K8s-specific endpoints (Prometheus, Grafana, ArgoCD, Kibana unauthenticated paths)
+- Result merging: map Nuclei/ZAP findings back to mango's SARIF format with compliance mappings
+- Credential handling: authenticated scanning requires secure credential passing
+- Rate limiting: don't DoS the target during a pentest
+- Report integration: application findings alongside infrastructure findings in one deliverable
+- Liability: clear distinction between passive discovery and active application testing
+
+Requires thorough planning before implementation — this touches scope, authorization, and could cause production impact if mishandled.
+
 ### HTML/PDF Report Output
 
 **Impact: HIGH — client deliverable quality**
