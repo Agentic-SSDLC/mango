@@ -92,6 +92,20 @@ This is a significant scope expansion that requires careful planning:
 
 Requires thorough planning before implementation — this touches scope, authorization, and could cause production impact if mishandled.
 
+### System / Red Hat Operator Assessment Mode
+
+**Impact: HIGH — meaningful reports for internal Red Hat testing**
+
+When testing Red Hat system operators (cluster-monitoring-operator, ingress-operator, dns-operator, etc.), the assessment strategy differs from third-party operators. Findings like "operator has cluster-admin" are expected, not misconfigurations. Reports need to reflect this context or they produce noise that undermines credibility.
+
+Requires careful planning:
+- **Operator classification**: detect system operators via `openshift-*` namespace prefix, `ClusterOperator` resource presence, or Red Hat image registry. Tag findings accordingly.
+- **Adjusted severity**: "SA has cluster-admin" on `cluster-monitoring-operator` is informational context, not a CRITICAL finding. Shift focus to SA token exposure, pod accessibility, and whether the broad permissions are reachable by an attacker.
+- **Attack narrative shift**: for system operators, the primary question is "can an attacker steal this SA token and leverage its permissions?" not "are these permissions excessive?" Reports should emphasize the access path (pod compromise → token theft → managed service attacks) over the permissions themselves.
+- **ClusterOperator integration**: discover system operators via `ClusterOperator` resources and `relatedObjects` (not just OLM CSV). Maps all namespaces, CRDs, and configurations the operator manages.
+- **Red Hat-specific context**: note which findings are expected for the operator's role, which represent real risk, and which are defense-in-depth recommendations. Pentester and auditor audiences need different framing.
+- **Managed platform awareness**: on ROSA/ARO, system operator namespaces are partially Red Hat SRE-managed. Flag what the customer can vs cannot remediate.
+
 ### HTML/PDF Report Output
 
 **Impact: HIGH — client deliverable quality**
