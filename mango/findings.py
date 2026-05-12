@@ -627,6 +627,42 @@ FINDING_DETAILS = {
         "attack": "1. Identify binary with file capabilities via getcap\n2. Execute the binary — it gains the capability regardless of container CapEff\n3. For cap_setuid: call setuid(0) to become root\n4. For cap_sys_admin: mount host filesystem or manipulate cgroups for container escape",
         "remediation": "Remove file capabilities from container images during the build process. Use 'setcap -r /path/to/binary' to strip capabilities. Rebuild images without setcap calls in Dockerfiles.",
     },
+    "K8S-SEC-102": {
+        "title": "Cloud Credential Exposure",
+        "description": "Cloud provider credentials (AWS, Azure, GCP) or kubeconfig are accessible inside the container. An attacker with shell access can use these credentials for cloud-level lateral movement.",
+        "attack": "1. Compromise pod via application vulnerability\n2. Read cloud credentials from ~/.aws/credentials or similar\n3. Use credentials for cloud API access (S3, EC2, IAM)\n4. Escalate to cloud infrastructure compromise",
+        "remediation": "Use IRSA (AWS), Workload Identity (GCP), or Managed Identity (Azure) instead of static credential files. Remove credential files from container images.",
+    },
+    "K8S-SEC-103": {
+        "title": "Private Key Exposure",
+        "description": "SSH or TLS private keys are readable inside the container. SSH keys enable lateral movement to other systems; TLS keys enable impersonation and traffic interception.",
+        "attack": "1. Compromise pod via application vulnerability\n2. Read SSH private key from ~/.ssh/id_rsa\n3. Use key to SSH into other systems (build servers, databases, jump hosts)\n4. Lateral movement beyond the Kubernetes cluster",
+        "remediation": "Do not include SSH private keys in container images. Use Kubernetes Secrets with volume mounts for TLS keys and rotate regularly.",
+    },
+    "K8S-SEC-104": {
+        "title": "Embedded Application Credentials",
+        "description": "Application configuration files containing credential patterns (passwords, tokens, API keys) are accessible inside the container.",
+        "attack": "1. Compromise pod via application vulnerability\n2. Read application config (.env, application.yml, etc.)\n3. Extract database passwords, API keys, service tokens\n4. Access backend services and databases directly",
+        "remediation": "Use Kubernetes Secrets or external secret managers (Vault, AWS Secrets Manager) instead of config files. Never embed credentials in application config shipped in container images.",
+    },
+    "K8S-SEC-105": {
+        "title": "Shell History Credentials",
+        "description": "Shell history files (.bash_history) contain commands with credential references. Previous operators or debugging sessions may have typed passwords or tokens.",
+        "attack": "1. Compromise pod via application vulnerability\n2. Read .bash_history\n3. Find previously typed passwords, tokens, or API keys\n4. Reuse credentials for further access",
+        "remediation": "Set HISTFILE=/dev/null in container entrypoints. Clear history files in container images. Avoid interactive debugging with credentials.",
+    },
+    "K8S-SEC-106": {
+        "title": "Git Credential Exposure",
+        "description": "A Git repository is accessible inside the container. If the remote URL contains embedded credentials or the repo contains sensitive source code, this is an exposure risk.",
+        "attack": "1. Compromise pod via application vulnerability\n2. Find .git directory with source code and commit history\n3. Extract credentials from remote URL (https://user:pass@github.com)\n4. Access source code repositories and CI/CD systems",
+        "remediation": "Do not include .git directories in container images. Use multi-stage builds that copy only built artifacts. Use deploy tokens without write access.",
+    },
+    "K8S-SEC-107": {
+        "title": "Database Credential Files",
+        "description": "Database credential files (.pgpass, .my.cnf, .mongorc.js) are accessible inside the container. These contain plaintext database credentials.",
+        "attack": "1. Compromise pod via application vulnerability\n2. Read database credential file\n3. Connect directly to database using extracted credentials\n4. Access, modify, or exfiltrate database contents",
+        "remediation": "Use Kubernetes Secrets for database credentials. Remove credential files from container images. Use connection poolers with short-lived tokens.",
+    },
     "K8S-SEC-999": {
         "title": "Unclassified Finding",
         "description": "This finding does not match a known rule pattern. Review the finding message for details.",

@@ -198,6 +198,36 @@ _EXTRA_FRAMEWORKS = {
         "hipaa": ["164.312(a)(1) - Access Control"],
         "soc2": ["CC6.1 - Logical Access"],
     },
+    "K8S-SEC-102": {
+        "pci_dss": ["3.4 - Render PAN unreadable", "8.3 - Authentication factors"],
+        "hipaa": ["164.312(a)(2)(iv) - Encryption"],
+        "soc2": ["CC6.7 - Data Classification", "CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-103": {
+        "pci_dss": ["3.4 - Render PAN unreadable"],
+        "hipaa": ["164.312(a)(2)(iv) - Encryption"],
+        "soc2": ["CC6.7 - Data Classification"],
+    },
+    "K8S-SEC-104": {
+        "pci_dss": ["2.2.1 - Secure configuration standards", "3.4 - Render PAN unreadable"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-105": {
+        "pci_dss": ["3.4 - Render PAN unreadable"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access"],
+    },
+    "K8S-SEC-106": {
+        "pci_dss": ["3.4 - Render PAN unreadable", "6.5 - Secure development"],
+        "hipaa": ["164.312(a)(1) - Access Control"],
+        "soc2": ["CC6.1 - Logical Access", "CC6.7 - Data Classification"],
+    },
+    "K8S-SEC-107": {
+        "pci_dss": ["3.4 - Render PAN unreadable", "8.3 - Authentication factors"],
+        "hipaa": ["164.312(a)(2)(iv) - Encryption"],
+        "soc2": ["CC6.7 - Data Classification"],
+    },
 }
 
 COMPLIANCE_MAP = {
@@ -926,6 +956,42 @@ COMPLIANCE_MAP = {
         "nist_800_53": ["AC-6 - Least Privilege", "CM-7 - Least Functionality"],
         "nsa_cisa": ["Section 3 - Pod Security: Remove file capabilities from container images"],
         "fedramp": ["AC-6 [Moderate, High]", "CM-7 [Moderate, High]"],
+    },
+    "K8S-SEC-102": {
+        "cis_benchmark": ["5.4.2 - Minimize access to create pods"],
+        "nist_800_53": ["IA-5 - Authenticator Management", "SC-12 - Cryptographic Key Establishment"],
+        "nsa_cisa": ["Section 5 - Secrets Management: Use workload identity for cloud access"],
+        "fedramp": ["IA-5 [Low, Moderate, High]", "SC-12 [Moderate, High]"],
+    },
+    "K8S-SEC-103": {
+        "cis_benchmark": [],
+        "nist_800_53": ["SC-12 - Cryptographic Key Establishment", "IA-5 - Authenticator Management"],
+        "nsa_cisa": ["Section 5 - Secrets Management: Protect private keys"],
+        "fedramp": ["SC-12 [Moderate, High]"],
+    },
+    "K8S-SEC-104": {
+        "cis_benchmark": ["5.4.1 - Prefer using secrets over environment variables"],
+        "nist_800_53": ["IA-5 - Authenticator Management", "SC-28 - Protection of Information at Rest"],
+        "nsa_cisa": ["Section 5 - Secrets Management: Use Secrets, not ConfigMaps"],
+        "fedramp": ["IA-5 [Low, Moderate, High]", "SC-28 [Moderate, High]"],
+    },
+    "K8S-SEC-105": {
+        "cis_benchmark": [],
+        "nist_800_53": ["IA-5 - Authenticator Management", "AU-11 - Audit Record Retention"],
+        "nsa_cisa": ["Section 5 - Secrets Management: Clear credential artifacts"],
+        "fedramp": ["IA-5 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-106": {
+        "cis_benchmark": [],
+        "nist_800_53": ["CM-2 - Baseline Configuration", "SA-11 - Developer Testing"],
+        "nsa_cisa": ["Section 5 - Secrets Management: Exclude .git from images"],
+        "fedramp": ["CM-2 [Low, Moderate, High]"],
+    },
+    "K8S-SEC-107": {
+        "cis_benchmark": [],
+        "nist_800_53": ["IA-5 - Authenticator Management", "SC-28 - Protection of Information at Rest"],
+        "nsa_cisa": ["Section 5 - Secrets Management: Use Secrets for database credentials"],
+        "fedramp": ["IA-5 [Low, Moderate, High]", "SC-28 [Moderate, High]"],
     },
     "K8S-SEC-059": {
         "cis_benchmark": ["5.2.13 - Minimize the admission of containers with added capabilities"],

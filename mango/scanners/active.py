@@ -392,6 +392,162 @@ def _run_privesc_on_pod(target_pod, target_ns, findings, online_enrich=False):
         elif "docker" in cgroup:
             findings["INFO"].append(f"ℹ️  {pod_id}: Container runtime: Docker")
 
+    _hunt_credentials(target_pod, target_ns, findings)
+
+
+def _hunt_credentials(target_pod, target_ns, findings):
+    """Scan container filesystem for credential files, cloud configs, keys, and history."""
+    from mango.evidence import get_collector
+
+    pod_id = f"{target_ns}/{target_pod}"
+    collector = get_collector()
+
+    # Batch 1: Known credential file locations
+    rc, out = _exec_in_pod(
+        target_pod, target_ns,
+        ["sh", "-c",
+         'for f in '
+         '$HOME/.aws/credentials $HOME/.aws/config '
+         '/root/.aws/credentials /root/.aws/config '
+         '$HOME/.azure/accessTokens.json $HOME/.azure/azureProfile.json '
+         '$HOME/.config/gcloud/application_default_credentials.json '
+         '$HOME/.kube/config /root/.kube/config '
+         '$HOME/.pgpass /root/.pgpass '
+         '$HOME/.my.cnf /root/.my.cnf '
+         '$HOME/.mongorc.js /root/.mongorc.js '
+         '$HOME/.docker/config.json /root/.docker/config.json '
+         '$HOME/.npmrc /root/.npmrc '
+         '$HOME/.pypirc /root/.pypirc '
+         '; do test -f "$f" -a -r "$f" 2>/dev/null && echo "CRED:$f"; done'],
+        timeout=5,
+    )
+    if rc == 0 and out and "CRED:" in out:
+        cred_files = [line.split("CRED:")[1] for line in out.strip().splitlines() if "CRED:" in line]
+
+        cloud_files = [f for f in cred_files if ".aws/" in f or ".azure/" in f or "gcloud/" in f]
+        kube_files = [f for f in cred_files if ".kube/" in f]
+        db_files = [f for f in cred_files if ".pgpass" in f or ".my.cnf" in f or ".mongorc" in f]
+        registry_files = [f for f in cred_files if ".docker/" in f or ".npmrc" in f or ".pypirc" in f]
+
+        if cloud_files:
+            findings["CRITICAL"].append(
+                f"🚨 {pod_id}: Cloud credentials accessible: {', '.join(cloud_files)} [K8S-SEC-102]"
+            )
+            for cf in cloud_files:
+                rc2, content = _exec_in_pod(target_pod, target_ns, ["head", "-c", "500", cf], timeout=3)
+                if rc2 == 0 and content:
+                    collector.record(
+                        action=f"Credential hunt: cloud credentials at {cf}",
+                        result=f"Cloud credential file readable in {pod_id}",
+                        status="CONFIRMED", finding_id="K8S-SEC-102", source="credential_hunt",
+                        sensitive_data={"path": cf, "type": "cloud_credential", "content": content.strip()},
+                    )
+
+        if kube_files:
+            findings["IMPORTANT"].append(
+                f"⚠️  {pod_id}: Kubeconfig accessible: {', '.join(kube_files)} — may contain other cluster access [K8S-SEC-102]"
+            )
+
+        if db_files:
+            findings["IMPORTANT"].append(
+                f"⚠️  {pod_id}: Database credential files accessible: {', '.join(db_files)} [K8S-SEC-107]"
+            )
+
+        if registry_files:
+            findings["IMPORTANT"].append(
+                f"⚠️  {pod_id}: Registry/package credential files accessible: {', '.join(registry_files)} [K8S-SEC-104]"
+            )
+
+    # Batch 2: Private keys and sensitive file discovery
+    rc, out = _exec_in_pod(
+        target_pod, target_ns,
+        ["sh", "-c",
+         'find / -maxdepth 4 \\( '
+         '-name "id_rsa" -o -name "id_ed25519" -o -name "id_ecdsa" '
+         '-o -name ".env" -o -name "application.yml" -o -name "application.yaml" '
+         '-o -name "application.properties" -o -name "appsettings.json" '
+         '-o -name "wp-config.php" -o -name ".bash_history" '
+         '-o -name ".git" '
+         '\\) -readable 2>/dev/null | grep -v /proc/ | head -15'],
+        timeout=10,
+    )
+    if rc == 0 and out and out.strip():
+        found = [f.strip() for f in out.strip().splitlines() if f.strip()]
+
+        ssh_keys = [f for f in found if "id_rsa" in f or "id_ed25519" in f or "id_ecdsa" in f]
+        app_configs = [f for f in found if ".env" in f.split("/")[-1] or "application." in f or "appsettings" in f or "wp-config" in f]
+        histories = [f for f in found if ".bash_history" in f]
+        git_dirs = [f for f in found if f.endswith(".git")]
+
+        if ssh_keys:
+            findings["CRITICAL"].append(
+                f"🚨 {pod_id}: SSH private keys accessible: {', '.join(ssh_keys[:3])} — lateral movement risk [K8S-SEC-103]"
+            )
+
+        if app_configs:
+            rc2, grep_out = _exec_in_pod(
+                target_pod, target_ns,
+                ["sh", "-c", f"grep -il 'password\\|secret\\|api.key\\|token\\|credential' {' '.join(app_configs[:5])} 2>/dev/null"],
+                timeout=5,
+            )
+            if rc2 == 0 and grep_out and grep_out.strip():
+                matched = [f.strip() for f in grep_out.strip().splitlines() if f.strip()]
+                findings["IMPORTANT"].append(
+                    f"⚠️  {pod_id}: App config with embedded credentials: {', '.join(matched[:3])} [K8S-SEC-104]"
+                )
+            elif app_configs:
+                findings["MODERATE"].append(
+                    f"⚠️  {pod_id}: Application config files accessible: {', '.join(app_configs[:3])} [K8S-SEC-104]"
+                )
+
+        if histories:
+            rc2, hist_out = _exec_in_pod(
+                target_pod, target_ns,
+                ["sh", "-c", f"grep -icE 'password|token|secret|AKIA|curl.*-u ' {histories[0]} 2>/dev/null"],
+                timeout=5,
+            )
+            if rc2 == 0 and hist_out and hist_out.strip():
+                try:
+                    match_count = int(hist_out.strip())
+                    if match_count > 0:
+                        findings["IMPORTANT"].append(
+                            f"⚠️  {pod_id}: Shell history with {match_count} credential reference(s): {histories[0]} [K8S-SEC-105]"
+                        )
+                except ValueError:
+                    pass
+
+        if git_dirs:
+            for gd in git_dirs[:3]:
+                parent = gd.rsplit("/.git", 1)[0]
+                rc2, url_out = _exec_in_pod(
+                    target_pod, target_ns,
+                    ["sh", "-c", f"cat {gd}/config 2>/dev/null | grep -i url | head -3"],
+                    timeout=3,
+                )
+                if rc2 == 0 and url_out:
+                    if "://" in url_out and "@" in url_out:
+                        findings["CRITICAL"].append(
+                            f"🚨 {pod_id}: Git repo with embedded credentials in remote URL at {parent} [K8S-SEC-106]"
+                        )
+                    else:
+                        findings["IMPORTANT"].append(
+                            f"⚠️  {pod_id}: Git repository accessible at {parent} — source code exposure [K8S-SEC-106]"
+                        )
+
+    # Batch 3: Mounted secrets inventory
+    rc, out = _exec_in_pod(
+        target_pod, target_ns,
+        ["sh", "-c", "find /var/run/secrets/ -type f -readable 2>/dev/null | head -10"],
+        timeout=5,
+    )
+    if rc == 0 and out and out.strip():
+        secret_files = [f.strip() for f in out.strip().splitlines() if f.strip()]
+        non_sa = [f for f in secret_files if "serviceaccount" not in f]
+        if non_sa:
+            findings["IMPORTANT"].append(
+                f"⚠️  {pod_id}: {len(non_sa)} non-SA secret file(s) mounted: {', '.join(non_sa[:3])} [K8S-SEC-104]"
+            )
+
 
 def _get_services_for_recon(namespace):
     """Get services and their ClusterIPs/ports for targeted probing."""

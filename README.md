@@ -89,6 +89,7 @@ Deploys an ephemeral pod inside the cluster and probes from the attacker's persp
 | SUID binaries | Exploitable SUID/SGID binaries (GTFOBins cross-reference) | K8S-SEC-060 |
 | Capabilities | Effective capabilities decoded from /proc (escape vs network vs privesc) | K8S-SEC-061 |
 | File capabilities | Binaries with setcap caps (cap_setuid, cap_sys_admin) — bypasses container CapEff | K8S-SEC-101 |
+| Credential hunting | Cloud creds (AWS/Azure/GCP), SSH keys, app configs, .git repos, shell history, DB creds | K8S-SEC-102–107 |
 | Writable auth files | Writable /etc/passwd, /etc/shadow (add root user) | K8S-SEC-062 |
 | Writable persistence | Writable cron, sudoers, SSH, systemd dirs | K8S-SEC-062 |
 | Container escape vectors | core_pattern, sysrq, ld.so.preload, cgroup release_agent | K8S-SEC-062/063 |

@@ -174,7 +174,22 @@ Flags `cap_setuid` and `cap_sys_admin` as CRITICAL (direct root escalation). Oth
 
 **SARIF Rule:** K8S-SEC-101 (CRITICAL for setuid/sys_admin, IMPORTANT for others)
 
-### 15. Writable Sensitive Paths
+### 15. Credential Hunting
+
+Scans the container filesystem for credential files, cloud configs, private keys, application configs, shell history, and Git repositories.
+
+| Category | Files Checked | Severity |
+|----------|--------------|----------|
+| Cloud credentials | `~/.aws/credentials`, `~/.azure/`, `~/.config/gcloud/` | Critical (K8S-SEC-102) |
+| Private keys | `id_rsa`, `id_ed25519`, `*.pem`, `*.key` | Critical (K8S-SEC-103) |
+| App config | `.env`, `application.yml`, `appsettings.json`, `wp-config.php` | Important (K8S-SEC-104) |
+| Shell history | `.bash_history`, `.zsh_history` with credential patterns | Important (K8S-SEC-105) |
+| Git repos | `.git/config` remote URLs with embedded credentials | Critical/Important (K8S-SEC-106) |
+| Database creds | `.pgpass`, `.my.cnf`, `.mongorc.js` | Important (K8S-SEC-107) |
+
+Credential values are stored internally in the evidence collector for agentic exploitation chains but **never appear in report output**. Reports show location and type only.
+
+### 16. Writable Sensitive Paths
 
 ```bash
 # Auth files (CRITICAL — add root user without password)
