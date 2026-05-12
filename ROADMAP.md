@@ -77,7 +77,11 @@ Findings tagged CONFIRMED/POTENTIAL via runtime probes. 14 attack path templates
 Automatically feed discovered external endpoints into application security scanners and merge results back into the mango report. Currently the handoff from `--external-surface` to external tools is manual — copy hostnames, run tools separately, combine findings by hand.
 
 Target integrations:
-- **Nuclei** (primary) — open source, scriptable, K8s-specific templates for Prometheus/Grafana/ArgoCD/Kibana unauthenticated paths
+- **Burp Suite** (priority) — three integration modes:
+  - *Feed Burp*: generate Burp project config or sitemap with discovered URLs, auth context, and scope restrictions. Pentester opens in Burp with attack surface pre-mapped.
+  - *Trigger Burp*: launch scans via Burp REST API (`/scan` endpoint) against discovered endpoints from a running Burp instance. Poll results via `/scan/{task_id}`.
+  - *Enrich Burp findings* (novel): import Burp XML/HTML report and correlate web findings with mango's infrastructure context. "XSS on this Route → backed by SA with create pods/exec → pod compromise → operator SA token theft → cluster-admin." The attack chain from web vuln to cluster compromise. Nobody else does this correlation.
+- **Nuclei** — open source, scriptable, K8s-specific templates for Prometheus/Grafana/ArgoCD/Kibana unauthenticated paths. Can run inside the recon pod for internal service testing.
 - **ZAP** — OWASP web application scanner, API scanning, authenticated crawling
 - **Nessus** — authenticated infrastructure scanning via REST API, TLS/SSL audit, CVE detection in running services, PCI ASV compliance scans
 
@@ -88,7 +92,7 @@ This is a significant scope expansion that requires careful planning:
 - Rate limiting: don't DoS the target during a pentest
 - Report integration: application findings alongside infrastructure findings in one deliverable
 - Liability: clear distinction between passive discovery and active application testing
-- Licensing: Nuclei is open source; Nessus requires a license and API key
+- Licensing: Nuclei is open source; Burp and Nessus require licenses
 
 Requires thorough planning before implementation — this touches scope, authorization, and could cause production impact if mishandled.
 
