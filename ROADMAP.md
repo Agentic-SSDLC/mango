@@ -70,6 +70,19 @@ Findings tagged CONFIRMED/POTENTIAL via runtime probes. 14 attack path templates
 
 ## Roadmap
 
+### Neon Integration (SAST++ Results Correlation) — TOP PRIORITY
+
+**Impact: CRITICAL — complete application + infrastructure pentest picture**
+
+Ingest results from Neon (SAST++ tooling) and correlate with mango's infrastructure findings for a unified pentest report. Neon provides application-level code analysis that mango can't do — vulnerable code paths, injection points, hardcoded secrets in source, insecure deserialization patterns. Combined with mango's infrastructure context, this enables attack chains that span from source code vulnerability to cluster compromise.
+
+Requires detailed planning when Neon's output format and API are better understood. Key design questions:
+- Neon output format (SARIF, JSON, custom?) and how to ingest it
+- Correlation logic: map Neon findings to mango's discovered services, pods, and operators
+- Attack chain construction: "Neon found SQL injection in this service → mango shows that service runs as SA with cluster-admin → full compromise"
+- Unified report structure: where do Neon findings appear relative to infrastructure findings?
+- Deduplication: Neon may find secrets in code that mango finds at runtime — need consistent handling
+
 ### Application-Layer Testing Integration
 
 **Impact: HIGH — closes the infrastructure-to-application testing gap**
@@ -114,19 +127,6 @@ Requires careful planning:
   - *Static RBAC analysis*: compare ClusterRole rules against the operator's `relatedObjects`, owned CRDs, and managed resources. Flag permissions that grant access to resources the operator doesn't own or manage.
   - *Minimal role generation*: produce a concrete least-privilege Role/ClusterRole that covers the operator's actual scope — "here's what you have, here's what you need, here's the diff." Gives Red Hat engineering actionable output to tighten operator RBAC.
 - **Privilege-aware NetworkPolicy recommendations**: correlate missing NetworkPolicies with SA privilege level. Missing NetworkPolicy on a namespace with cluster-admin SA is significantly worse than on a namespace with view-only SA — the report should elevate severity and explicitly call out "any compromised pod can reach this cluster-admin token."
-
-### Neon Integration (SAST++ Results Correlation)
-
-**Impact: HIGH — complete application + infrastructure pentest picture**
-
-Ingest results from Neon (SAST++ tooling) and correlate with mango's infrastructure findings for a unified pentest report. Neon provides application-level code analysis that mango can't do — vulnerable code paths, injection points, hardcoded secrets in source, insecure deserialization patterns. Combined with mango's infrastructure context, this enables attack chains that span from source code vulnerability to cluster compromise.
-
-Requires detailed planning when Neon's output format and API are better understood. Key design questions:
-- Neon output format (SARIF, JSON, custom?) and how to ingest it
-- Correlation logic: map Neon findings to mango's discovered services, pods, and operators
-- Attack chain construction: "Neon found SQL injection in this service → mango shows that service runs as SA with cluster-admin → full compromise"
-- Unified report structure: where do Neon findings appear relative to infrastructure findings?
-- Deduplication: Neon may find secrets in code that mango finds at runtime — need consistent handling
 
 ### HTML/PDF Report Output
 
