@@ -106,4 +106,10 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-099": "RunLevelAdmissionBypass",
     "K8S-SEC-100": "NamespaceRunLevelEscalation",
     "K8S-SEC-101": "DangerousFileCapabilities",
+    "K8S-SEC-102": "CloudCredentialExposure",
+    "K8S-SEC-103": "PrivateKeyExposure",
+    "K8S-SEC-104": "EmbeddedAppCredentials",
+    "K8S-SEC-105": "ShellHistoryCredentials",
+    "K8S-SEC-106": "GitCredentialExposure",
+    "K8S-SEC-107": "DatabaseCredentialFiles",
 }

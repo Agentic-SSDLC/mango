@@ -115,6 +115,20 @@ def _mock_check_output(cmd, **kwargs):
             return b"00000000a80435fb\n"
         if "getcap" in cmd_str:
             return b"/usr/bin/python3.11 cap_setuid+ep\n/usr/bin/ping cap_net_raw+ep\n"
+        if "CRED:" in cmd_str:
+            return b"CRED:/root/.aws/credentials\nCRED:/root/.pgpass\n"
+        if "id_rsa" in cmd_str and "find" in cmd_str:
+            return b"/root/.ssh/id_rsa\n/app/.env\n/app/.git\n"
+        if "grep -il" in cmd_str and "password" in cmd_str:
+            return b"/app/.env\n"
+        if "grep -icE" in cmd_str and "bash_history" in cmd_str:
+            return b"0\n"
+        if "/var/run/secrets/" in cmd_str and "find" in cmd_str:
+            return b"/var/run/secrets/kubernetes.io/serviceaccount/token\n/var/run/secrets/kubernetes.io/serviceaccount/ca.crt\n"
+        if "head -c 500" in cmd_str and ".aws" in cmd_str:
+            return b"[default]\naws_access_key_id = AKIAIOSFODNN7EXAMPLE\naws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n"
+        if ".git/config" in cmd_str:
+            return b"[remote \"origin\"]\n\turl = https://github.com/example/repo.git\n"
         if "WRITABLE:" in cmd_str:
             return b""
         if "docker.sock" in cmd_str or "crio.sock" in cmd_str:

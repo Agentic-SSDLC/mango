@@ -6,16 +6,17 @@ import time
 class Evidence:
     """A single piece of evidence supporting a finding or investigation action."""
 
-    def __init__(self, action, result, status="OBSERVED", finding_id=None, source=None):
+    def __init__(self, action, result, status="OBSERVED", finding_id=None, source=None, sensitive_data=None):
         self.timestamp = time.strftime("%Y-%m-%dT%H:%M:%SZ")
         self.action = action
         self.result = result
         self.status = status
         self.finding_id = finding_id
         self.source = source or "mango"
+        self.sensitive_data = sensitive_data
 
     def to_dict(self):
-        return {
+        d = {
             "timestamp": self.timestamp,
             "action": self.action,
             "result": self.result,
@@ -23,6 +24,7 @@ class Evidence:
             "finding_id": self.finding_id,
             "source": self.source,
         }
+        return d
 
     def __str__(self):
         prefix = {"CONFIRMED": "CONFIRMED", "POTENTIAL": "POTENTIAL", "MITIGATED": "MITIGATED"}.get(
@@ -37,9 +39,9 @@ class EvidenceCollector:
     def __init__(self):
         self.items = []
 
-    def record(self, action, result, status="OBSERVED", finding_id=None, source=None):
+    def record(self, action, result, status="OBSERVED", finding_id=None, source=None, sensitive_data=None):
         """Record a single evidence item."""
-        ev = Evidence(action, result, status, finding_id, source)
+        ev = Evidence(action, result, status, finding_id, source, sensitive_data)
         self.items.append(ev)
         return ev
 
@@ -62,6 +64,10 @@ class EvidenceCollector:
     def get_by_finding(self, finding_id):
         """Return all evidence for a specific finding."""
         return [e for e in self.items if e.finding_id == finding_id]
+
+    def get_credentials(self):
+        """Return all evidence items with sensitive_data (for agentic exploitation, never for reports)."""
+        return [e for e in self.items if e.sensitive_data]
 
     def to_list(self):
         """Export all evidence as list of dicts."""

@@ -139,6 +139,18 @@ def classify_finding(message):
         return "K8S-SEC-098"
     elif "FILE CAPABILIT" in msg_upper or "GETCAP" in msg_upper or ("CAP_SETUID" in msg_upper and "FILE" in msg_upper):
         return "K8S-SEC-101"
+    elif "CLOUD CREDENTIAL" in msg_upper or (".AWS/" in msg_upper and "CREDENTIAL" in msg_upper) or "KUBECONFIG" in msg_upper:
+        return "K8S-SEC-102"
+    elif ("PRIVATE KEY" in msg_upper or "SSH" in msg_upper) and ("ACCESSIBLE" in msg_upper or "EXPOSURE" in msg_upper or "ID_RSA" in msg_upper):
+        return "K8S-SEC-103"
+    elif ("APP CONFIG" in msg_upper or ".ENV" in msg_upper or "APPLICATION.YML" in msg_upper) and ("CREDENTIAL" in msg_upper or "EMBEDDED" in msg_upper):
+        return "K8S-SEC-104"
+    elif "SHELL HISTORY" in msg_upper or ("BASH_HISTORY" in msg_upper and "CREDENTIAL" in msg_upper):
+        return "K8S-SEC-105"
+    elif "GIT" in msg_upper and ("CREDENTIAL" in msg_upper or "REMOTE URL" in msg_upper or "SOURCE CODE" in msg_upper):
+        return "K8S-SEC-106"
+    elif "DATABASE CREDENTIAL" in msg_upper or ".PGPASS" in msg_upper or ".MY.CNF" in msg_upper:
+        return "K8S-SEC-107"
     elif "RUN-LEVEL" in msg_upper or "RUNLEVEL" in msg_upper or "RUN.LEVEL" in msg_upper:
         if "CREATE" in msg_upper or "UPDATE" in msg_upper or "ESCALAT" in msg_upper:
             return "K8S-SEC-100"
@@ -230,4 +242,10 @@ SARIF_RULE_NAMES = {
     "K8S-SEC-099": "RunLevelAdmissionBypass",
     "K8S-SEC-100": "NamespaceRunLevelEscalation",
     "K8S-SEC-101": "DangerousFileCapabilities",
+    "K8S-SEC-102": "CloudCredentialExposure",
+    "K8S-SEC-103": "PrivateKeyExposure",
+    "K8S-SEC-104": "EmbeddedAppCredentials",
+    "K8S-SEC-105": "ShellHistoryCredentials",
+    "K8S-SEC-106": "GitCredentialExposure",
+    "K8S-SEC-107": "DatabaseCredentialFiles",
 }
