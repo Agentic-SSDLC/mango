@@ -211,8 +211,7 @@ def discover_operator(operator_name):
     """Find an operator's Deployment and ServiceAccount(s)."""
     deployments = get_json("deployments", all_namespaces=True)
     if not deployments:
-        print("❌ Error listing deployments", file=sys.stderr)
-        sys.exit(1)
+        raise RuntimeError("Cannot list deployments — check cluster access and permissions")
 
     match = None
     for dep in deployments:
@@ -233,14 +232,17 @@ def discover_operator(operator_name):
                 break
 
     if not match:
-        print(f"❌ Error: Could not find operator deployment '{operator_name}'", file=sys.stderr)
-        print("   Available operator deployments:", file=sys.stderr)
+        available = []
         for dep in deployments:
             name = dep.get("metadata", {}).get("name", "")
             if "operator" in name.lower():
                 ns = dep.get("metadata", {}).get("namespace", "")
-                print(f"     {ns}/{name}", file=sys.stderr)
-        sys.exit(1)
+                available.append(f"{ns}/{name}")
+        avail_str = ", ".join(available[:10]) if available else "none found"
+        raise RuntimeError(
+            f"Could not find operator deployment '{operator_name}'. "
+            f"Available operators: {avail_str}"
+        )
 
     pod_spec = match.get("spec", {}).get("template", {}).get("spec", {})
     sa = pod_spec.get("serviceAccountName", "default")
