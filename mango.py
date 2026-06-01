@@ -397,7 +397,11 @@ def _run_operator_scan(args, api_key, config, scan_metadata):
     print(f"\n🔍 Discovering operator: {args.operator}", file=sys.stderr)
 
     csv_data = get_csv_data(args.operator, args.namespace)
-    operator_info = discover_operator(args.operator)
+    try:
+        operator_info = discover_operator(args.operator)
+    except RuntimeError as e:
+        print(f"❌ {e}", file=sys.stderr)
+        sys.exit(1)
 
     rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
     operator_info["rbac"] = rbac

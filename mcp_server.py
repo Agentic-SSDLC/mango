@@ -104,6 +104,20 @@ def _finalize_metadata(meta: dict) -> dict:
     return meta
 
 
+def _make_error(tool_name: str, error: str, metadata: dict) -> str:
+    return json.dumps(
+        {
+            "tool": tool_name,
+            "metadata": _finalize_metadata(metadata),
+            "error": error,
+            "data": {},
+            "warnings": [],
+        },
+        indent=2,
+        default=str,
+    )
+
+
 def _make_envelope(tool_name: str, data: dict, metadata: dict, warnings: list) -> str:
     return json.dumps(
         {
@@ -532,7 +546,10 @@ def analyze(
     # Determine namespaces to scan
     if operator_name:
         csv_data = get_csv_data(operator_name, None)
-        operator_info = discover_operator(operator_name)
+        try:
+            operator_info = discover_operator(operator_name)
+        except RuntimeError as e:
+            return _make_error("analyze", str(e), metadata)
         rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
         operator_info["rbac"] = rbac
         operator_info["crds_owned"] = discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
@@ -762,7 +779,10 @@ def scan_operator(
     warnings = []
 
     csv_data = get_csv_data(operator_name, None)
-    operator_info = discover_operator(operator_name)
+    try:
+        operator_info = discover_operator(operator_name)
+    except RuntimeError as e:
+        return _make_error("scan_operator", str(e), metadata)
 
     rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
     operator_info["rbac"] = rbac
@@ -925,7 +945,10 @@ def test_operator_escalation(
     metadata = _collect_metadata(None, False)
     warnings = []
 
-    operator_info = discover_operator(operator_name)
+    try:
+        operator_info = discover_operator(operator_name)
+    except RuntimeError as e:
+        return _make_error("test_operator_escalation", str(e), metadata)
     rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
     operator_info["rbac"] = rbac
     csv_data = get_csv_data(operator_name, None)
@@ -1022,7 +1045,10 @@ def prove_exploit(
     metadata = _collect_metadata(None, False)
     warnings = []
 
-    operator_info = discover_operator(operator_name)
+    try:
+        operator_info = discover_operator(operator_name)
+    except RuntimeError as e:
+        return _make_error("prove_exploit", str(e), metadata)
     rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
     operator_info["rbac"] = rbac
     csv_data = get_csv_data(operator_name, None)
@@ -1112,7 +1138,10 @@ def test_webhooks(
     metadata = _collect_metadata(None, False)
     warnings = []
 
-    operator_info = discover_operator(operator_name)
+    try:
+        operator_info = discover_operator(operator_name)
+    except RuntimeError as e:
+        return _make_error("test_webhooks", str(e), metadata)
     csv_data = get_csv_data(operator_name, None)
     crds = discover_operator_crds(operator_name, operator_info["namespace"], csv_data)
     operator_info["crds_owned"] = crds
@@ -1270,7 +1299,10 @@ def test_persistence(
     metadata = _collect_metadata(None, False)
     warnings = []
 
-    operator_info = discover_operator(operator_name)
+    try:
+        operator_info = discover_operator(operator_name)
+    except RuntimeError as e:
+        return _make_error("test_persistence", str(e), metadata)
     rbac = map_operator_rbac(operator_info["service_accounts"], operator_info["namespace"])
     operator_info["rbac"] = rbac
     csv_data = get_csv_data(operator_name, None)
