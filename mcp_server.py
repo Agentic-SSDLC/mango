@@ -159,11 +159,15 @@ def _parse_log_exposures(summary: str) -> list[dict]:
 def set_kubeconfig(
     kubeconfig_path: str,
 ) -> str:
-    """Set the kubeconfig file path for all subsequent mango commands.
+    """Optionally override the kubeconfig file for all subsequent mango commands.
 
-    Use this to switch clusters or authenticate with a specific kubeconfig
-    file. Affects all tools called after this one in the same session.
-    Pass an empty string to revert to the default kubeconfig.
+    This is completely optional. By default, mango uses whatever kubeconfig
+    oc/kubectl would normally use (typically ~/.kube/config or the KUBECONFIG
+    environment variable). You only need this if you want to explicitly point
+    to a different kubeconfig file at runtime.
+
+    Pass an empty string to revert to the default behavior.
+    Does not modify any files — only affects this mango session.
     """
     from mango.client import get_cluster_context
     from mango.client import set_kubeconfig as _set_kubeconfig
