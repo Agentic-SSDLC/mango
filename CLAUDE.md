@@ -66,6 +66,12 @@ Bad test patterns to avoid:
 | `--auto-engage` | --full + --exploit + save-engagement |
 | `--comprehensive` | --auto-engage + tenant-test + online-enrich |
 
+## Cluster Authentication
+
+Mango uses whatever `oc`/`kubectl` context is active — just being logged in is enough. No special kubeconfig setup needed.
+
+The MCP tool `set_kubeconfig(path)` is **completely optional** — only use it to explicitly point to a different kubeconfig file at runtime. It does not modify any files and only affects the current session. By default, mango uses the standard oc/kubectl kubeconfig resolution (~/.kube/config or KUBECONFIG env var).
+
 ## Documentation
 
 - Feature docs go in `docs/`. Update `docs/README.md` index when adding new docs.

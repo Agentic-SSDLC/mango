@@ -229,9 +229,9 @@ When used in Claude Code, Claude provides the AI analysis — no Gemini API key 
 claude mcp add mango -- python /path/to/mcp_server.py
 ```
 
-20 MCP tools: `analyze`, `verify`, `scan_pods`, `scan_logs`, `scan_rbac`, `scan_network_policies`, `check_events`, `recon`, `get_cluster_info`,
+21 MCP tools: `analyze`, `verify`, `scan_pods`, `scan_logs`, `scan_rbac`, `scan_network_policies`, `check_events`, `recon`, `get_cluster_info`,
 `full_scan`, `scan_operator`, `active_recon`, `test_operator_escalation`, `prove_exploit`, `test_webhooks`, `scan_all_operators`, `test_persistence`,
-`scan_tenant_isolation`, `scan_tenant_test`, `scan_external_surface`.
+`scan_tenant_isolation`, `scan_tenant_test`, `scan_external_surface`, `set_kubeconfig` (optional — override kubeconfig path at runtime).
 
 The `analyze` tool provides structured findings with compliance context, attack path chaining, and exploitability metadata. Claude's workflow: `analyze()` → `verify()` high-risk findings → `active_recon()` → `scan_tenant_isolation()` if shared cluster → produce report.
 

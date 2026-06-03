@@ -178,8 +178,11 @@ These appear in the operator access map report and as findings in JSON/SARIF out
 | `scan_tenant_isolation` | Multi-tenancy isolation checks: SA matrix, webhook scope, quotas, network isolation | None (read-only) |
 | `scan_tenant_test` | Deploy simulated attacker tenant pod to prove namespace isolation | **Creates/deletes pod (+ temp namespace)** |
 | `scan_external_surface` | Gather external attack surface: Routes, Ingresses, NodePorts, cluster endpoints | None (read-only) |
+| `set_kubeconfig` | Optionally override kubeconfig path for this session (default: uses oc/kubectl default) | None (session config only) |
 
 All tools return structured JSON with consistent envelopes including scan metadata, findings, exploitability context, and compliance references.
+
+`set_kubeconfig` is completely optional — by default mango uses whatever kubeconfig oc/kubectl would normally use. Only call it if you need to point to a specific kubeconfig file at runtime. Does not modify any files.
 
 ## Evidence Trail
 
