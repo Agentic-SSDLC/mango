@@ -156,6 +156,29 @@ def _parse_log_exposures(summary: str) -> list[dict]:
 
 
 @mcp.tool()
+def set_kubeconfig(
+    kubeconfig_path: str,
+) -> str:
+    """Set the kubeconfig file path for all subsequent mango commands.
+
+    Use this to switch clusters or authenticate with a specific kubeconfig
+    file. Affects all tools called after this one in the same session.
+    Pass an empty string to revert to the default kubeconfig.
+    """
+    from mango.client import get_cluster_context
+    from mango.client import set_kubeconfig as _set_kubeconfig
+
+    _set_kubeconfig(kubeconfig_path if kubeconfig_path else None)
+
+    context = get_cluster_context()
+    return json.dumps({
+        "tool": "set_kubeconfig",
+        "kubeconfig": kubeconfig_path or "(default)",
+        "cluster": context,
+    }, indent=2)
+
+
+@mcp.tool()
 def scan_pods(
     namespace: str | None = None,
     all_namespaces: bool = False,

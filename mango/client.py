@@ -11,13 +11,33 @@ import subprocess
 
 from mango.constants import OC
 
+_kubeconfig = None
+
+
+def set_kubeconfig(path):
+    """Set the kubeconfig file path for all subsequent commands."""
+    global _kubeconfig
+    _kubeconfig = path
+
+
+def get_kubeconfig():
+    """Return the current kubeconfig path, or None for default."""
+    return _kubeconfig
+
+
+def _kubeconfig_args():
+    """Return ['--kubeconfig', path] if set, else []."""
+    if _kubeconfig:
+        return ["--kubeconfig", _kubeconfig]
+    return []
+
 
 def run(cmd_args, timeout=30, stderr=subprocess.PIPE):
     """Run an oc/kubectl command and return raw output bytes.
 
     Raises subprocess.CalledProcessError on non-zero exit.
     """
-    cmd = [OC] + list(cmd_args)
+    cmd = [OC] + _kubeconfig_args() + list(cmd_args)
     return subprocess.check_output(cmd, stderr=stderr, timeout=timeout)
 
 
@@ -72,7 +92,7 @@ def get_text(cmd_args, timeout=30):
 def get_logs(pod_name, namespace, tail=50, timeout=30):
     """Fetch pod logs. Returns decoded log text or empty string on error."""
     try:
-        cmd = [OC, "logs", pod_name, "-n", namespace, "--all-containers=true", f"--tail={tail}"]
+        cmd = [OC] + _kubeconfig_args() + ["logs", pod_name, "-n", namespace, "--all-containers=true", f"--tail={tail}"]
         output = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=timeout)
         return output.decode("utf-8", errors="ignore")
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
@@ -96,7 +116,7 @@ def auth_can_i(verb, resource, sa_namespace=None, sa_name=None, target_namespace
 def exec_in_pod(pod_name, namespace, command, timeout=10):
     """Execute a command in a pod and return (exit_code, stdout)."""
     try:
-        cmd = [OC, "exec", "-n", namespace, pod_name, "--"] + command
+        cmd = [OC] + _kubeconfig_args() + ["exec", "-n", namespace, pod_name, "--"] + command
         output = subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=timeout)
         return 0, output.decode("utf-8", errors="ignore").strip()
     except subprocess.CalledProcessError as e:
@@ -110,7 +130,7 @@ def exec_in_pod(pod_name, namespace, command, timeout=10):
 def run_pod(name, namespace, image, overrides_json, timeout=30):
     """Deploy an ephemeral pod via oc run. Returns True on success."""
     try:
-        cmd = [OC, "run", name, f"--image={image}", "--restart=Never", "-n", namespace, f"--overrides={overrides_json}"]
+        cmd = [OC] + _kubeconfig_args() + ["run", name, f"--image={image}", "--restart=Never", "-n", namespace, f"--overrides={overrides_json}"]
         subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=timeout)
         return True
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
@@ -120,7 +140,7 @@ def run_pod(name, namespace, image, overrides_json, timeout=30):
 def wait_for_pod(name, namespace, condition="Ready", timeout=60):
     """Wait for a pod condition. Returns True on success."""
     try:
-        cmd = [OC, "wait", f"--for=condition={condition}", f"pod/{name}", "-n", namespace, f"--timeout={timeout}s"]
+        cmd = [OC] + _kubeconfig_args() + ["wait", f"--for=condition={condition}", f"pod/{name}", "-n", namespace, f"--timeout={timeout}s"]
         subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=timeout + 5)
         return True
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
@@ -130,7 +150,7 @@ def wait_for_pod(name, namespace, condition="Ready", timeout=60):
 def apply_json(resource_dict, namespace=None):
     """Apply a resource from a dict (via oc apply -f -). Returns True on success."""
     try:
-        cmd = [OC, "apply", "-f", "-"]
+        cmd = [OC] + _kubeconfig_args() + ["apply", "-f", "-"]
         if namespace:
             cmd.extend(["-n", namespace])
         input_data = json.dumps(resource_dict).encode()
@@ -143,7 +163,7 @@ def apply_json(resource_dict, namespace=None):
 def delete_resource(resource_type, name, namespace=None, grace_period=5):
     """Delete a named resource. Returns True on success."""
     try:
-        cmd = [OC, "delete", resource_type, name, f"--grace-period={grace_period}"]
+        cmd = [OC] + _kubeconfig_args() + ["delete", resource_type, name, f"--grace-period={grace_period}"]
         if namespace:
             cmd.extend(["-n", namespace])
         subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=15)
@@ -155,7 +175,7 @@ def delete_resource(resource_type, name, namespace=None, grace_period=5):
 def delete_pod(name, namespace, grace_period=5):
     """Delete a pod. Returns True on success."""
     try:
-        cmd = [OC, "delete", "pod", name, "-n", namespace, f"--grace-period={grace_period}"]
+        cmd = [OC] + _kubeconfig_args() + ["delete", "pod", name, "-n", namespace, f"--grace-period={grace_period}"]
         subprocess.check_output(cmd, stderr=subprocess.PIPE, timeout=15)
         return True
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
