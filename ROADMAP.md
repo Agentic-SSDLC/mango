@@ -186,14 +186,6 @@ Optional `--destructive` flag for staging clusters with explicit permission:
 - OIDC provider trust relationship validation
 - Requires AWS/Azure CLI access — implement when engagements provide it
 
-### File Capabilities Scanning (getcap)
-
-**Impact: MODERATE — container privesc coverage**
-
-Currently we decode effective capabilities from `/proc/self/status` (CapEff bitmask). `getcap -r /` finds binaries with **file-level capabilities** set (e.g., `cap_net_raw+ep` on a binary), which is a separate privesc vector. A binary with `cap_setuid+ep` can escalate to root regardless of the container's effective capability set.
-
-Source: ansible-openshift-initial-recon `get_pod_caps` role.
-
 ### who-can Analysis
 
 **Impact: MODERATE — RBAC visibility from the other direction**
